@@ -38,3 +38,9 @@ export const clearSession = () => {
 };
 
 export const isAuthenticated = () => Boolean(getStoredSession().token);
+
+export const isAdminUser = (user) => Boolean(
+  user && (user.isAdmin === true || user.role === 'admin' || user.accountType === 'admin'),
+);
+
+export const hasAdminSession = () => isAdminUser(getStoredSession().user);

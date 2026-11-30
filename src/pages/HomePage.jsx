@@ -9,7 +9,6 @@ import {
   deleteVideoPost,
   updateVideoPost,
   likeVideo,
-  reshareVideo,
   commentOnVideo,
   toggleSaveVideo,
   followProfile,
@@ -21,6 +20,7 @@ import {
 import { getStoredSession } from '../utils/session';
 import LiveSection from '../components/discovery/LiveSection';
 import SignUpPrompt from '../components/SignUpPrompt';
+import PostActionBar, { PostActionIcon } from '../components/PostActionBar';
 
 const placeholderImage =
   'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&h=800&fit=crop&q=80';
@@ -29,11 +29,6 @@ const homeTabs = [
   { key: 'recent_live', label: 'Live' },
   { key: 'for_you', label: 'For You' },
 ];
-
-const formatActionCount = (value) => {
-  const count = Number(value);
-  return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(Number.isFinite(count) ? count : 0);
-};
 
 const readFeedAdState = (key) => {
   try {
@@ -182,26 +177,6 @@ const formatCommentTime = (value) => {
   return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(timestamp);
 };
 
-const FeedIcon = ({ type, active = false }) => {
-  const common = 'h-6 w-6 sm:h-7 sm:w-7';
-  if (type === 'like') {
-    return <svg viewBox="0 0 24 24" className={common} fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z" /></svg>;
-  }
-  if (type === 'comment') {
-    return <svg viewBox="0 0 24 24" className={common} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.25 11.5a8.25 8.25 0 0 1-8.25 8.25 8.2 8.2 0 0 1-3.82-.94L3 20.25l1.44-4.32A8.2 8.2 0 0 1 3.75 12a8.25 8.25 0 1 1 16.5-.5Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" /></svg>;
-  }
-  if (type === 'reshare') {
-    return <svg viewBox="0 0 24 24" className={common} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><path d="m7 22-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></svg>;
-  }
-  if (type === 'save') {
-    return <svg viewBox="0 0 24 24" className={common} fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6.75 4.5A2.25 2.25 0 0 1 9 2.25h6a2.25 2.25 0 0 1 2.25 2.25v16.75L12 17.5l-5.25 3.75V4.5Z" /></svg>;
-  }
-  if (type === 'share') {
-    return <svg viewBox="0 0 24 24" className={common} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 2 15 22l-4-9-9-4 20-7Z" /><path d="M22 2 11 13" /></svg>;
-  }
-  return null;
-};
-
 function HomePage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -218,7 +193,8 @@ function HomePage() {
   const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [commentError, setCommentError] = useState('');
   const [pendingLikes, setPendingLikes] = useState(() => new Set());
-  const [pendingReshares, setPendingReshares] = useState(() => new Set());
+  const [likePopIds, setLikePopIds] = useState(() => new Set());
+  const [mediaAspect, setMediaAspect] = useState(() => ({}));
   const [signupPromptAction, setSignupPromptAction] = useState('');
   const commentComposerRef = useRef(null);
   const commentDialogRef = useRef(null);
@@ -554,6 +530,16 @@ function HomePage() {
       liked: !wasLiked,
       likes: Math.max(0, Number(video.likes || 0) + (wasLiked ? -1 : 1)),
     }));
+    if (!wasLiked) {
+      setLikePopIds((current) => new Set(current).add(id));
+      window.setTimeout(() => {
+        setLikePopIds((current) => {
+          const next = new Set(current);
+          next.delete(id);
+          return next;
+        });
+      }, 240);
+    }
     try {
       const updated = await likeVideo(id);
       rememberLikedVideo(id, Boolean(updated.liked));
@@ -643,28 +629,6 @@ function HomePage() {
       showMessage(response.saved ? 'Saved to your library.' : 'Removed from saved posts.');
     } catch {
       showMessage('Unable to save this post.');
-    }
-  };
-
-  const handleReshare = async (id) => {
-    if (!getStoredSession().token) {
-      requireAccount('reshare posts');
-      return;
-    }
-    if (pendingReshares.has(id)) return;
-    setPendingReshares((current) => new Set(current).add(id));
-    try {
-      await reshareVideo(id);
-      setVideoState(id, (video) => ({ ...video, reshared: true }));
-      showMessage('Post reshared to your profile.');
-    } catch (error) {
-      showMessage(error?.response?.data?.message || 'Unable to reshare this post. Please try again.');
-    } finally {
-      setPendingReshares((current) => {
-        const next = new Set(current);
-        next.delete(id);
-        return next;
-      });
     }
   };
 
@@ -982,8 +946,15 @@ function HomePage() {
           100% { opacity: 0; transform: scale(1.35) rotate(8deg); }
         }
         .feed-heart-burst { animation: feed-heart-burst .85s cubic-bezier(.2,.8,.2,1) both; }
+        @keyframes like-pop {
+          0% { transform: scale(1); }
+          50% { transform: scale(1.25); }
+          100% { transform: scale(1); }
+        }
+        .like-pop { animation: like-pop .2s ease-out; }
         @media (prefers-reduced-motion: reduce) {
           .feed-heart-burst { animation: none !important; }
+          .like-pop { animation: none !important; }
         }
       `}</style>
       <div className="mx-auto grid w-full max-w-[1600px] gap-8 min-[1440px]:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] min-[1440px]:items-start">
@@ -1033,8 +1004,8 @@ function HomePage() {
                 }}
               >
                 <div
-                  className="relative w-full max-h-[70vh] overflow-hidden bg-black sm:rounded-t-[29px]"
-                  style={{ aspectRatio: isVideoType(video) ? '9 / 16' : '4 / 5', maxHeight: '70vh' }}
+                  className="relative w-full overflow-hidden bg-black sm:rounded-t-[29px]"
+                  style={{ aspectRatio: mediaAspect[video.id] || (isVideoType(video) ? '9 / 16' : '4 / 5') }}
                 >
                 {isVideoType(video) ? (
                   <video
@@ -1052,8 +1023,12 @@ function HomePage() {
                     onCanPlay={() => setVideoLoadState((current) => ({ ...current, [video.id]: 'ready' }))}
                     onError={() => setVideoLoadState((current) => ({ ...current, [video.id]: 'error' }))}
                     onLoadedMetadata={(event) => {
+                      const { videoWidth, videoHeight, duration } = event.currentTarget;
+                      if (videoWidth && videoHeight) {
+                        setMediaAspect((current) => ({ ...current, [video.id]: `${videoWidth} / ${videoHeight}` }));
+                      }
                       const savedPosition = playbackPositions.current.get(video.id);
-                      if (savedPosition && savedPosition < event.currentTarget.duration - 0.5) {
+                      if (savedPosition && savedPosition < duration - 0.5) {
                         event.currentTarget.currentTime = savedPosition;
                       }
                     }}
@@ -1070,6 +1045,12 @@ function HomePage() {
                     src={getPreviewImage(video)}
                     alt={video.title}
                     className="h-full w-full object-contain"
+                    onLoad={(event) => {
+                      const { naturalWidth, naturalHeight } = event.currentTarget;
+                      if (naturalWidth && naturalHeight) {
+                        setMediaAspect((current) => ({ ...current, [video.id]: `${naturalWidth} / ${naturalHeight}` }));
+                      }
+                    }}
                     onClick={(event) => {
                       if (video.type === 'live') handleOpenLive(video);
                       else handlePhotoTap(event, video);
@@ -1175,74 +1156,19 @@ function HomePage() {
                     />
                   </div>
                 ) : null}
+
+                <PostActionBar
+                  video={video}
+                  likePending={pendingLikes.has(video.id)}
+                  likePop={likePopIds.has(video.id)}
+                  onLike={() => handleToggleLike(video.id)}
+                  onComment={(event) => handleOpenComments(video, event)}
+                  onShare={() => handleShare(video)}
+                  onSave={() => handleToggleSave(video.id)}
+                />
                 </div>
 
-                <div className="flex w-full items-center gap-3 border-b border-white/[0.08] px-3 py-2.5 text-white sm:gap-5 sm:px-5">
-                  <button
-                    type="button"
-                    disabled={pendingLikes.has(video.id)}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      handleToggleLike(video.id);
-                    }}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-1 transition hover:bg-white/[0.06] active:scale-95 disabled:opacity-60"
-                    aria-label={video.liked ? 'Unlike post' : 'Like post'}
-                    aria-pressed={Boolean(video.liked)}
-                  >
-                    <span className={video.liked ? 'text-rose-400' : 'text-white'}><FeedIcon type="like" active={video.liked} /></span>
-                    <span className="text-sm font-semibold tabular-nums text-slate-200">{formatActionCount(video.likes)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      handleOpenComments(video, event);
-                    }}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-1 transition hover:bg-white/[0.06] active:scale-95"
-                    aria-label="Comment on post"
-                  >
-                    <FeedIcon type="comment" />
-                    <span className="text-sm font-semibold tabular-nums text-slate-200">{formatActionCount(video.comments)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pendingReshares.has(video.id) || video.reshared}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      handleReshare(video.id);
-                    }}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-1 transition hover:bg-white/[0.06] active:scale-95"
-                    aria-label={video.reshared ? 'Post reshared' : 'Reshare post'}
-                    aria-pressed={Boolean(video.reshared)}
-                  >
-                    <FeedIcon type="reshare" active={video.reshared} />
-                    <span className="text-sm font-semibold tabular-nums text-slate-200">{formatActionCount(video.reshareCount || video.reshare_count || video.reshares)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      handleShare(video);
-                    }}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-1 transition hover:bg-white/[0.06] active:scale-95"
-                    aria-label="Send or share post"
-                  >
-                    <FeedIcon type="share" />
-                    <span className="text-sm font-semibold tabular-nums text-slate-200">{formatActionCount(video.shares || video.shareCount)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      handleToggleSave(video.id);
-                    }}
-                    className="ml-auto inline-flex min-h-10 shrink-0 items-center rounded-lg px-1 transition hover:bg-white/[0.06] active:scale-95"
-                    aria-label={video.saved ? 'Remove from saved' : 'Save post'}
-                    aria-pressed={Boolean(video.saved)}
-                  >
-                    <FeedIcon type="save" active={video.saved} />
-                  </button>
-                </div>
+                <div className="border-b border-white/[0.08]" />
 
                 <div className="flex min-w-0 items-start justify-between gap-4 px-3 py-3 sm:px-5">
                   <div className="min-w-0 flex-1 text-left">
@@ -1485,7 +1411,7 @@ function HomePage() {
                 <div className="flex h-full min-h-56 items-center justify-center px-5 text-center">
                   <div className="max-w-xs">
                     <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[20px] border border-[var(--ochi-accent-20)] bg-[var(--ochi-accent-10)] text-xl text-[var(--ochi-accent-light)]">
-                      <FeedIcon type="comment" />
+                      <PostActionIcon type="comment" />
                     </div>
                     <p className="mt-4 text-base font-semibold text-white">Start a good conversation</p>
                     <p className="mt-1.5 text-sm leading-6 text-slate-500">Be the first to share a thought about this post.</p>

@@ -154,7 +154,7 @@ export default function RoomPage() {
                 ) : null}
                 {post.text ? <p className="whitespace-pre-wrap px-4 py-4 text-[15px] font-semibold leading-6 text-slate-100">{post.text}</p> : null}
                 <div className="flex items-center gap-5 border-t border-white/[0.07] px-4 py-3">
-                  <button type="button" onClick={() => toggleLike(post.id)} className={`text-sm font-black ${post.likedBy?.includes(session.user?.id) ? 'text-[#ff1744]' : 'text-slate-300'}`}>♥ <span className="ml-1 text-xs">{post.likes}</span></button>
+                  <button type="button" onClick={() => toggleLike(post.id)} className={`text-sm font-black ${post.likedBy?.includes(session.user?.id) ? 'text-[#FF3040]' : 'text-slate-300'}`}>♥ <span className="ml-1 text-xs">{post.likes}</span></button>
                   <button type="button" onClick={() => document.getElementById(`room-comment-${post.id}`)?.focus()} className="text-sm font-black text-slate-300">••• <span className="ml-1 text-xs">{post.comments?.length || 0}</span></button>
                 </div>
                 {post.comments?.length ? (

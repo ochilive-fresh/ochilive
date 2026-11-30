@@ -45,7 +45,7 @@ function ProfilePage() {
   const location = useLocation();
   const isAuthenticated = Boolean(getStoredSession().token);
   const [profile, setProfile] = useState(() => {
-    const currentProfile = getSessionProfile();
+    const currentProfile = routeUsername ? fallbackProfile : getSessionProfile();
     return routeUsername
       ? { ...currentProfile, user: { ...currentProfile.user, username: routeUsername } }
       : currentProfile;
@@ -54,6 +54,7 @@ function ProfilePage() {
   const [content, setContent] = useState({ posts: [], reshared: [] });
   const [contentLoading, setContentLoading] = useState(false);
   const [profileError, setProfileError] = useState('');
+  const [profileRefreshKey, setProfileRefreshKey] = useState(0);
   const [contentError, setContentError] = useState('');
   const [contentRequestKey, setContentRequestKey] = useState(0);
   const [activeTab, setActiveTab] = useState('posts');
@@ -87,10 +88,10 @@ function ProfilePage() {
 
     getProfileSummary(targetUsername)
       .then((data) => {
-        const normalized = data && typeof data === 'object' ? data : {};
+        const normalized = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
         const normalizedUser = {
           ...fallbackProfile.user,
-          ...(sessionUser || {}),
+          ...(isOwnProfile ? sessionUser || {} : {}),
           ...normalized.user,
           username: normalized.user?.username || targetUsername,
         };
@@ -108,20 +109,19 @@ function ProfilePage() {
         });
       })
       .catch((error) => {
-        const fallbackUser = getSessionProfile().user;
-        const fallbackOwnerState = !normalizedRouteUsername || normalizedRouteUsername.toLowerCase() === String((sessionUser?.username || sessionUser?.email?.split('@')[0] || '')).toLowerCase();
+        const fallbackUser = isOwnProfile ? getSessionProfile().user : fallbackProfile.user;
         setProfile({
           ...fallbackProfile,
           user: { ...fallbackUser, username: targetUsername },
           stats: { ...fallbackProfile.stats, followers: 0, following: 0, posts: 0 },
-          relationship: { isOwnProfile: fallbackOwnerState, isFollowing: false, accountType: fallbackUser.accountType || 'creator' },
+          relationship: { isOwnProfile, isFollowing: false, accountType: fallbackUser.accountType || 'creator' },
         });
         setProfileError(error?.response?.status === 404
           ? `@${targetUsername} could not be found.`
           : `We could not load @${targetUsername}'s profile. Please try again.`);
       })
       .finally(() => setLoading(false));
-  }, [routeUsername]);
+  }, [routeUsername, profileRefreshKey]);
 
   useEffect(() => {
     const username = profile.user?.username;
@@ -137,8 +137,9 @@ function ProfilePage() {
         : getSavedVideos();
     request.then((items) => {
       if (!active) return;
-      setContent((current) => ({ ...current, [activeTab]: items }));
-      if (activeTab === 'posts') setProfile((current) => ({ ...current, stats: { ...current.stats, posts: items.length } }));
+      const list = Array.isArray(items) ? items : [];
+      setContent((current) => ({ ...current, [activeTab]: list }));
+      if (activeTab === 'posts') setProfile((current) => ({ ...current, stats: { ...current.stats, posts: list.length } }));
     }).catch((error) => {
       if (!active) return;
       setContentError(error?.response?.data?.message || `We could not load your ${activeTab} content. Please try again.`);
@@ -161,8 +162,9 @@ function ProfilePage() {
     getProfileRelationships(profile.user.username, relationshipDialog, relationshipPage)
       .then((result) => {
         if (!active) return;
-        setRelationshipUsers((current) => relationshipPage === 1 ? result.users : [...current, ...result.users]);
-        setRelationshipHasMore(Boolean(result.hasMore));
+        const users = Array.isArray(result?.users) ? result.users : [];
+        setRelationshipUsers((current) => relationshipPage === 1 ? users : [...current, ...users]);
+        setRelationshipHasMore(Boolean(result?.hasMore));
       })
       .catch((error) => {
         if (!active) return;
@@ -258,8 +260,15 @@ function ProfilePage() {
         <div className="mx-auto w-full">
           <div className="space-y-3 pb-4 pt-1 sm:space-y-4">
             {profileError ? (
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 text-xs leading-5 text-slate-400">
-                {profileError}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 text-xs leading-5 text-slate-400">
+                <span>{profileError}</span>
+                <button
+                  type="button"
+                  onClick={() => { setProfileError(''); setLoading(true); setProfileRefreshKey((key) => key + 1); }}
+                  className="rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.06] hover:text-white"
+                >
+                  Retry
+                </button>
               </div>
             ) : null}
             <ProfileHeader

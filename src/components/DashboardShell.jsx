@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import messageApi from '../api/messageApi';
 import { getNotifications } from '../api/dashboardApi';
-import { isAuthenticated } from '../utils/session';
+import { hasAdminSession, isAuthenticated } from '../utils/session';
 
 const navItems = [
   { label: 'Home', path: '/home', icon: 'home' },
@@ -81,6 +81,13 @@ function Icon({ name, className }) {
           <path d="M13.73 21a2 2 0 0 1-3.46 0" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round" />
         </svg>
       );
+    case 'admin':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M12 3l7 2.8v5.4c0 4.6-3 7.7-7 9.3-4-1.6-7-4.7-7-9.3V5.8L12 3Z" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="m9 12 2.2 2.2L15.5 10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
     default:
       return null;
   }
@@ -109,6 +116,9 @@ export default function DashboardShell({
   const isProfileRoute = location.pathname === '/profile' || location.pathname.startsWith('/profile/');
   const isSettingsRoute = location.pathname === '/settings';
   const isProfileToolbarRoute = isProfileRoute || isSettingsRoute;
+  const items = hasAdminSession()
+    ? [...navItems, { label: 'Admin', path: '/admin', icon: 'admin' }]
+    : navItems;
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -233,7 +243,7 @@ export default function DashboardShell({
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--ochi-accent)] text-lg font-black tracking-tighter text-white">O.</span>
           </Link>
           <p className="mb-2 hidden px-3 text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-600 lg:block">Your space</p>
-          {navItems.map((item) => {
+          {items.map((item) => {
             return (
               <NavLink
                 key={item.path}

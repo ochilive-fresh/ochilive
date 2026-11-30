@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { Link } from 'react-router-dom';
 
 class AppErrorBoundary extends Component {
   constructor(props) {
@@ -13,18 +14,26 @@ class AppErrorBoundary extends Component {
   render() {
     if (this.state.error) {
       return (
-        <main className="flex min-h-screen items-center justify-center bg-slate-950 px-6 text-slate-100">
-          <section className="w-full max-w-md border border-rose-500/30 bg-slate-900 p-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rose-300">Ochi Live error</p>
+        <main className="flex min-h-screen items-center justify-center bg-[var(--ochi-bg)] px-6 text-[var(--ochi-text)]">
+          <section className="ochi-panel w-full max-w-md p-6 sm:p-8">
+            <p className="ochi-kicker">Ochi Live error</p>
             <h1 className="mt-3 text-xl font-semibold text-white">This screen could not load.</h1>
             <p className="mt-2 text-sm leading-6 text-slate-400">Refresh the page to try again. If the problem continues, check the browser console for the component error.</p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-5 border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
-            >
-              Refresh page
-            </button>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="rounded-full bg-[var(--ochi-accent-strong)] px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-125"
+              >
+                Refresh page
+              </button>
+              <Link
+                to="/home"
+                className="rounded-full border border-white/10 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.06] hover:text-white"
+              >
+                Back to home
+              </Link>
+            </div>
           </section>
         </main>
       );

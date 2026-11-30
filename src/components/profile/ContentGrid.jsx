@@ -1,5 +1,5 @@
 import { useMemo, useNavigate, useState } from 'react';
-import { likeVideo, commentOnVideo, toggleSaveVideo, reshareVideo, followProfile, unfollowProfile } from '../../api/dashboardApi';
+import { likeVideo, commentOnVideo, toggleSaveVideo, followProfile, unfollowProfile } from '../../api/dashboardApi';
 
 const toneStyles = {
   plum: 'from-[#7d5f79] via-[#4b3c59] to-[#101322]',
@@ -52,7 +52,6 @@ function ContentCard({ item, tab, isAuthenticated, onRequireAuth, onSavedChange 
 
   const [liked, setLiked] = useState(Boolean(item.liked || item.likedBy?.includes(currentUserId)));
   const [saved, setSaved] = useState(Boolean(item.saved || tab === 'saved'));
-  const [reshared, setReshared] = useState(Boolean(item.reshared || tab === 'reshared'));
   const [likes, setLikes] = useState(Number(item.likes || 0));
   const [comments, setComments] = useState(Number(item.comments || 0));
   const [commentThread, setCommentThread] = useState(() => normalizeCommentThread(item.commentThread));
@@ -144,20 +143,6 @@ function ContentCard({ item, tab, isAuthenticated, onRequireAuth, onSavedChange 
       }
     } catch (error) {
       if (error?.name !== 'AbortError') setMessage(error?.response?.data?.message || 'Unable to complete the share right now.');
-    }
-  };
-
-  const handleReshare = async () => {
-    if (!isAuthenticated) {
-      onRequireAuth?.('reshare posts');
-      return;
-    }
-    try {
-      await reshareVideo(item.id);
-      setReshared(true);
-      setMessage('Post reshared to your profile.');
-    } catch (error) {
-      setMessage(error?.response?.data?.message || 'Unable to reshare right now.');
     }
   };
 
@@ -270,8 +255,8 @@ function ContentCard({ item, tab, isAuthenticated, onRequireAuth, onSavedChange 
         ) : null}
 
         <div className="hidden">
-          <button type="button" onClick={handleLike} aria-label="Like this post" className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[8px] font-semibold uppercase tracking-[0.12em] backdrop-blur-sm transition ${liked ? 'border-rose-400/80 bg-rose-500/15 text-rose-200 shadow-[0_0_18px_rgba(251,113,133,0.3)]' : 'border-slate-700/80 bg-slate-950/70 text-white/90 hover:border-slate-500 hover:bg-slate-900'}`}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-3.5 w-3.5 ${liked ? 'fill-rose-300' : 'fill-current'}`}>
+          <button type="button" onClick={handleLike} aria-label="Like this post" className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[8px] font-semibold uppercase tracking-[0.12em] backdrop-blur-sm transition ${liked ? 'border-[#FF3040]/80 bg-[#FF3040]/15 text-[#FF3040] shadow-[0_0_18px_rgba(255,48,64,0.3)]' : 'border-slate-700/80 bg-slate-950/70 text-white/90 hover:border-slate-500 hover:bg-slate-900'}`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-3.5 w-3.5 ${liked ? 'fill-[#FF3040]' : 'fill-current'}`}>
               <path d="M12 21s-8.5-5.2-10.3-10A5.7 5.7 0 0 1 12 5.3a5.7 5.7 0 0 1 10.3 5.7C20.5 15.8 12 21 12 21Z" />
             </svg>
             <span>{likes}</span>
@@ -281,13 +266,6 @@ function ContentCard({ item, tab, isAuthenticated, onRequireAuth, onSavedChange 
               <path d="M6 4.5h12a1 1 0 0 1 1 1V19l-7-4-7 4V5.5a1 1 0 0 1 1-1Z" />
             </svg>
             <span>{saved ? 'Saved' : 'Save'}</span>
-          </button>
-          <button type="button" onClick={handleReshare} aria-label="Reshare this post" className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[8px] font-semibold uppercase tracking-[0.12em] backdrop-blur-sm transition ${reshared ? 'border-emerald-400/80 bg-emerald-500/10 text-emerald-200' : 'border-slate-700/80 bg-slate-950/70 text-white/90 hover:border-slate-500 hover:bg-slate-900'}`}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 fill-none stroke-current stroke-[1.8]">
-              <path d="M7 8.5V6.2a1 1 0 0 1 1.7-.7l4.7 4.7a1 1 0 0 1 0 1.4l-4.7 4.7A1 1 0 0 1 7 15.8v-2.3H6a4 4 0 0 0-4 4v1" />
-              <path d="M17 15.5v2.3a1 1 0 0 1-1.7.7l-4.7-4.7a1 1 0 0 1 0-1.4l4.7-4.7a1 1 0 0 1 1.7.7v2.3h1a4 4 0 0 1 4 4v1" />
-            </svg>
-            <span>{reshared ? 'Shared' : 'Share'}</span>
           </button>
           <button type="button" onClick={() => setCommentOpen((open) => !open)} aria-label={commentOpen ? 'Hide comments' : 'Open comments'} className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[8px] font-semibold uppercase tracking-[0.12em] backdrop-blur-sm transition ${commentOpen ? 'border-sky-400/80 bg-sky-500/10 text-sky-200 shadow-[0_0_16px_rgba(56,189,248,0.25)]' : 'border-slate-700/80 bg-slate-950/70 text-white/90 hover:border-slate-500 hover:bg-slate-900'}`}>
             <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 fill-none stroke-current stroke-[1.8]">
@@ -433,9 +411,8 @@ function ContentCard({ item, tab, isAuthenticated, onRequireAuth, onSavedChange 
         ) : null}
 
         <div className="flex items-center justify-between gap-1 border-t border-white/[0.06] pt-2 text-[10px] normal-case tracking-normal sm:gap-2">
-          <button type="button" onClick={handleLike} className={liked ? 'text-rose-300' : 'text-slate-400'} aria-label={liked ? 'Unlike post' : 'Like post'} aria-pressed={liked} title="Like">{liked ? '♥' : '♡'} <span>{likes}</span></button>
+          <button type="button" onClick={handleLike} className={liked ? 'text-[#FF3040]' : 'text-slate-400'} aria-label={liked ? 'Unlike post' : 'Like post'} aria-pressed={liked} title="Like">{liked ? '♥' : '♡'} <span>{likes}</span></button>
           <button type="button" onClick={() => navigate(`/video/${encodeURIComponent(item.id)}?comments=1`)} className="text-slate-400" aria-label={`Open ${comments} comments`} title="Comment">◌ <span>{comments}</span></button>
-          <button type="button" onClick={handleReshare} disabled={reshared} className={reshared ? 'cursor-default text-emerald-300' : 'text-slate-400'} aria-label={reshared ? 'Reshared to profile' : 'Reshare to profile'} aria-pressed={reshared} title="Reshare">{reshared ? '↻✓' : '↻'}</button>
           <button type="button" onClick={handleSave} className={saved ? 'text-amber-300' : 'text-slate-400'} aria-label={saved ? 'Saved to profile' : 'Save to profile'} aria-pressed={saved} title="Save">{saved ? '▣' : '▢'}</button>
           <button type="button" onClick={handleShare} className="text-slate-400" aria-label="Share post" title="Share">↗</button>
         </div>
@@ -446,8 +423,9 @@ function ContentCard({ item, tab, isAuthenticated, onRequireAuth, onSavedChange 
   );
 }
 
-function ContentGrid({ items, tab, isOwnProfile, isAuthenticated = true, onRequireAuth, onSavedChange }) {
-  if (!items.length) {
+function ContentGrid({ items = [], tab, isOwnProfile, isAuthenticated = true, onRequireAuth, onSavedChange }) {
+  const safeItems = Array.isArray(items) ? items : [];
+  if (!safeItems.length) {
     return (
       <div className="border-t border-slate-800 py-14 text-center">
         <p className="text-sm font-medium text-slate-300">{tab === 'reshared' ? 'No reshared posts yet.' : tab === 'saved' ? 'No saved posts yet.' : 'No posts yet.'}</p>
@@ -459,7 +437,7 @@ function ContentGrid({ items, tab, isOwnProfile, isAuthenticated = true, onRequi
 
   return (
     <div className="mt-3 grid grid-cols-3 gap-1 sm:gap-2" role="tabpanel">
-      {items.map((item) => (
+      {safeItems.map((item) => (
         <ContentCard key={`${tab}-${item.id}`} item={item} tab={tab} isAuthenticated={isAuthenticated} onRequireAuth={onRequireAuth} onSavedChange={onSavedChange} />
       ))}
     </div>

@@ -23,6 +23,11 @@ import SettingsPage from '../pages/SettingsPage';
 import RoomsPage from '../pages/RoomsPage';
 import RoomPage from '../pages/RoomPage';
 import ProtectedRoute from './ProtectedRoute';
+import AdminRoute from './AdminRoute';
+import AdminOverviewPage from '../pages/admin/AdminOverviewPage';
+import AdminUsersPage from '../pages/admin/AdminUsersPage';
+import AdminContentPage from '../pages/admin/AdminContentPage';
+import AdminRoomsPage from '../pages/admin/AdminRoomsPage';
 
 function AppRoutes() {
   return (
@@ -53,6 +58,10 @@ function AppRoutes() {
       <Route path="/live/:roomId" element={<ProtectedRoute><LiveViewerPage /></ProtectedRoute>} />
       <Route path="/notifications" element={<NotificationsPage />} />
       <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+      <Route path="/admin" element={<AdminRoute><AdminOverviewPage /></AdminRoute>} />
+      <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
+      <Route path="/admin/content" element={<AdminRoute><AdminContentPage /></AdminRoute>} />
+      <Route path="/admin/rooms" element={<AdminRoute><AdminRoomsPage /></AdminRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

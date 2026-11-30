@@ -80,11 +80,6 @@ export const likeVideo = async (id) => {
   return data;
 };
 
-export const reshareVideo = async (id) => {
-  const { data } = await videoApi.post(`/videos/${id}/reshare`);
-  return data;
-};
-
 export const commentOnVideo = async (id, comment, parentCommentId = null) => {
   const { data } = await videoApi.post(`/videos/${id}/comments`, { comment, parentCommentId });
   return data;
