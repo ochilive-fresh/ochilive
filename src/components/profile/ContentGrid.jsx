@@ -1,4 +1,5 @@
-import { useMemo, useNavigate, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { likeVideo, commentOnVideo, toggleSaveVideo, followProfile, unfollowProfile } from '../../api/dashboardApi';
 
 const toneStyles = {
