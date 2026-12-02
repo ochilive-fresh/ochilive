@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import RoomComposer from '../components/RoomComposer';
+import RoomBadge from '../components/RoomBadge';
 import { getRoomPosts, createRoomPost, likeRoomPost, commentRoomPost, uploadVideoFile } from '../api/dashboardApi';
 import { getStoredSession } from '../utils/session';
 
@@ -107,19 +108,8 @@ export default function RoomPage() {
   const ads = roomData?.ads || [];
 
   return (
-    <DashboardShell title={roomLabel} subtitle="Weekly room challenge" showSearch={false} showBack backFallback="/discover">
+    <DashboardShell title={<RoomBadge roomKey={roomKey} />} subtitle="Weekly room challenge" showSearch={false} showBack backFallback="/discover">
       <div className="mx-auto w-full max-w-[720px] pb-40">
-        <header className="sticky top-14 z-20 -mx-3 mb-3 border-b border-white/[0.07] bg-[#090a0d]/95 px-3 py-3 backdrop-blur-xl sm:mx-0 sm:top-16 sm:rounded-2xl sm:border">
-          <div className="flex items-center gap-3">
-            <img src={isJokes ? '/room-assets/jokes.jpeg' : '/room-assets/dark-humor.jpeg'} alt="" className="h-12 w-12 rounded-full object-cover ring-2 ring-[var(--ochi-accent-30)]" />
-            <div className="min-w-0 flex-1">
-              <h1 className="text-lg font-black text-white">{roomLabel}</h1>
-              <p className="text-xs text-slate-500">{isJokes ? 'Text and photos' : 'Text, photos, and videos'} · $7 weekly challenge</p>
-            </div>
-            <button type="button" onClick={() => navigate('/rooms')} className="text-xs font-bold text-[var(--ochi-accent-light)]">All rooms</button>
-          </div>
-        </header>
-
         {error ? <p role="alert" className="mb-3 rounded-2xl border border-[var(--ochi-accent-30)] bg-[var(--ochi-accent-10)] px-4 py-3 text-sm text-[var(--ochi-accent-light)]">{error}</p> : null}
 
         {loading ? <p className="py-12 text-center text-sm text-slate-500">Loading room…</p> : (
