@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import DashboardShell from '../../components/DashboardShell';
 import { getAdminOverview } from '../../api/adminApi';
 import AdminTabs from './AdminTabs';
+import UserLink from '../../components/UserLink';
 
 const emptyStats = {
   totalUsers: 0,
@@ -141,17 +142,19 @@ function AdminOverviewPage() {
                     <ul className="divide-y divide-white/[0.05]">
                       {recentSignups.map((person) => (
                         <li key={person.id || person.username} className="flex items-center gap-3 px-5 py-3">
-                          {person.profilePictureUrl ? (
-                            <img src={person.profilePictureUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
-                          ) : (
-                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white">
-                              {getInitials(person.name, person.username)}
+                          <UserLink username={person.username} userId={person.id} className="relative flex min-w-0 flex-1 items-center gap-3 before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">
+                            {person.profilePictureUrl ? (
+                              <img src={person.profilePictureUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
+                            ) : (
+                              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white">
+                                {getInitials(person.name, person.username)}
+                              </span>
+                            )}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold text-white">{person.name || person.username || 'User'}</span>
+                              <span className="block truncate text-xs text-slate-500">@{person.username || 'user'}</span>
                             </span>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold text-white">{person.name || person.username || 'User'}</p>
-                            <p className="truncate text-xs text-slate-500">@{person.username || 'user'}</p>
-                          </div>
+                          </UserLink>
                           <div className="flex shrink-0 flex-col items-end gap-1">
                             <span className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-400">
                               {person.accountType || person.role || 'user'}

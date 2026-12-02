@@ -2,6 +2,7 @@
 import { useNavigate } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import { getActivityFeed } from '../api/dashboardApi';
+import UserLink from '../components/UserLink';
 
 const getDateGroup = (value) => {
   const date = new Date(value || 0);
@@ -149,7 +150,7 @@ function ActivityPage() {
                         {item.notification?.videoId || item.notification?.actorUsername ? (
                           <div className="mt-3 flex flex-wrap gap-2">
                             {item.notification.videoId ? <button type="button" onClick={() => navigate(`/video/${encodeURIComponent(item.notification.videoId)}`)} className="rounded-full border border-white/[0.1] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-[var(--ochi-accent-30)] hover:bg-[var(--ochi-accent-10)] hover:text-white">View post</button> : null}
-                            {item.notification.actorUsername ? <button type="button" onClick={() => navigate(`/profile/${encodeURIComponent(item.notification.actorUsername.replace(/^@/, ''))}`)} className="rounded-full border border-white/[0.1] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-[var(--ochi-accent-30)] hover:bg-[var(--ochi-accent-10)] hover:text-white">View profile</button> : null}
+                            {item.notification.actorUsername ? <UserLink username={item.notification.actorUsername} userId={item.notification.actorId} className="rounded-full border border-white/[0.1] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-[var(--ochi-accent-30)] hover:bg-[var(--ochi-accent-10)] hover:text-white">View profile</UserLink> : null}
                           </div>
                         ) : null}
                       </div>

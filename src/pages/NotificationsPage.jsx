@@ -4,6 +4,7 @@ import DashboardShell from '../components/DashboardShell';
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from '../api/dashboardApi';
 import messageApi from '../api/messageApi';
 import useSocket from '../hooks/useSocket';
+import UserLink from '../components/UserLink';
 
 const typeStyles = {
   follow: 'bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-500/20',
@@ -135,21 +136,38 @@ function NotificationsPage() {
     };
   }, [socket]);
 
+  const markRead = async (note) => {
+    if (!note.unread) return;
+    try {
+      await markNotificationRead(note.id);
+      setNotifications((current) => current.map((item) => (item.id === note.id ? { ...item, unread: false } : item)));
+      setUnreadCount((current) => Math.max(0, current - 1));
+    } catch (error) {
+      setActionError(error?.response?.data?.message || 'Could not mark this notification as read. Please try again.');
+    }
+  };
+
+  const actorProfileTo = (note) => {
+    const handle = String(note.actorUsername || '').trim().replace(/^@/, '');
+    if (handle) return `/profile/${encodeURIComponent(handle)}`;
+    return note.actorId ? `/profile/${encodeURIComponent(String(note.actorId))}` : null;
+  };
+
   const openNotification = async (note) => {
     setActionError('');
-    if (note.unread) {
-      try {
-        await markNotificationRead(note.id);
-        setNotifications((current) => current.map((item) => (item.id === note.id ? { ...item, unread: false } : item)));
-        setUnreadCount((current) => Math.max(0, current - 1));
-      } catch (error) {
-        setActionError(error?.response?.data?.message || 'Could not mark this notification as read. Please try again.');
-        return;
+    await markRead(note);
+    if (note.videoId) {
+      const params = new URLSearchParams();
+      if (note.type === 'comment') {
+        params.set('comments', '1');
+        if (note.commentId) params.set('comment', note.commentId);
       }
+      const query = params.toString();
+      navigate(`/video/${encodeURIComponent(note.videoId)}${query ? `?${query}` : ''}`);
+      return;
     }
-    if (note.videoId) navigate(`/video/${encodeURIComponent(note.videoId)}`);
-    else if (note.actorUsername && ['follow', 'follow-back'].includes(note.type)) navigate(`/profile/${note.actorUsername.replace(/^@/, '')}`);
-    else navigate('/home');
+    const profileTo = actorProfileTo(note);
+    navigate(profileTo || '/home');
   };
 
   const openConversation = (conversation) => {
@@ -289,10 +307,10 @@ function NotificationsPage() {
                   onClick={() => openNotification(note)}
                   className={`flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-white/[0.04] ${index > 0 ? 'border-t border-white/[0.06]' : ''} ${note.unread ? 'bg-white/[0.03]' : ''}`}
                 >
-                  <div className={`relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold uppercase ${typeStyles[note.type] || 'bg-slate-800 text-slate-200'}`}>
+                  <UserLink username={note.actorUsername} userId={note.actorId} onNavigate={() => { void markRead(note); }} aria-label={`Open ${note.actor || 'user'}'s profile`} className={`relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold uppercase ${typeStyles[note.type] || 'bg-slate-800 text-slate-200'}`}>
                     {note.actorProfilePictureUrl ? <img src={note.actorProfilePictureUrl} alt="" className="h-full w-full object-cover" /> : (note.actor?.charAt(0)?.toUpperCase() || 'N')}
                     {note.unread ? <span className="absolute right-0 top-0 h-3 w-3 rounded-full bg-white ring-2 ring-[var(--ochi-surface)]" /> : null}
-                  </div>
+                  </UserLink>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] leading-5">
                       <strong className="font-bold text-white">{note.actor || 'Someone'}</strong>{' '}

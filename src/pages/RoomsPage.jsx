@@ -1,7 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
-import { getRooms } from '../api/dashboardApi';
+import RoomStoryRing from '../components/RoomStoryRing';
+import RoomStoryViewer from '../components/RoomStoryViewer';
+import UserLink from '../components/UserLink';
+import { getRooms, getRoomTopPosts, likeRoomPost } from '../api/dashboardApi';
+import { getStoredSession } from '../utils/session';
+
+const PRIZE_COLOR = '#22c55e';
+const storySeenKey = (roomKey) => `ochi_room_story_seen_${roomKey}`;
+
+const readSeenSignature = (roomKey) => {
+  try { return window.localStorage.getItem(storySeenKey(roomKey)) || ''; } catch { return ''; }
+};
 
 const remainingLabel = (seconds) => {
   if (seconds <= 0) return 'Ended';
@@ -24,6 +35,10 @@ export default function RoomsPage() {
   const [data, setData] = useState(null);
   const [contestRemaining, setContestRemaining] = useState(null);
   const [error, setError] = useState('');
+  const [roomTops, setRoomTops] = useState({});
+  const [seenSignatures, setSeenSignatures] = useState({});
+  const [story, setStory] = useState(null);
+  const session = getStoredSession();
 
   useEffect(() => {
     getRooms().then(setData).catch((requestError) => setError(requestError?.response?.data?.message || 'Unable to load Ochi Rooms.'));
@@ -54,6 +69,67 @@ export default function RoomsPage() {
   ];
   const activeRooms = rooms.filter((room) => room.active);
   const upcomingRooms = rooms.filter((room) => !room.active);
+
+  // Top-20 story rankings per room: fetched on load and refreshed every 45s (same cadence as room pages)
+  useEffect(() => {
+    const keys = activeRooms.map((room) => room.key);
+    if (!keys.length) return undefined;
+    let ignore = false;
+    const fetchTops = () => {
+      keys.forEach((key) => {
+        getRoomTopPosts(key)
+          .then((result) => { if (!ignore) setRoomTops((current) => ({ ...current, [key]: result.top || [] })); })
+          .catch(() => {});
+      });
+    };
+    fetchTops();
+    const timer = window.setInterval(fetchTops, 45000);
+    return () => { ignore = true; window.clearInterval(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRooms.map((room) => room.key).join('|')]);
+
+  const storySignature = (roomKey) => (roomTops[roomKey] || []).map((post) => post.id).join('|');
+  const storyAvailable = (roomKey) => (roomTops[roomKey] || []).length > 0;
+  const storyWatched = (roomKey) => {
+    const signature = storySignature(roomKey);
+    return Boolean(signature) && (seenSignatures[roomKey] ?? readSeenSignature(roomKey)) === signature;
+  };
+
+  const openStory = (room) => {
+    const slides = roomTops[room.key] || [];
+    if (!slides.length) return;
+    setStory({ roomKey: room.key, roomLabel: room.label, slides: [...slides] });
+  };
+
+  const closeStory = () => {
+    if (story) {
+      const signature = storySignature(story.roomKey);
+      setSeenSignatures((current) => ({ ...current, [story.roomKey]: signature }));
+      try { window.localStorage.setItem(storySeenKey(story.roomKey), signature); } catch { /* storage unavailable */ }
+    }
+    setStory(null);
+  };
+
+  const likeFromStory = async (postId) => {
+    if (!session.token) {
+      navigate('/login');
+      return null;
+    }
+    try {
+      const result = await likeRoomPost(postId);
+      setRoomTops((current) => {
+        const next = { ...current };
+        Object.keys(next).forEach((key) => {
+          next[key] = (next[key] || []).map((post) => (post.id === postId ? result.post : post));
+        });
+        return next;
+      });
+      return result.post;
+    } catch {
+      setError('Unable to update the like.');
+      return null;
+    }
+  };
   const prize = data?.contest?.prize ?? 7;
   const timeLeft = contestRemaining === null ? null : contestRemaining <= 0 ? 'Ended' : `${remainingLabel(contestRemaining)} left`;
 
@@ -69,21 +145,34 @@ export default function RoomsPage() {
 
         <section aria-label="Challenge rooms" className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {activeRooms.map((room) => (
-            <button
+            <div
               key={room.key}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() => navigate(`/rooms/${room.key}`)}
+              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate(`/rooms/${room.key}`); } }}
               aria-label={`Open ${room.label} challenge`}
-              className="group flex min-h-56 flex-col items-center justify-center rounded-[24px] border border-white/[0.1] bg-[#1b1c1f] p-6 text-center transition hover:border-white/25 hover:bg-[#222327]"
+              className="group flex min-h-56 cursor-pointer flex-col items-center justify-center rounded-[24px] border border-white/[0.1] bg-[#1b1c1f] p-6 text-center transition hover:border-white/25 hover:bg-[#222327]"
             >
               <span className="flex w-full items-center justify-between text-xs font-semibold">
                 <span className="text-slate-400">{timeLeft || '—'}</span>
-                <span className="text-base font-black text-white">${prize}</span>
+                <span className="text-base font-black" style={{ color: PRIZE_COLOR }}>${prize}</span>
               </span>
-              <span className="mt-5 flex h-16 w-16 items-center justify-center">{roomIcon(room)}</span>
+              <span className="mt-5 flex h-[74px] w-[74px] items-center justify-center">
+                <RoomStoryRing
+                  available={storyAvailable(room.key)}
+                  watched={storyWatched(room.key)}
+                  onOpen={() => openStory(room)}
+                  ariaLabel={`Watch ${room.label} top 20 story`}
+                  ringClassName="rounded-[20px]"
+                  gapClassName="bg-[#1b1c1f]"
+                >
+                  {roomIcon(room)}
+                </RoomStoryRing>
+              </span>
               <h2 className="mt-3 text-2xl font-black tracking-tight text-white">{room.label}</h2>
               <p className="mt-2 max-w-[26ch] text-xs leading-5 text-slate-400">Funniest post with the most likes at the end of the week wins the cash prize</p>
-            </button>
+            </div>
           ))}
         </section>
 
@@ -108,7 +197,7 @@ export default function RoomsPage() {
               {data.history.map((round) => (
                 <li key={round.id || round.startAt} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
                   <span className="text-slate-400">{new Date(round.startAt).toLocaleDateString()} – {new Date(round.endAt).toLocaleDateString()}</span>
-                  {round.winner ? <span className="font-bold text-white">{round.winner.name} · {round.winner.likes} likes · ${round.prizeAmount} {round.prizeCurrency} ({round.payoutStatus === 'paid' ? 'paid' : round.payoutStatus === 'processing' ? 'transfer processing' : round.payoutStatus === 'failed' ? 'manual payout required' : 'payout pending'})</span> : <span className="text-slate-500">No eligible posts</span>}
+                  {round.winner ? <span className="font-bold text-white"><UserLink userId={round.winner.creatorId} className="transition hover:text-[var(--ochi-accent-light)]">{round.winner.name}</UserLink> · {round.winner.likes} likes · ${round.prizeAmount} {round.prizeCurrency} ({round.payoutStatus === 'paid' ? 'paid' : round.payoutStatus === 'processing' ? 'transfer processing' : round.payoutStatus === 'failed' ? 'manual payout required' : 'payout pending'})</span> : <span className="text-slate-500">No eligible posts</span>}
                 </li>
               ))}
             </ul>
@@ -116,6 +205,16 @@ export default function RoomsPage() {
         ) : null}
 
       </div>
+      {story ? (
+        <RoomStoryViewer
+          slides={story.slides}
+          ranking={roomTops[story.roomKey] || []}
+          roomLabel={story.roomLabel}
+          currentUserId={session.user?.id}
+          onLike={likeFromStory}
+          onClose={closeStory}
+        />
+      ) : null}
     </DashboardShell>
   );
 }

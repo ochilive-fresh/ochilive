@@ -3,6 +3,7 @@ import DashboardShell from '../../components/DashboardShell';
 import AdminTabs from './AdminTabs';
 import { getAdminUsers, updateAdminUserStatus, deleteAdminUser } from '../../api/adminApi';
 import { getStoredSession } from '../../utils/session';
+import UserLink from '../../components/UserLink';
 
 const PAGE_SIZE = 20;
 
@@ -132,27 +133,29 @@ function AdminUsersPage() {
                 const isSelf = String(user.id) === String(currentUserId);
                 return (
                   <li key={user.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-                    {user.profilePictureUrl ? (
-                      <img src={user.profilePictureUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
-                    ) : (
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white">
-                        {getInitials(user.name, user.username)}
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-semibold text-white">{user.name || user.username || 'User'}</p>
-                        <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] ${suspended ? 'bg-red-400/15 text-red-300' : 'bg-emerald-400/10 text-emerald-300'}`}>
-                          {suspended ? 'Suspended' : 'Active'}
+                    <UserLink username={user.username} userId={user.id} className="relative flex min-w-0 flex-1 items-center gap-3 before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">
+                      {user.profilePictureUrl ? (
+                        <img src={user.profilePictureUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+                      ) : (
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white">
+                          {getInitials(user.name, user.username)}
                         </span>
-                        {user.role === 'admin' ? (
-                          <span className="rounded-full border border-[var(--ochi-accent)]/30 bg-[var(--ochi-accent)]/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ochi-accent-light)]">Admin</span>
-                        ) : null}
-                      </div>
-                      <p className="truncate text-xs text-slate-500">
-                        @{user.username || 'user'} · {user.email || 'no email'} · joined {formatDate(user.createdAt)}
-                      </p>
-                    </div>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-sm font-semibold text-white">{user.name || user.username || 'User'}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] ${suspended ? 'bg-red-400/15 text-red-300' : 'bg-emerald-400/10 text-emerald-300'}`}>
+                            {suspended ? 'Suspended' : 'Active'}
+                          </span>
+                          {user.role === 'admin' ? (
+                            <span className="rounded-full border border-[var(--ochi-accent)]/30 bg-[var(--ochi-accent)]/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ochi-accent-light)]">Admin</span>
+                          ) : null}
+                        </span>
+                        <span className="block truncate text-xs text-slate-500">
+                          @{user.username || 'user'} · {user.email || 'no email'} · joined {formatDate(user.createdAt)}
+                        </span>
+                      </span>
+                    </UserLink>
                     <div className="flex shrink-0 items-center gap-2">
                       {!isSelf ? (
                         <>

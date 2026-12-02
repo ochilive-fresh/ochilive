@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getVideoFeed } from '../../api/dashboardApi';
+import UserLink from '../UserLink';
 
 function Thumb({ src, title }) {
   return (
@@ -86,12 +87,12 @@ export default function LiveSection({ compact = false }) {
                   </span>
                 </div>
                 <div className="flex items-center gap-3 p-3.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ochi-accent-10)] text-xs font-bold text-[var(--ochi-accent-light)] ring-1 ring-[var(--ochi-accent-20)]">
+                  <UserLink username={it.creatorUsername} userId={it.creatorId} aria-label={`Open ${creatorName}'s profile`} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ochi-accent-10)] text-xs font-bold text-[var(--ochi-accent-light)] ring-1 ring-[var(--ochi-accent-20)] before:absolute before:-inset-2 before:content-['']">
                     {getInitials(creatorName)}
-                  </div>
+                  </UserLink>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-white">{it.title || 'Live comedy'}</p>
-                    <p className="mt-0.5 truncate text-xs text-slate-400">{creatorName}</p>
+                    <UserLink username={it.creatorUsername} userId={it.creatorId} className="relative mt-0.5 block truncate text-xs text-slate-400 transition hover:text-slate-200 before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">{creatorName}</UserLink>
                   </div>
                 </div>
               </button>

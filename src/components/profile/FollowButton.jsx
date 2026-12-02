@@ -1,7 +1,7 @@
 import { followProfile, unfollowProfile } from '../../api/dashboardApi';
 import { useState, useEffect } from 'react';
 
-function FollowButton({ username, relationship, onChange, onTryComedy, isAuthenticated = true, onRequireAuth }) {
+function FollowButton({ username, relationship, onChange, isAuthenticated = true, onRequireAuth, className = '', wrapperClassName = '' }) {
   const [state, setState] = useState({
     isFollowing: Boolean(relationship?.isFollowing),
     isFollowedBy: Boolean(relationship?.isFollowedBy),
@@ -17,11 +17,6 @@ function FollowButton({ username, relationship, onChange, onTryComedy, isAuthent
       isMutual: Boolean(relationship?.isMutual),
     });
   }, [relationship?.isFollowing, relationship?.isFollowedBy, relationship?.isMutual]);
-
-  if (relationship?.isOwnProfile) {
-    if (relationship?.accountType === 'comedian') return <span className="border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-slate-200">Comedian profile</span>;
-    return <button type="button" onClick={onTryComedy} className="border border-ochi-accent bg-ochi-accent px-7 py-2.5 text-sm font-semibold text-white">Try Comedy</button>;
-  }
 
   const label = state.isMutual ? 'Following' : state.isFollowedBy ? 'Follow back' : state.isFollowing ? 'Following' : 'Follow';
   const buttonClasses = state.isMutual || state.isFollowing
@@ -55,12 +50,12 @@ function FollowButton({ username, relationship, onChange, onTryComedy, isAuthent
   };
 
   return (
-    <div>
+    <div className={wrapperClassName}>
       <button
         type="button"
         onClick={toggle}
         disabled={loading}
-        className={`border px-7 py-2.5 text-sm font-semibold transition-colors ${buttonClasses}`}
+        className={`border px-7 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 ${buttonClasses} ${className}`}
         aria-pressed={state.isFollowing || state.isMutual}
       >
         {loading ? 'Updating...' : label}

@@ -8,6 +8,7 @@ import RecommendedSection from '../components/discovery/RecommendedSection';
 import FreshOnTheMicSection from '../components/discovery/FreshOnTheMicSection';
 import { searchProfiles, followProfile, unfollowProfile } from '../api/dashboardApi';
 import { getStoredSession } from '../utils/session';
+import UserLink from '../components/UserLink';
 
 const RECENT_SEARCH_KEY = 'ochi_recent_searches';
 
@@ -279,16 +280,18 @@ function DiscoverPage() {
                 return (
                   <article key={profile.username} className={`rounded-2xl border bg-white/[0.025] p-4 transition hover:border-white/[0.13] ${index === selectedResultIndex ? 'border-[var(--ochi-accent-30)]' : 'border-white/[0.07]'}`}>
                     <div className="flex items-center gap-3">
-                      <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-slate-700 bg-slate-800 text-sm font-semibold text-slate-100">
-                        {profile.profilePictureUrl ? <img src={profile.profilePictureUrl} alt={profile.name || profile.username} className="h-full w-full object-cover" /> : (profile.name?.charAt(0)?.toUpperCase() || profile.username?.charAt(0)?.toUpperCase() || '@')}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-base font-semibold text-white">{profile.name}</p>
-                          {isMutual ? <span className="rounded-full border border-violet-400/30 bg-violet-500/10 px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-violet-200">Mutual</span> : null}
-                        </div>
-                        <p className="truncate text-sm text-slate-400">@{profile.username}</p>
-                      </div>
+                      <UserLink username={profile.username} userId={profile.id} className="relative flex min-w-0 flex-1 items-center gap-3 before:absolute before:-inset-y-2 before:-inset-x-2 before:content-['']">
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-700 bg-slate-800 text-sm font-semibold text-slate-100">
+                          {profile.profilePictureUrl ? <img src={profile.profilePictureUrl} alt={profile.name || profile.username} className="h-full w-full object-cover" /> : (profile.name?.charAt(0)?.toUpperCase() || profile.username?.charAt(0)?.toUpperCase() || '@')}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-2">
+                            <span className="truncate text-base font-semibold text-white">{profile.name}</span>
+                            {isMutual ? <span className="rounded-full border border-violet-400/30 bg-violet-500/10 px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-violet-200">Mutual</span> : null}
+                          </span>
+                          <span className="block truncate text-sm text-slate-400">@{profile.username}</span>
+                        </span>
+                      </UserLink>
                     </div>
 
                     <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-300">{profile.bio || 'Creator on Ochi Live.'}</p>

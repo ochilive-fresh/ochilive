@@ -4,6 +4,7 @@ import DashboardShell from '../components/DashboardShell';
 import { getProfileSummary } from '../api/dashboardApi';
 import { messageApi } from '../api/messageApi';
 import { useMessageSocket } from '../hooks/useMessageSocket';
+import UserLink from '../components/UserLink';
 
 const TABS = [
   { id: 'messages', label: 'Inbox', icon: 'messages', count: 0 },
@@ -555,7 +556,7 @@ function MessagesPage() {
                         }`}
                       >
                         <div className="flex items-center gap-3">
-                          <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-2xl bg-slate-800 ring-1 ring-white/10">
+                          <UserLink username={otherUser.username} userId={otherUser.id} aria-label={`Open ${otherUser.name || otherUser.username || 'user'}'s profile`} className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-2xl bg-slate-800 ring-1 ring-white/10 before:absolute before:-inset-2 before:content-['']">
                             {otherUser.profilePictureUrl ? (
                               <img src={otherUser.profilePictureUrl} alt={otherUser.name || otherUser.username} className="h-full w-full object-cover" />
                             ) : (
@@ -566,18 +567,18 @@ function MessagesPage() {
                             {conv.isUnread && (
                               <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--ochi-surface)] bg-[var(--ochi-accent)]" aria-label="Unread message" />
                             )}
-                          </div>
+                          </UserLink>
 
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
-                              <p className={`truncate text-sm font-medium ${conv.isUnread ? 'text-white' : 'text-slate-200'}`}>
+                              <UserLink username={otherUser.username} userId={otherUser.id} className={`relative truncate text-sm font-medium transition hover:text-[var(--ochi-accent-light)] before:absolute before:-inset-y-3 before:-inset-x-1 before:content-[''] ${conv.isUnread ? 'text-white' : 'text-slate-200'}`}>
                                 {otherUser.name || otherUser.username || 'Unknown user'}
-                              </p>
+                              </UserLink>
                               <span className="text-[10px] text-slate-500">{conv.time || 'now'}</span>
                             </div>
 
                             <div className="mt-0.5 flex items-center justify-between gap-2">
-                              <p className="truncate text-[11px] text-slate-400">@{otherUser.username || 'user'}</p>
+                              <UserLink username={otherUser.username} userId={otherUser.id} className="relative truncate text-[11px] text-slate-400 transition hover:text-slate-200 before:absolute before:-inset-y-3 before:-inset-x-1 before:content-['']">@{otherUser.username || 'user'}</UserLink>
                               {conv.isUnread && (
                                 <span className="rounded-full bg-[var(--ochi-accent)] px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] text-white">
                                   New
@@ -619,27 +620,34 @@ function MessagesPage() {
                     >
                       ←
                     </button>
-                    <div className="relative h-11 w-11 overflow-hidden rounded-2xl bg-slate-800 ring-1 ring-white/10">
-                      {(selectedConversation?.otherUser || directMessageTarget)?.profilePictureUrl ? (
-                        <img src={(selectedConversation?.otherUser || directMessageTarget).profilePictureUrl} alt={(selectedConversation?.otherUser || directMessageTarget).name} className="h-full w-full object-cover" />
-                      ) : (
-                        <span className="flex h-full w-full items-center justify-center text-xs font-semibold text-white">
-                          {((selectedConversation?.otherUser || directMessageTarget)?.username || 'U').slice(0, 1).toUpperCase()}
-                        </span>
-                      )}
-                      <span className="absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--ochi-surface)] bg-emerald-400" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-white">{(selectedConversation?.otherUser || directMessageTarget)?.name}</p>
-                      <div className="flex items-center gap-2">
-                        <p className="text-[11px] text-slate-400">@{(selectedConversation?.otherUser || directMessageTarget)?.username}</p>
-                        {(selectedConversation?.otherUser || directMessageTarget)?.accountType === 'comedian' && (
-                          <span className="inline-flex items-center rounded-full border border-[var(--ochi-accent-20)] bg-[var(--ochi-accent-10)] px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] text-[var(--ochi-accent-light)]">
-                            Comedian
+                    {(() => {
+                      const headerUser = selectedConversation?.otherUser || directMessageTarget || {};
+                      return (
+                        <UserLink username={headerUser.username} userId={headerUser.id} className="relative flex min-w-0 items-center gap-3 before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">
+                          <span className="relative block h-11 w-11 overflow-hidden rounded-2xl bg-slate-800 ring-1 ring-white/10">
+                            {headerUser.profilePictureUrl ? (
+                              <img src={headerUser.profilePictureUrl} alt={headerUser.name} className="h-full w-full object-cover" />
+                            ) : (
+                              <span className="flex h-full w-full items-center justify-center text-xs font-semibold text-white">
+                                {(headerUser.username || 'U').slice(0, 1).toUpperCase()}
+                              </span>
+                            )}
+                            <span className="absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--ochi-surface)] bg-emerald-400" aria-hidden="true" />
                           </span>
-                        )}
-                      </div>
-                    </div>
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-semibold text-white">{headerUser.name}</span>
+                            <span className="flex items-center gap-2">
+                              <span className="truncate text-[11px] text-slate-400">@{headerUser.username}</span>
+                              {headerUser.accountType === 'comedian' && (
+                                <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--ochi-accent-20)] bg-[var(--ochi-accent-10)] px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] text-[var(--ochi-accent-light)]">
+                                  Comedian
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                        </UserLink>
+                      );
+                    })()}
                   </div>
 
                   <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.035] text-lg text-slate-300 transition hover:bg-white/[0.08] hover:text-white" title="More actions" aria-label="More conversation actions">

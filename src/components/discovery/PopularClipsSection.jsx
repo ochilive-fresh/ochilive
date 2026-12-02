@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getVideoFeed } from '../../api/dashboardApi';
+import UserLink from '../UserLink';
 
 export default function PopularClipsSection() {
   const [items, setItems] = useState([]);
@@ -69,7 +70,7 @@ export default function PopularClipsSection() {
                 <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/10" />
                 <span className="absolute inset-x-0 bottom-0 p-3">
                   <span className="block truncate text-sm font-semibold text-white">{item.title || 'Untitled clip'}</span>
-                  <span className="mt-1 block truncate text-xs text-white/70">{item.creatorName || 'Ochi creator'}</span>
+                  <span className="mt-1 block truncate text-xs text-white/70"><UserLink username={item.creatorUsername} userId={item.creatorId} className="relative text-inherit transition hover:text-white before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">{item.creatorName || 'Ochi creator'}</UserLink></span>
                 </span>
               </button>
             );

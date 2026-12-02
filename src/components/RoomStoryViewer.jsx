@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import UserLink from './UserLink';
 
 const VIDEO_CAP_SECONDS = 30;
 const TEXT_SLIDE_MS = 5000;
@@ -183,13 +184,15 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
 
       {/* Header */}
       <div className="flex items-center gap-3 px-4 pb-2 pt-3">
-        {current.creatorProfilePictureUrl
-          ? <img src={current.creatorProfilePictureUrl} alt="" className="h-10 w-10 rounded-full object-cover ring-2 ring-white/30" />
-          : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-sm font-bold text-white">{(current.creatorName || 'O').charAt(0).toUpperCase()}</span>}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-white">{current.creatorName || 'Ochi creator'}</p>
-          <p className="truncate text-xs text-slate-400">@{current.creatorUsername || 'creator'} · {roomLabel}</p>
-        </div>
+        <UserLink username={current.creatorUsername} userId={current.creatorId} onNavigate={onClose} className="relative flex min-w-0 flex-1 items-center gap-3 before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">
+          {current.creatorProfilePictureUrl
+            ? <img src={current.creatorProfilePictureUrl} alt="" className="h-10 w-10 rounded-full object-cover ring-2 ring-white/30" />
+            : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-sm font-bold text-white">{(current.creatorName || 'O').charAt(0).toUpperCase()}</span>}
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-bold text-white">{current.creatorName || 'Ochi creator'}</span>
+            <span className="block truncate text-xs text-slate-400">@{current.creatorUsername || 'creator'} · {roomLabel}</span>
+          </span>
+        </UserLink>
         <div className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black ${liveRank === 1 ? 'bg-amber-300 text-black' : 'bg-white/10 text-white'}`}>
           {liveRank === 1 ? <CrownIcon /> : null}
           #{liveRank}

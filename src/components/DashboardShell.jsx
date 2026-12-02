@@ -116,6 +116,7 @@ export default function DashboardShell({
   const location = useLocation();
   const navigate = useNavigate();
   const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
+  const [chromeHidden, setChromeHidden] = useState(false);
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const isHome = location.pathname === '/' || location.pathname === '/home';
   const showBottomNav = isDesktop || isMainNavRoute(location.pathname);
@@ -131,6 +132,12 @@ export default function DashboardShell({
     const handleChange = (event) => setIsDesktop(event.matches);
     mediaQuery.addEventListener('change', handleChange);
     return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    const handleClearView = (event) => setChromeHidden(Boolean(event.detail));
+    window.addEventListener('ochi-clear-view', handleClearView);
+    return () => window.removeEventListener('ochi-clear-view', handleClearView);
   }, []);
 
   useEffect(() => {
@@ -176,10 +183,11 @@ export default function DashboardShell({
 
   return (
     <div className="min-h-screen bg-[var(--ochi-bg)] text-[var(--ochi-text)]">
-      <div className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.07] bg-[var(--ochi-bg)]/90 backdrop-blur-2xl lg:left-64">
+      <div className={`fixed inset-x-0 top-0 z-40 border-b border-white/[0.07] bg-[var(--ochi-bg)]/90 backdrop-blur-2xl transition-opacity duration-150 lg:left-64 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`}>
         {isHome ? (
           <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-8 lg:px-10">
-            <span aria-hidden="true" />
+            <Link to="/home" aria-label="Ochi Live home" className="shrink-0 whitespace-nowrap rounded-lg bg-[#c8c8c8] px-2.5 py-1 text-sm font-extrabold text-[#0b0c0f] lg:hidden">Ochi</Link>
+            <span aria-hidden="true" className="hidden lg:block" />
             <div className="flex items-center justify-end">
               {homeHeaderAction || (
                 <Link
@@ -250,7 +258,7 @@ export default function DashboardShell({
       </main>
 
       {showBottomNav ? (
-      <nav aria-label="Main navigation" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-transparent pb-[env(safe-area-inset-bottom)] lg:pointer-events-auto lg:inset-y-0 lg:left-0 lg:right-auto lg:w-64 lg:border-r lg:border-white/[0.08] lg:bg-[#0b0c0f]/90 lg:pb-0">
+      <nav aria-label="Main navigation" className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-transparent pb-[env(safe-area-inset-bottom)] transition-[opacity,visibility] duration-150 ${chromeHidden ? 'max-lg:invisible max-lg:opacity-0' : ''} lg:pointer-events-auto lg:inset-y-0 lg:left-0 lg:right-auto lg:w-64 lg:border-r lg:border-white/[0.08] lg:bg-[#0b0c0f]/90 lg:pb-0`}>
         <div className="mx-auto flex max-w-6xl items-center justify-center gap-3 px-4 pb-4 pt-3 sm:gap-4 lg:flex lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-3 lg:px-5 lg:py-7">
           <Link to="/home" className="mb-7 hidden items-center gap-3 rounded-2xl px-3 py-2 lg:flex" aria-label="Ochi Live home">
             <span className="rounded-[10px] bg-[#c8c8c8] px-3.5 py-1.5 text-lg font-extrabold tracking-[0.5px] text-[#0b0c0f]">Ochi</span>

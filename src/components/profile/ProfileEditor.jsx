@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { updateProfile, updateProfilePicture } from '../../api/dashboardApi';
 
-export default function ProfileEditor({ profile, onSaved }) {
-  const [open, setOpen] = useState(false);
+export default function ProfileEditor({ profile, onSaved, open: controlledOpen, onOpenChange }) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (value) => {
+    if (onOpenChange) onOpenChange(value);
+    else setInternalOpen(value);
+  };
   const [form, setForm] = useState({
     name: profile.name || '',
     username: profile.username || '',
@@ -45,7 +50,7 @@ export default function ProfileEditor({ profile, onSaved }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-10 w-full rounded-xl border border-white/[0.16] bg-[var(--ochi-surface)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--ochi-surface-raised)] sm:w-auto">
+      <button type="button" onClick={() => setOpen(true)} className="min-h-[34px] shrink-0 whitespace-nowrap rounded-full bg-[#3a3a3a] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#474747]">
         Edit profile
       </button>
     );

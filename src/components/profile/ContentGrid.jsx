@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { likeVideo, commentOnVideo, toggleSaveVideo, followProfile, unfollowProfile } from '../../api/dashboardApi';
+import UserLink from '../UserLink';
 
 const toneStyles = {
   plum: 'from-[#7d5f79] via-[#4b3c59] to-[#101322]',
@@ -175,15 +176,15 @@ function ContentCard({ item, tab, isAuthenticated, onRequireAuth, onSavedChange 
     <article className="group overflow-hidden rounded-2xl border border-white/[0.07] bg-[var(--ochi-surface)] transition-colors hover:border-white/[0.14]">
       <div className="relative aspect-[3/4] overflow-hidden bg-slate-900">
         <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 text-white">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/70 text-[10px] font-bold text-white ring-1 ring-white/10">
+          <UserLink username={item.creatorUsername} userId={item.creatorId} className="relative flex min-w-0 items-center gap-2 before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-950/70 text-[10px] font-bold text-white ring-1 ring-white/10">
               {getInitials(item.creatorName || item.creatorUsername || 'Creator')}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-[11px] font-semibold text-white/95">{item.creatorName || item.creatorUsername || 'Creator'}</p>
-              <p className="truncate text-[9px] uppercase tracking-[0.18em] text-slate-300/80">{item.creatorUsername ? `@${item.creatorUsername}` : 'creator'}</p>
-            </div>
-          </div>
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-[11px] font-semibold text-white/95">{item.creatorName || item.creatorUsername || 'Creator'}</span>
+              <span className="block truncate text-[9px] uppercase tracking-[0.18em] text-slate-300/80">{item.creatorUsername ? `@${item.creatorUsername}` : 'creator'}</span>
+            </span>
+          </UserLink>
           {item.creatorUsername && currentUserId !== item.creatorId && (
             <button
               type="button"
@@ -302,13 +303,13 @@ function ContentCard({ item, tab, isAuthenticated, onRequireAuth, onSavedChange 
                   return (
                     <div key={commentKey} className={`rounded-xl border px-2.5 py-2 transition-all duration-200 ${isReplying ? 'border-sky-500/60 bg-sky-500/5' : 'border-slate-800 bg-slate-900/70'}`}>
                       <div className="flex items-start gap-2">
-                        <div className="mt-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-rose-400 to-sky-500 text-[10px] font-semibold text-white">
+                        <UserLink username={comment.userUsername} userId={comment.userId} aria-label={`Open ${comment.userName || 'Creator'}'s profile`} className="relative mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-rose-400 to-sky-500 text-[10px] font-semibold text-white before:absolute before:-inset-2.5 before:content-['']">
                           {getInitials(comment.userName || 'Creator')}
-                        </div>
+                        </UserLink>
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-3">
-                            <p className="text-[10px] uppercase tracking-[0.18em] text-slate-500">{comment.userName || 'Creator'}</p>
+                            <UserLink username={comment.userUsername} userId={comment.userId} className="relative truncate text-[10px] uppercase tracking-[0.18em] text-slate-500 transition hover:text-slate-300 before:absolute before:-inset-y-3 before:-inset-x-1 before:content-['']">{comment.userName || 'Creator'}</UserLink>
                             <span className="text-[9px] uppercase tracking-[0.12em] text-slate-600">Now</span>
                           </div>
 
@@ -342,7 +343,7 @@ function ContentCard({ item, tab, isAuthenticated, onRequireAuth, onSavedChange 
                               {comment.replies.map((reply, replyIndex) => (
                                 <div key={`${commentKey}-reply-${replyIndex}`} className="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-1.5">
                                   <div className="flex items-center justify-between gap-2">
-                                    <p className="text-[9px] uppercase tracking-[0.14em] text-slate-500">{reply.userName || 'Creator'}</p>
+                                    <UserLink username={reply.userUsername} userId={reply.userId} className="relative text-[9px] uppercase tracking-[0.14em] text-slate-500 transition hover:text-slate-300 before:absolute before:-inset-y-3 before:-inset-x-1 before:content-['']">{reply.userName || 'Creator'}</UserLink>
                                     <span className="text-[8px] uppercase tracking-[0.12em] text-slate-600">Reply</span>
                                   </div>
                                   <p className="mt-1 text-xs leading-4 text-slate-200">{reply.text}</p>
@@ -428,10 +429,8 @@ function ContentGrid({ items = [], tab, isOwnProfile, isAuthenticated = true, on
   const safeItems = Array.isArray(items) ? items : [];
   if (!safeItems.length) {
     return (
-      <div className="border-t border-slate-800 py-14 text-center">
-        <p className="text-sm font-medium text-slate-300">{tab === 'reshared' ? 'No reshared posts yet.' : tab === 'saved' ? 'No saved posts yet.' : 'No posts yet.'}</p>
-        {tab !== 'saved' ? <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-slate-500">{isOwnProfile ? 'Publish your first moment and start building your profile.' : 'This creator has not published anything here yet.'}</p> : null}
-        {isOwnProfile && tab === 'posts' ? <a href="/upload" className="mt-5 inline-flex border border-ochi-accent bg-ochi-accent px-4 py-2 text-sm font-semibold text-white">Create post</a> : null}
+      <div className="py-14 text-center">
+        <p className="text-sm font-medium text-slate-300">No posts yet</p>
       </div>
     );
   }

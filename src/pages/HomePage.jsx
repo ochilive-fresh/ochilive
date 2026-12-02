@@ -21,13 +21,14 @@ import { getStoredSession } from '../utils/session';
 import LiveSection from '../components/discovery/LiveSection';
 import SignUpPrompt from '../components/SignUpPrompt';
 import PostActionBar, { PostActionIcon } from '../components/PostActionBar';
+import UserLink from '../components/UserLink';
 
 const placeholderImage =
   'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&h=800&fit=crop&q=80';
 
 const homeTabs = [
   { key: 'recent_live', label: 'Live' },
-  { key: 'for_you', label: 'For You' },
+  { key: 'for_you', label: 'Feed' },
 ];
 
 const readFeedAdState = (key) => {
@@ -188,6 +189,7 @@ function HomePage() {
   const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState('for_you');
   const [commentSheetVideoId, setCommentSheetVideoId] = useState(null);
+  const [scrollToCommentId, setScrollToCommentId] = useState(null);
   const [commentDraft, setCommentDraft] = useState('');
   const [replyTarget, setReplyTarget] = useState(null);
   const [commentSubmitting, setCommentSubmitting] = useState(false);
@@ -211,7 +213,11 @@ function HomePage() {
   const lastVideoTap = useRef(new Map());
   const tapTimers = useRef(new Map());
   const playbackPositions = useRef(new Map());
-  const [mutedVideos, setMutedVideos] = useState({});
+  const [feedMuted, setFeedMuted] = useState(false);
+  const [clearView, setClearView] = useState(false);
+  const holdTimer = useRef(null);
+  const suppressTapUntil = useRef(0);
+  const [pendingDeleteVideo, setPendingDeleteVideo] = useState(null);
   const [heartBurstVideoId, setHeartBurstVideoId] = useState(null);
   const [videoProgress, setVideoProgress] = useState({});
   const [videoLoadState, setVideoLoadState] = useState({});
@@ -342,6 +348,8 @@ function HomePage() {
 
   useEffect(() => {
     if (!videoId || !videos.some((video) => String(video.id) === String(videoId)) || !new URLSearchParams(location.search).has('comments')) return;
+    const params = new URLSearchParams(location.search);
+    setScrollToCommentId(params.get('comment'));
     setCommentSheetVideoId(videoId);
     navigate(location.pathname, { replace: true });
   }, [location.pathname, location.search, navigate, videoId, videos]);
@@ -388,11 +396,11 @@ function HomePage() {
           if (savedPosition && Number.isFinite(savedPosition) && video.duration && savedPosition < video.duration - 0.5) {
             video.currentTime = savedPosition;
           }
-          video.muted = mutedVideos[id] ?? true;
+          video.muted = feedMuted;
           video.play().catch(() => {
             if (!video.muted) {
               video.muted = true;
-              setMutedVideos((current) => ({ ...current, [id]: true }));
+              setFeedMuted(true);
               video.play().catch(() => undefined);
             }
           });
@@ -420,7 +428,7 @@ function HomePage() {
       const element = videoRefs.current[video.id];
       if (element?.tagName === 'VIDEO') {
         element.dataset.videoId = video.id;
-        element.muted = mutedVideos[video.id] ?? true;
+        element.muted = feedMuted;
         element.playsInline = true;
         observer.observe(element);
       }
@@ -431,7 +439,7 @@ function HomePage() {
       activeViewTimers.clear();
       observer.disconnect();
     };
-  }, [videos, mutedVideos]);
+  }, [videos, feedMuted]);
 
   useEffect(() => {
     if (videoId || !videos.length || typeof IntersectionObserver === 'undefined') return undefined;
@@ -474,19 +482,40 @@ function HomePage() {
     setVideos((current) => current.map((video) => (video.id === id ? updater(video) : video)));
   };
 
-  const handleToggleMute = (event, id) => {
+  const handleToggleSound = (event, id) => {
     event.stopPropagation();
+    const nextMuted = !feedMuted;
+    Object.values(videoRefs.current).forEach((element) => {
+      if (element) element.muted = nextMuted;
+    });
+    setFeedMuted(nextMuted);
     const video = videoRefs.current[id];
-    const nextMuted = !(mutedVideos[id] ?? true);
-    if (video) video.muted = nextMuted;
-    setMutedVideos((current) => ({ ...current, [id]: nextMuted }));
     if (!nextMuted && video) {
       video.play().catch(() => {
         video.muted = true;
-        setMutedVideos((current) => ({ ...current, [id]: true }));
+        setFeedMuted(true);
         showMessage('Sound could not start. Tap the video and try again.');
       });
     }
+  };
+
+  const startHold = () => {
+    holdTimer.current = window.setTimeout(() => {
+      holdTimer.current = null;
+      setClearView(true);
+      window.dispatchEvent(new CustomEvent('ochi-clear-view', { detail: true }));
+    }, 300);
+  };
+
+  const endHold = () => {
+    if (holdTimer.current) {
+      window.clearTimeout(holdTimer.current);
+      holdTimer.current = null;
+      return;
+    }
+    suppressTapUntil.current = Date.now() + 350;
+    setClearView(false);
+    window.dispatchEvent(new CustomEvent('ochi-clear-view', { detail: false }));
   };
 
   const showMessage = (text) => {
@@ -564,6 +593,7 @@ function HomePage() {
 
   const handleVideoTap = (event, video) => {
     event.stopPropagation();
+    if (Date.now() < suppressTapUntil.current) return;
     if (video.type === 'live') {
       handleOpenLive(video);
       return;
@@ -604,6 +634,7 @@ function HomePage() {
 
   const handlePhotoTap = (event, video) => {
     event.stopPropagation();
+    if (Date.now() < suppressTapUntil.current) return;
     const now = Date.now();
     const previousTap = lastVideoTap.current.get(video.id) || 0;
     lastVideoTap.current.set(video.id, now);
@@ -632,12 +663,14 @@ function HomePage() {
     }
   };
 
-  const handleDeletePost = async (video) => {
+  const confirmDeletePost = async () => {
+    const video = pendingDeleteVideo;
+    setPendingDeleteVideo(null);
+    if (!video) return;
     if (!getStoredSession().token) {
       requireAccount('delete posts');
       return;
     }
-    if (!window.confirm('Delete this post permanently?')) return;
     try {
       await deleteVideoPost(video.id);
       setVideos((current) => current.filter((item) => String(item.id) !== String(video.id)));
@@ -737,6 +770,21 @@ function HomePage() {
   const activeCommentThread = buildCommentTree(activeCommentVideo?.commentThread);
 
   useEffect(() => {
+    if (!scrollToCommentId || !activeCommentVideo) return undefined;
+    let attempts = 0;
+    const scrollTimer = window.setInterval(() => {
+      const element = document.getElementById(`comment-${scrollToCommentId}`);
+      attempts += 1;
+      if (element || attempts >= 20) {
+        element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setScrollToCommentId(null);
+        window.clearInterval(scrollTimer);
+      }
+    }, 100);
+    return () => window.clearInterval(scrollTimer);
+  }, [scrollToCommentId, activeCommentVideo]);
+
+  useEffect(() => {
     if (!activeCommentVideoId) {
       if (resumeVideoAfterCommentsRef.current && commentVideoToResumeRef.current) {
         const activeVideo = videoRefs.current[commentVideoToResumeRef.current];
@@ -792,8 +840,10 @@ function HomePage() {
 
   useEffect(() => {
     if (!videoId || new URLSearchParams(location.search).get('comments') !== '1') return;
+    const params = new URLSearchParams(location.search);
     const targetVideo = videos.find((video) => String(video.id) === String(videoId));
     if (targetVideo) {
+      setScrollToCommentId(params.get('comment'));
       commentOpenerRef.current = null;
       setCommentSheetVideoId(targetVideo.id);
       setCommentDraft('');
@@ -883,9 +933,9 @@ function HomePage() {
       type="button"
       onClick={() => navigate('/upload')}
       aria-label="Create a post"
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--ochi-accent-strong)] text-white transition hover:bg-[var(--ochi-accent)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
+      className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-[var(--ochi-accent-strong)] text-white transition hover:bg-[var(--ochi-accent)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
     >
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] sm:h-5 sm:w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       <span className="hidden text-sm font-semibold sm:inline">Upload</span>
     </button>
   ) : (
@@ -893,24 +943,24 @@ function HomePage() {
       type="button"
       onClick={() => requireAccount('create and share posts')}
       aria-label="Sign up to create a post"
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--ochi-accent-strong)] text-white transition hover:bg-[var(--ochi-accent)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
+      className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-[var(--ochi-accent-strong)] text-white transition hover:bg-[var(--ochi-accent)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
     >
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] sm:h-5 sm:w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       <span className="hidden text-sm font-semibold sm:inline">Upload</span>
     </button>
   );
 
   const homeHeaderAction = !videoId ? (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5">
       {uploadHeaderButton}
-      <nav aria-label="Dashboard navigation" className="flex items-center gap-1 sm:gap-2">
+      <nav aria-label="Dashboard navigation" className="flex items-center gap-1">
         {homeTabs.map((tab) => (
           <button
             key={tab.key}
             type="button"
             onClick={() => handleSelectTab(tab.key)}
             aria-current={activeTab === tab.key ? 'page' : undefined}
-            className={`whitespace-nowrap rounded-lg px-1.5 py-2 text-[12pt] font-bold leading-[1.5] transition sm:px-2.5 sm:text-[14pt] ${
+            className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-semibold leading-none transition sm:px-3 sm:text-[14pt] sm:font-bold ${
               activeTab === tab.key
                 ? 'bg-[var(--ochi-accent-15)] text-white'
                 : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
@@ -922,13 +972,17 @@ function HomePage() {
         <button
           type="button"
           onClick={() => navigate('/rooms')}
-          className="whitespace-nowrap rounded-lg px-1.5 py-2 text-[12pt] font-bold leading-[1.5] text-slate-400 transition hover:bg-white/[0.05] hover:text-white sm:px-2.5 sm:text-[14pt]"
+          className="shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-semibold leading-none text-slate-400 transition hover:bg-white/[0.05] hover:text-white sm:px-3 sm:text-[14pt] sm:font-bold"
         >
           Rooms
         </button>
       </nav>
     </div>
   ) : null;
+
+  const overlayFadeClass = clearView
+    ? 'pointer-events-none opacity-0 transition-opacity duration-150'
+    : 'transition-opacity duration-150';
 
   return (
     <>
@@ -976,7 +1030,7 @@ function HomePage() {
       ) : error && !videos.length ? (
         <div role="alert" className="mt-4 rounded-[28px] border border-white/[0.08] bg-[var(--ochi-surface)] p-6 text-slate-100 sm:p-8">
           <span className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ochi-accent-10)] text-lg text-[var(--ochi-accent-light)]">!</span>
-          <p className="text-lg font-semibold text-white">{videoId ? 'The post didn’t load.' : 'The room didn’t load.'}</p>
+          <p className="text-lg font-semibold text-white">{videoId ? 'This post is no longer available.' : 'The room didn’t load.'}</p>
           <p className="mt-2 text-sm text-slate-400">{error}</p>
           <div className="mt-5 flex flex-wrap gap-2">
             <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--ochi-accent)]">Try again</button>
@@ -1005,8 +1059,8 @@ function HomePage() {
                 }}
               >
                 <div
-                  className="relative w-full overflow-hidden bg-black sm:rounded-t-[29px]"
-                  style={{ aspectRatio: mediaAspect[video.id] || (isVideoType(video) ? '9 / 16' : '4 / 5') }}
+                  className="relative w-full select-none overflow-hidden bg-black sm:rounded-t-[29px]"
+                  style={{ aspectRatio: mediaAspect[video.id] || (isVideoType(video) ? '9 / 16' : '4 / 5'), WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
                 >
                 {isVideoType(video) ? (
                   <video
@@ -1015,7 +1069,7 @@ function HomePage() {
                     }}
                     data-media-src={video.mediaUrl || video.thumbnailUrl}
                     poster={video.thumbnailUrl || video.mediaUrl}
-                    muted={mutedVideos[video.id] ?? true}
+                    muted={feedMuted}
                     autoPlay
                     playsInline
                     preload="none"
@@ -1039,7 +1093,10 @@ function HomePage() {
                       if (duration) setVideoProgress((current) => ({ ...current, [video.id]: currentTime / duration }));
                     }}
                     onEnded={() => handleVideoEnded(video.id)}
-                    onPointerUp={(event) => handleVideoTap(event, video)}
+                    onPointerDown={startHold}
+                    onPointerUp={(event) => { endHold(); handleVideoTap(event, video); }}
+                    onPointerCancel={endHold}
+                    onPointerLeave={endHold}
                   />
                 ) : (
                   <img
@@ -1056,29 +1113,56 @@ function HomePage() {
                       if (video.type === 'live') handleOpenLive(video);
                       else handlePhotoTap(event, video);
                     }}
+                    onPointerDown={startHold}
+                    onPointerUp={endHold}
+                    onPointerCancel={endHold}
+                    onPointerLeave={endHold}
                   />
                 )}
 
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/20" />
+                <div className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/20 ${overlayFadeClass}`} />
 
                 {isVideoType(video) && videoLoadState[video.id] === 'loading' ? (
                   <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
                     <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-label="Loading video" />
                   </div>
                 ) : null}
-                {isVideoType(video) ? (
-                  <button
-                    type="button"
-                    onClick={(event) => handleToggleMute(event, video.id)}
-                    aria-label={mutedVideos[video.id] ?? true ? 'Unmute video' : 'Mute video'}
-                    aria-pressed={!(mutedVideos[video.id] ?? true)}
-                    className="absolute right-3 top-3 z-20 inline-flex min-h-10 items-center gap-2 rounded-full border border-white/20 bg-black/55 px-3 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                  >
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      {(mutedVideos[video.id] ?? true) ? <><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="m16 9 5 6m0-6-5 6" /></> : <><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" /></>}
-                    </svg>
-                    <span>{(mutedVideos[video.id] ?? true) ? 'Unmute' : 'Sound on'}</span>
-                  </button>
+                {(isVideoType(video) || getStoredSession().user?.id === video.creatorId) ? (
+                  <div className={`absolute right-3 top-3 z-30 flex items-center gap-2 sm:right-4 sm:top-4 ${overlayFadeClass}`}>
+                    {isVideoType(video) ? (
+                      <button
+                        type="button"
+                        onClick={(event) => handleToggleSound(event, video.id)}
+                        aria-label={feedMuted ? 'Unmute video' : 'Mute video'}
+                        aria-pressed={!feedMuted}
+                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white shadow-lg backdrop-blur-md transition hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      >
+                        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          {feedMuted
+                            ? <><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="m16 9 5 6m0-6-5 6" /></>
+                            : <><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" /></>}
+                        </svg>
+                      </button>
+                    ) : null}
+                    {getStoredSession().user?.id === video.creatorId ? (
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={(event) => { event.stopPropagation(); setPostMenuVideoId((current) => current === video.id ? null : video.id); }}
+                          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/55 text-lg font-black text-white backdrop-blur-md transition hover:bg-black/75"
+                          aria-label="Post options"
+                        >
+                          •••
+                        </button>
+                        {postMenuVideoId === video.id ? (
+                          <div className="absolute right-0 top-11 min-w-32 overflow-hidden rounded-xl border border-white/10 bg-[#111318] p-1 shadow-2xl">
+                            <button type="button" onClick={(event) => { event.stopPropagation(); openCaptionEditor(video); }} className="w-full rounded-lg px-3 py-2 text-left text-xs font-bold text-white hover:bg-white/[0.07]">Edit caption</button>
+                            <button type="button" onClick={(event) => { event.stopPropagation(); setPostMenuVideoId(null); setPendingDeleteVideo(video); }} className="w-full rounded-lg px-3 py-2 text-left text-xs font-bold text-[#ff1744] hover:bg-white/[0.07]">Delete post</button>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
                 ) : null}
 
                 {isVideoType(video) && videoLoadState[video.id] === 'error' ? (
@@ -1109,14 +1193,16 @@ function HomePage() {
                   </div>
                 ) : null}
 
-                <div className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full border border-white/15 bg-black/45 p-1 pr-2 shadow-lg backdrop-blur-xl sm:left-4 sm:top-4">
-                  {video.creatorProfilePictureUrl ? (
-                    <img src={video.creatorProfilePictureUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
-                  ) : (
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ochi-accent-15)] text-xs font-black text-[var(--ochi-accent-light)]">
-                      {(video.creatorName || video.creatorUsername || 'O').charAt(0).toUpperCase()}
-                    </span>
-                  )}
+                <div className={`absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full border border-white/15 bg-black/45 p-1 pr-2 shadow-lg backdrop-blur-xl sm:left-4 sm:top-4 ${overlayFadeClass}`}>
+                  <UserLink username={video.creatorUsername} userId={video.creatorId} aria-label={`Open ${video.creatorName || video.creatorUsername || 'creator'}'s profile`} className="relative shrink-0 before:absolute before:-inset-2 before:content-['']">
+                    {video.creatorProfilePictureUrl ? (
+                      <img src={video.creatorProfilePictureUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
+                    ) : (
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ochi-accent-15)] text-xs font-black text-[var(--ochi-accent-light)]">
+                        {(video.creatorName || video.creatorUsername || 'O').charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                  </UserLink>
                   {video.creatorUsername && getStoredSession().user?.username !== video.creatorUsername ? (
                     <button
                       type="button"
@@ -1130,27 +1216,8 @@ function HomePage() {
                   )}
                 </div>
 
-                {getStoredSession().user?.id === video.creatorId ? (
-                  <div className="absolute right-3 top-3 z-30 sm:right-4 sm:top-4">
-                    <button
-                      type="button"
-                      onClick={(event) => { event.stopPropagation(); setPostMenuVideoId((current) => current === video.id ? null : video.id); }}
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/45 text-lg font-black text-white backdrop-blur-xl"
-                      aria-label="Post options"
-                    >
-                      •••
-                    </button>
-                    {postMenuVideoId === video.id ? (
-                      <div className="mt-2 min-w-32 overflow-hidden rounded-xl border border-white/10 bg-[#111318] p-1 shadow-2xl">
-                        <button type="button" onClick={(event) => { event.stopPropagation(); openCaptionEditor(video); }} className="w-full rounded-lg px-3 py-2 text-left text-xs font-bold text-white hover:bg-white/[0.07]">Edit caption</button>
-                        <button type="button" onClick={(event) => { event.stopPropagation(); setPostMenuVideoId(null); handleDeletePost(video); }} className="w-full rounded-lg px-3 py-2 text-left text-xs font-bold text-[#ff1744] hover:bg-white/[0.07]">Delete</button>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-
                 {isVideoType(video) ? (
-                  <div className="absolute inset-x-0 bottom-0 z-10 h-1 bg-white/15">
+                  <div className={`absolute inset-x-0 bottom-0 z-10 h-1 bg-white/15 ${overlayFadeClass}`}>
                     <div
                       className="h-full bg-white transition-[width] duration-200"
                       style={{ width: `${Math.min(100, Math.max(0, (videoProgress[video.id] || 0) * 100))}%` }}
@@ -1158,6 +1225,7 @@ function HomePage() {
                   </div>
                 ) : null}
 
+                <div className={overlayFadeClass}>
                 <PostActionBar
                   video={video}
                   likePending={pendingLikes.has(video.id)}
@@ -1168,10 +1236,11 @@ function HomePage() {
                   onSave={() => handleToggleSave(video.id)}
                 />
                 </div>
+                </div>
 
                 <div className="border-b border-white/[0.08]" />
 
-                <div className="flex min-w-0 items-start justify-between gap-4 px-3 py-3 sm:px-5">
+                <div className={`flex min-w-0 items-start justify-between gap-4 px-3 py-3 sm:px-5 ${overlayFadeClass}`}>
                   <div className="min-w-0 flex-1 text-left">
                     {(video.description || video.title) ? (
                       <p className="line-clamp-3 break-words text-[11pt] font-semibold leading-[1.5] text-slate-100">
@@ -1184,9 +1253,9 @@ function HomePage() {
                       </time>
                     ) : null}
                   </div>
-                  <p className="max-w-[38%] shrink-0 truncate text-right text-[11pt] font-semibold leading-[1.5] text-white">
+                  <UserLink username={video.creatorUsername} userId={video.creatorId} className="relative max-w-[38%] shrink-0 truncate text-right text-[11pt] font-semibold leading-[1.5] text-white transition hover:text-[var(--ochi-accent-light)] before:absolute before:-inset-y-3 before:-inset-x-2 before:content-['']">
                     {video.creatorUsername ? `@${video.creatorUsername}` : video.creatorName || 'Ochi creator'}
-                  </p>
+                  </UserLink>
                 </div>
               </article>
               {!videoId && feedAdsAfterIds.includes(String(video.id)) ? <FeedVideoAd ad={feedAd} /> : null}
@@ -1227,6 +1296,19 @@ function HomePage() {
         <p className="px-1 pt-5 text-[10px] leading-5 text-slate-600">Ochi is a space for creators and their communities. Find a seat, stay a while.</p>
       </aside> : null}
       </div>
+
+      {pendingDeleteVideo ? (
+        <div className="fixed inset-0 z-[65] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDeleteVideo(null); }}>
+          <section role="alertdialog" aria-modal="true" aria-labelledby="delete-post-title" className="w-full max-w-sm rounded-[24px] border border-white/10 bg-[var(--ochi-surface)] p-5 shadow-2xl">
+            <h2 id="delete-post-title" className="text-lg font-black text-white">Delete this post?</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-400">This can't be undone.</p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setPendingDeleteVideo(null)} className="rounded-full border border-white/10 px-4 py-2 text-xs font-bold text-slate-300">Cancel</button>
+              <button type="button" onClick={confirmDeletePost} className="rounded-full bg-[#ff1744] px-4 py-2 text-xs font-black text-white">Delete</button>
+            </div>
+          </section>
+        </div>
+      ) : null}
 
       {editingVideoId ? (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditingVideoId(null); }}>
@@ -1302,9 +1384,9 @@ function HomePage() {
                 />
               )}
               <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-6 pb-6 pt-16">
-                <p className="text-[14pt] font-bold leading-[1.5] text-white">
+                <UserLink username={activeCommentVideo.creatorUsername} userId={activeCommentVideo.creatorId} onNavigate={handleCloseComments} className="pointer-events-auto relative block w-fit text-[14pt] font-bold leading-[1.5] text-white transition hover:text-[var(--ochi-accent-light)] before:absolute before:-inset-y-3 before:-inset-x-2 before:content-['']">
                   {activeCommentVideo.creatorUsername ? `@${activeCommentVideo.creatorUsername}` : activeCommentVideo.creatorName || 'Ochi creator'}
-                </p>
+                </UserLink>
                 {formatPostDate(activeCommentVideo.createdAt) ? (
                   <time dateTime={activeCommentVideo.createdAt} className="mt-1 block text-[14pt] font-bold leading-[1.5] text-white/60">
                     {formatPostDate(activeCommentVideo.createdAt)}
@@ -1357,13 +1439,13 @@ function HomePage() {
                     const commentText = typeof comment.text === 'string' ? comment.text : '';
 
                     return (
-                      <article key={comment.commentId || `${comment.userId || author}-${index}`} className="flex gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-sm font-semibold text-slate-300">
+                      <article key={comment.commentId || `${comment.userId || author}-${index}`} id={comment.commentId ? `comment-${comment.commentId}` : undefined} className="flex gap-3">
+                        <UserLink username={comment.userUsername} userId={comment.userId} onNavigate={handleCloseComments} aria-label={`Open ${author}'s profile`} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-sm font-semibold text-slate-300 before:absolute before:-inset-2.5 before:content-['']">
                           {initial}
-                        </div>
+                        </UserLink>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <p className="truncate text-[14pt] font-bold leading-[1.5] text-white">{author}</p>
+                            <UserLink username={comment.userUsername} userId={comment.userId} onNavigate={handleCloseComments} className="relative truncate text-[14pt] font-bold leading-[1.5] text-white transition hover:text-[var(--ochi-accent-light)] before:absolute before:-inset-y-3 before:-inset-x-1 before:content-['']">{author}</UserLink>
                             <span className="text-xs text-slate-500">· {formatCommentTime(comment.createdAt)}</span>
                           </div>
                           <p className="mt-1 whitespace-pre-wrap break-words text-[14pt] font-bold leading-[1.5] text-slate-300">{commentText}</p>
@@ -1387,13 +1469,13 @@ function HomePage() {
                               {comment.replies.map((reply, replyIndex) => {
                                 const replyAuthor = reply.userName || 'Creator';
                                 return (
-                                  <div key={reply.commentId || `${reply.userId || 'reply'}-${replyIndex}`} className="flex gap-2.5">
-                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-[11px] font-semibold text-slate-300">
+                                  <div key={reply.commentId || `${reply.userId || 'reply'}-${replyIndex}`} id={reply.commentId ? `comment-${reply.commentId}` : undefined} className="flex gap-2.5">
+                                    <UserLink username={reply.userUsername} userId={reply.userId} onNavigate={handleCloseComments} aria-label={`Open ${replyAuthor}'s profile`} className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-[11px] font-semibold text-slate-300 before:absolute before:-inset-2.5 before:content-['']">
                                       {replyAuthor.charAt(0).toUpperCase() || 'C'}
-                                    </div>
+                                    </UserLink>
                                     <div className="min-w-0 flex-1">
                                       <div className="flex items-center gap-2">
-                                        <p className="truncate text-[14pt] font-bold leading-[1.5] text-slate-200">{replyAuthor}</p>
+                                        <UserLink username={reply.userUsername} userId={reply.userId} onNavigate={handleCloseComments} className="relative truncate text-[14pt] font-bold leading-[1.5] text-slate-200 transition hover:text-[var(--ochi-accent-light)] before:absolute before:-inset-y-3 before:-inset-x-1 before:content-['']">{replyAuthor}</UserLink>
                                         <span className="text-[10px] text-slate-500">· {formatCommentTime(reply.createdAt)}</span>
                                       </div>
                                       <p className="mt-1 whitespace-pre-wrap break-words text-[14pt] font-bold leading-[1.5] text-slate-400">{reply.text}</p>

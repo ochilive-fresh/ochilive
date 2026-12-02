@@ -1,61 +1,98 @@
-import FollowButton from './FollowButton';
+import { useState } from 'react';
 import ProfileEditor from './ProfileEditor';
 import StatsBar from './StatsBar';
+import FollowButton from './FollowButton';
+import { PostActionIcon } from '../PostActionBar';
 
-function ProfileHeader({ user, stats, relationship, onFollowChange, onShare, onTryComedy, onMessage, onGoLive, onStatSelect, onProfileSaved, canMessage, messageLabel, isAuthenticated, onRequireAuth }) {
-  const name = user?.name || 'Ochi Creator';
-  const username = user?.username || 'creator';
-  const initials = name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase();
-  const accountLabel = user?.accountType === 'comedian'
-    ? `Level ${user.comedyProfile?.level || 1} · ${user.comedyProfile?.levelName || 'Rookie'}`
-    : user?.tier || 'Creator';
+const ChatIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
+    <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" />
+  </svg>
+);
+
+function ProfileHeader({ user, stats, relationship, onFollowChange, onStatSelect, onProfileSaved, onShare, onMessage, isAuthenticated, onRequireAuth }) {
+  const [editorOpen, setEditorOpen] = useState(false);
+  const name = user?.name || user?.username || 'Ochi Creator';
+  const username = user?.username || '';
+  const isOwn = Boolean(relationship?.isOwnProfile);
+  const showHandle = Boolean(username) && name !== username && name !== `@${username}`;
+  const initials = name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'O';
+  const bio = user?.bio || '';
 
   return (
-    <header className="border-b border-white/[0.08] pb-4 sm:pb-5">
-      <div className="flex items-start justify-between gap-4 sm:gap-8">
-        <div className="min-w-0 flex-1 pt-1">
-          <p className="text-xs font-medium text-slate-400">{accountLabel}</p>
-          <h2 className="mt-1 break-words text-2xl font-semibold tracking-tight text-white sm:text-3xl">{name}</h2>
-          <p className="mt-0.5 text-sm font-medium text-slate-400">@{username}</p>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">{user?.bio || 'Live creator on Ochi Live.'}</p>
-          {stats ? <StatsBar stats={stats} onSelect={onStatSelect} /> : null}
-        </div>
-        <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[var(--ochi-surface-raised)] text-xl font-bold tracking-wide text-white sm:h-28 sm:w-28 sm:text-2xl">
-          {user?.profilePictureUrl ? <img src={user.profilePictureUrl} alt={`${name} profile`} className="h-full w-full object-cover" /> : <span>{initials}</span>}
-        </div>
+    <header className="space-y-4 sm:space-y-5">
+      {/* Big profile picture */}
+      <div className="relative aspect-[5/4] w-full overflow-hidden rounded-[26px] bg-[#3a3a3a] sm:aspect-square">
+        {user?.profilePictureUrl ? (
+          <img src={user.profilePictureUrl} alt={`${name} profile`} className="h-full w-full object-cover" />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center text-7xl font-black text-white/80 sm:text-8xl">{initials}</span>
+        )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        {relationship?.isOwnProfile ? (
-          <div className="w-full sm:w-auto sm:min-w-64">
-            <ProfileEditor profile={user} onSaved={onProfileSaved} />
-          </div>
+      {/* Username row */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">{name}</h2>
+          {showHandle ? <p className="mt-0.5 truncate text-sm text-slate-500">@{username}</p> : null}
+        </div>
+        {isOwn ? (
+          <ProfileEditor profile={user} onSaved={onProfileSaved} open={editorOpen} onOpenChange={setEditorOpen} />
         ) : (
-          <>
-            <FollowButton username={username} relationship={{ ...relationship, accountType: user?.accountType }} onChange={onFollowChange} onTryComedy={onTryComedy} isAuthenticated={isAuthenticated} onRequireAuth={onRequireAuth} />
-            <button
-              type="button"
-              onClick={onMessage}
-              className={`min-h-10 rounded-xl border px-4 py-2 text-sm font-semibold transition ${canMessage ? 'border-white/[0.16] bg-[var(--ochi-surface)] text-white hover:bg-[var(--ochi-surface-raised)]' : 'border-white/10 bg-transparent text-slate-200 hover:bg-white/[0.06]'}`}
-            >
-              {messageLabel || 'Message'}
-            </button>
-          </>
-        )}
-        {relationship?.isOwnProfile ? (
-          <FollowButton username={username} relationship={{ ...relationship, accountType: user?.accountType }} onTryComedy={onTryComedy} isAuthenticated={isAuthenticated} onRequireAuth={onRequireAuth} />
-        ) : null}
-        {relationship?.isOwnProfile && user?.accountType === 'comedian' ? (
           <button
             type="button"
-            onClick={onGoLive}
-            className="min-h-10 rounded-xl border border-white/[0.12] px-4 py-2 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.06]"
+            onClick={onMessage}
+            aria-label="Message this creator"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#3a3a3a] text-white transition hover:bg-[#474747]"
           >
-            Go live
+            <ChatIcon />
           </button>
-        ) : null}
-        <button type="button" onClick={onShare} className="min-h-10 rounded-xl border border-white/10 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.06]">Share</button>
+        )}
       </div>
+
+      {/* Stats row */}
+      {stats ? <StatsBar stats={stats} onSelect={onStatSelect} /> : null}
+
+      {/* Bio */}
+      {bio ? (
+        <p className="text-[15px] leading-[1.4] text-slate-200">{bio}</p>
+      ) : isOwn ? (
+        <button type="button" onClick={() => setEditorOpen(true)} className="text-[15px] text-slate-500 transition hover:text-slate-300">
+          Add a bio
+        </button>
+      ) : null}
+
+      {/* Main button row */}
+      {isOwn ? (
+        <button
+          type="button"
+          onClick={onShare}
+          className="flex h-12 w-full items-center justify-center rounded-[14px] bg-[#3a3a3a] text-[15px] font-bold text-white transition hover:bg-[#474747]"
+        >
+          Share profile
+        </button>
+      ) : (
+        <div className="flex items-center gap-2.5">
+          <div className="min-w-0 flex-1">
+            <FollowButton
+              username={username}
+              relationship={{ ...relationship, accountType: user?.accountType }}
+              onChange={onFollowChange}
+              isAuthenticated={isAuthenticated}
+              onRequireAuth={onRequireAuth}
+              className="h-12 w-full rounded-[14px] border-0 bg-[#3a3a3a] px-4 text-[15px] font-bold text-white hover:bg-[#474747]"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={onShare}
+            aria-label="Share this profile"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#3a3a3a] text-white transition hover:bg-[#474747]"
+          >
+            <PostActionIcon type="share" />
+          </button>
+        </div>
+      )}
     </header>
   );
 }

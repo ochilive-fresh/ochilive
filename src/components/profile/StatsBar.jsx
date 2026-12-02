@@ -6,7 +6,7 @@ function StatsBar({ stats, onSelect }) {
   ];
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-2">
+    <div className="flex items-center gap-5 text-[15px]">
       {items.map((item) => (
         <button
           key={item.label}
@@ -14,8 +14,8 @@ function StatsBar({ stats, onSelect }) {
           onClick={() => onSelect?.(item.key)}
           className="inline-flex min-h-8 items-baseline gap-1.5 text-left transition-colors hover:text-[var(--ochi-accent-light)] focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-40)]"
         >
-          <span className="text-sm font-semibold tabular-nums text-white">{item.value}</span>
-          <span className="text-xs font-medium text-slate-400">{item.label}</span>
+          <span className="font-bold tabular-nums text-white">{item.value}</span>
+          <span className="font-normal text-slate-500">{item.label}</span>
         </button>
       ))}
     </div>

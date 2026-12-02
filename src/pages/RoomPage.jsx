@@ -5,6 +5,7 @@ import RoomComposer from '../components/RoomComposer';
 import RoomBadge from '../components/RoomBadge';
 import { getRoomPosts, getRoomTopPosts, createRoomPost, likeRoomPost, commentRoomPost, uploadVideoFile } from '../api/dashboardApi';
 import RoomStoryViewer from '../components/RoomStoryViewer';
+import UserLink from '../components/UserLink';
 import { getStoredSession } from '../utils/session';
 
 export default function RoomPage() {
@@ -170,9 +171,11 @@ export default function RoomPage() {
             {posts.map((post) => (
               <div key={post.id} className="space-y-3">
               <article className="overflow-hidden rounded-[22px] border border-white/[0.08] bg-[var(--ochi-surface)]">
-                <div className="flex items-center gap-3 px-4 pt-4">
-                  {post.creatorProfilePictureUrl ? <img src={post.creatorProfilePictureUrl} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ochi-accent-15)] text-sm font-black text-[var(--ochi-accent-light)]">{post.creatorName?.charAt(0)?.toUpperCase() || 'O'}</span>}
-                  <div className="min-w-0"><p className="truncate text-sm font-black text-white">{post.creatorName}</p><p className="truncate text-xs text-slate-500">@{post.creatorUsername || 'creator'}</p></div>
+                <div className="px-4 pt-4">
+                  <UserLink username={post.creatorUsername} userId={post.creatorId} className="relative flex items-center gap-3 before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">
+                    {post.creatorProfilePictureUrl ? <img src={post.creatorProfilePictureUrl} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ochi-accent-15)] text-sm font-black text-[var(--ochi-accent-light)]">{post.creatorName?.charAt(0)?.toUpperCase() || 'O'}</span>}
+                    <span className="min-w-0"><span className="block truncate text-sm font-black text-white">{post.creatorName}</span><span className="block truncate text-xs text-slate-500">@{post.creatorUsername || 'creator'}</span></span>
+                  </UserLink>
                 </div>
                 {post.mediaUrl ? (
                   post.mediaType === 'video' ? <video src={post.mediaUrl} poster={post.thumbnailUrl} controls playsInline className="mt-3 max-h-[70vh] w-full bg-black object-contain" /> : <img src={post.mediaUrl} alt={post.text || 'Room post'} className="mt-3 max-h-[70vh] w-full object-contain" />
@@ -184,7 +187,7 @@ export default function RoomPage() {
                 </div>
                 {post.comments?.length ? (
                   <div className="space-y-2 border-t border-white/[0.05] px-4 py-3">
-                    {post.comments.slice(-3).map((comment) => <p key={comment.id} className="text-xs leading-5 text-slate-300"><span className="font-bold text-white">{comment.creatorName}: </span>{comment.text}</p>)}
+                    {post.comments.slice(-3).map((comment) => <p key={comment.id} className="text-xs leading-5 text-slate-300"><UserLink username={comment.creatorUsername} userId={comment.creatorId} className="relative font-bold text-white transition hover:text-[var(--ochi-accent-light)] before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">{comment.creatorName}: </UserLink>{comment.text}</p>)}
                   </div>
                 ) : null}
                 <form onSubmit={(event) => { event.preventDefault(); submitComment(post.id); }} className="flex gap-2 border-t border-white/[0.07] px-3 py-3">
