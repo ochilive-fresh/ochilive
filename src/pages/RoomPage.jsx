@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import RoomComposer from '../components/RoomComposer';
 import RoomBadge from '../components/RoomBadge';
-import { getRoomPosts, createRoomPost, likeRoomPost, commentRoomPost, uploadVideoFile } from '../api/dashboardApi';
+import { getRoomPosts, getRoomTopPosts, createRoomPost, likeRoomPost, commentRoomPost, uploadVideoFile } from '../api/dashboardApi';
+import RoomStoryViewer from '../components/RoomStoryViewer';
 import { getStoredSession } from '../utils/session';
 
 export default function RoomPage() {
@@ -16,6 +17,11 @@ export default function RoomPage() {
   const [error, setError] = useState('');
   const [posting, setPosting] = useState(false);
   const [commentDrafts, setCommentDrafts] = useState({});
+  const [topPosts, setTopPosts] = useState([]);
+  const [storySlides, setStorySlides] = useState(null);
+  const [seenSignature, setSeenSignature] = useState(() => {
+    try { return window.localStorage.getItem(`ochi_room_story_seen_${roomKey}`) || ''; } catch { return ''; }
+  });
   const session = getStoredSession();
   const isJokes = roomKey === 'jokes';
   const roomLabel = isJokes ? 'Jokes' : 'Dark Humor';
@@ -29,6 +35,53 @@ export default function RoomPage() {
       .catch((requestError) => setError(requestError?.response?.data?.message || 'Unable to load this room.'))
       .finally(() => setLoading(false));
   }, [roomKey]);
+
+  // Top-20 story ranking: fetched on load and refreshed every 45s so the ring stays accurate
+  useEffect(() => {
+    let ignore = false;
+    const fetchTop = () => getRoomTopPosts(roomKey)
+      .then((data) => { if (!ignore) setTopPosts(data.top || []); })
+      .catch(() => {});
+    fetchTop();
+    const timer = setInterval(fetchTop, 45000);
+    return () => { ignore = true; clearInterval(timer); };
+  }, [roomKey]);
+
+  useEffect(() => {
+    try { setSeenSignature(window.localStorage.getItem(`ochi_room_story_seen_${roomKey}`) || ''); } catch { setSeenSignature(''); }
+    setStorySlides(null);
+  }, [roomKey]);
+
+  const storySignature = topPosts.map((post) => post.id).join('|');
+  const storyAvailable = topPosts.length > 0;
+  const storyWatched = storyAvailable && seenSignature === storySignature;
+
+  const openStory = () => {
+    if (!storyAvailable) return;
+    setStorySlides(topPosts);
+  };
+
+  const closeStory = () => {
+    setStorySlides(null);
+    setSeenSignature(storySignature);
+    try { window.localStorage.setItem(`ochi_room_story_seen_${roomKey}`, storySignature); } catch { /* storage unavailable */ }
+  };
+
+  const likeFromStory = async (postId) => {
+    if (!session.token) {
+      navigate('/login');
+      return null;
+    }
+    try {
+      const result = await likeRoomPost(postId);
+      setTopPosts((current) => current.map((post) => (post.id === postId ? result.post : post)));
+      setRoomData((current) => (current ? { ...current, posts: current.posts.map((post) => (post.id === postId ? result.post : post)) } : current));
+      return result.post;
+    } catch {
+      setError('Unable to update the like.');
+      return null;
+    }
+  };
 
   const handleMedia = async (event) => {
     const file = event.target.files?.[0];
@@ -108,7 +161,7 @@ export default function RoomPage() {
   const ads = roomData?.ads || [];
 
   return (
-    <DashboardShell title={<RoomBadge roomKey={roomKey} />} subtitle="Weekly room challenge" showSearch={false} showBack backFallback="/discover">
+    <DashboardShell title={<RoomBadge roomKey={roomKey} story={{ available: storyAvailable, watched: storyWatched }} onOpenStory={openStory} />} subtitle="Weekly room challenge" showSearch={false} showBack backFallback="/discover">
       <div className="mx-auto w-full max-w-[720px] pb-40">
         {error ? <p role="alert" className="mb-3 rounded-2xl border border-[var(--ochi-accent-30)] bg-[var(--ochi-accent-10)] px-4 py-3 text-sm text-[var(--ochi-accent-light)]">{error}</p> : null}
 
@@ -173,6 +226,16 @@ export default function RoomPage() {
           onSubmit={submitPost}
         />
       </div>
+      {storySlides ? (
+        <RoomStoryViewer
+          slides={storySlides}
+          ranking={topPosts}
+          roomLabel={roomLabel}
+          currentUserId={session.user?.id}
+          onLike={likeFromStory}
+          onClose={closeStory}
+        />
+      ) : null}
     </DashboardShell>
   );
 }

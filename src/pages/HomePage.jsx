@@ -878,54 +878,56 @@ function HomePage() {
     }
   };
 
-  const homeHeaderCenter = !videoId ? (
-    <nav aria-label="Dashboard navigation" className="flex items-center justify-center gap-1 sm:gap-3">
-      {homeTabs.map((tab) => (
-        <button
-          key={tab.key}
-          type="button"
-          onClick={() => handleSelectTab(tab.key)}
-          aria-current={activeTab === tab.key ? 'page' : undefined}
-          className={`whitespace-nowrap rounded-lg px-1.5 py-2 text-[12pt] font-bold leading-[1.5] transition sm:px-3 sm:text-[14pt] ${
-            activeTab === tab.key
-              ? 'bg-[var(--ochi-accent-15)] text-white'
-              : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
-          }`}
-        >
-          {tab.label}
-        </button>
-      ))}
-      <button
-        type="button"
-        onClick={() => navigate('/rooms')}
-        className="whitespace-nowrap rounded-lg px-1.5 py-2 text-[12pt] font-bold leading-[1.5] text-slate-400 transition hover:bg-white/[0.05] hover:text-white sm:px-3 sm:text-[14pt]"
-      >
-        Rooms
-      </button>
-    </nav>
-  ) : null;
+  const uploadHeaderButton = getStoredSession().token ? (
+    <button
+      type="button"
+      onClick={() => navigate('/upload')}
+      aria-label="Create a post"
+      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--ochi-accent-strong)] text-white transition hover:bg-[var(--ochi-accent)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
+    >
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      <span className="hidden text-sm font-semibold sm:inline">Upload</span>
+    </button>
+  ) : (
+    <button
+      type="button"
+      onClick={() => requireAccount('create and share posts')}
+      aria-label="Sign up to create a post"
+      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--ochi-accent-strong)] text-white transition hover:bg-[var(--ochi-accent)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
+    >
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      <span className="hidden text-sm font-semibold sm:inline">Upload</span>
+    </button>
+  );
+
   const homeHeaderAction = !videoId ? (
-    getStoredSession().token ? (
-      <button
-        type="button"
-        onClick={() => navigate('/upload')}
-        aria-label="Create a post"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--ochi-accent-strong)] text-white transition hover:bg-[var(--ochi-accent)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
-      >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        <span className="hidden text-sm font-semibold sm:inline">Upload</span>
-      </button>
-    ) : (
-      <button
-        type="button"
-        onClick={() => requireAccount('create and share posts')}
-        aria-label="Sign up to create a post"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--ochi-accent-strong)] text-white transition hover:bg-[var(--ochi-accent)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
-      >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        <span className="hidden text-sm font-semibold sm:inline">Upload</span>
-      </button>
-    )
+    <div className="flex items-center gap-2">
+      {uploadHeaderButton}
+      <nav aria-label="Dashboard navigation" className="flex items-center gap-1 sm:gap-2">
+        {homeTabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => handleSelectTab(tab.key)}
+            aria-current={activeTab === tab.key ? 'page' : undefined}
+            className={`whitespace-nowrap rounded-lg px-1.5 py-2 text-[12pt] font-bold leading-[1.5] transition sm:px-2.5 sm:text-[14pt] ${
+              activeTab === tab.key
+                ? 'bg-[var(--ochi-accent-15)] text-white'
+                : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => navigate('/rooms')}
+          className="whitespace-nowrap rounded-lg px-1.5 py-2 text-[12pt] font-bold leading-[1.5] text-slate-400 transition hover:bg-white/[0.05] hover:text-white sm:px-2.5 sm:text-[14pt]"
+        >
+          Rooms
+        </button>
+      </nav>
+    </div>
   ) : null;
 
   return (
@@ -935,7 +937,6 @@ function HomePage() {
         subtitle={videoId ? 'Watching a creator post.' : 'The latest from creators and live comedy.'}
         showBack={Boolean(videoId)}
         backFallback="/home"
-        homeHeaderCenter={homeHeaderCenter}
         homeHeaderAction={homeHeaderAction}
       >
       <style>{`

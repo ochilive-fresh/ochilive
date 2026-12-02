@@ -279,6 +279,11 @@ export const getRoomPosts = async (roomKey) => {
   return data;
 };
 
+export const getRoomTopPosts = async (roomKey) => {
+  const { data } = await api.get(`/rooms/${encodeURIComponent(roomKey)}/top`);
+  return data;
+};
+
 export const createRoomPost = async (roomKey, payload) => {
   const { data } = await api.post(`/rooms/${encodeURIComponent(roomKey)}/posts`, payload);
   return data;

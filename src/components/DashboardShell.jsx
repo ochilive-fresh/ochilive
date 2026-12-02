@@ -102,7 +102,6 @@ export default function DashboardShell({
   title,
   subtitle,
   children,
-  homeHeaderCenter,
   homeHeaderAction,
   searchValue = '',
   onSearchChange,
@@ -179,10 +178,9 @@ export default function DashboardShell({
     <div className="min-h-screen bg-[var(--ochi-bg)] text-[var(--ochi-text)]">
       <div className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.07] bg-[var(--ochi-bg)]/90 backdrop-blur-2xl lg:left-64">
         {isHome ? (
-          <div className="mx-auto grid h-12 max-w-[1360px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:h-16 sm:gap-4 sm:px-8 lg:px-10">
-            <Link to="/home" aria-label="Ochi Live home" className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--ochi-accent)] text-sm font-black tracking-tighter text-white sm:h-10 sm:w-10">O.</Link>
-            <div className="flex min-w-0 justify-center">{homeHeaderCenter}</div>
-            <div className="flex justify-end">
+          <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-8 lg:px-10">
+            <span aria-hidden="true" />
+            <div className="flex items-center justify-end">
               {homeHeaderAction || (
                 <Link
                   to="/upload"
@@ -255,7 +253,7 @@ export default function DashboardShell({
       <nav aria-label="Main navigation" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-transparent pb-[env(safe-area-inset-bottom)] lg:pointer-events-auto lg:inset-y-0 lg:left-0 lg:right-auto lg:w-64 lg:border-r lg:border-white/[0.08] lg:bg-[#0b0c0f]/90 lg:pb-0">
         <div className="mx-auto flex max-w-6xl items-center justify-center gap-3 px-4 pb-4 pt-3 sm:gap-4 lg:flex lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-3 lg:px-5 lg:py-7">
           <Link to="/home" className="mb-7 hidden items-center gap-3 rounded-2xl px-3 py-2 lg:flex" aria-label="Ochi Live home">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--ochi-accent)] text-lg font-black tracking-tighter text-white">O.</span>
+            <span className="rounded-[10px] bg-[#c8c8c8] px-3.5 py-1.5 text-lg font-extrabold tracking-[0.5px] text-[#0b0c0f]">Ochi</span>
           </Link>
           <p className="mb-2 hidden px-3 text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-600 lg:block">Your space</p>
           {items.map((item) => {
