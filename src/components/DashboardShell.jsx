@@ -93,6 +93,11 @@ function Icon({ name, className }) {
   }
 }
 
+const MAIN_NAV_ROUTES = ['/', '/home', '/discover', '/notifications'];
+
+const isMainNavRoute = (pathname) =>
+  MAIN_NAV_ROUTES.includes(pathname) || pathname === '/profile' || pathname.startsWith('/profile/');
+
 export default function DashboardShell({
   title,
   subtitle,
@@ -112,13 +117,22 @@ export default function DashboardShell({
   const location = useLocation();
   const navigate = useNavigate();
   const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const isHome = location.pathname === '/' || location.pathname === '/home';
+  const showBottomNav = isDesktop || isMainNavRoute(location.pathname);
   const isProfileRoute = location.pathname === '/profile' || location.pathname.startsWith('/profile/');
   const isSettingsRoute = location.pathname === '/settings';
   const isProfileToolbarRoute = isProfileRoute || isSettingsRoute;
   const items = hasAdminSession()
     ? [...navItems, { label: 'Admin', path: '/admin', icon: 'admin' }]
     : navItems;
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 1024px)');
+    const handleChange = (event) => setIsDesktop(event.matches);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -233,10 +247,11 @@ export default function DashboardShell({
         )}
       </div>
 
-      <main className={`mx-auto max-w-6xl px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] ${isHome ? 'pt-14 sm:pt-16' : 'pt-[5.5rem] sm:pt-24'} sm:px-6 sm:pb-28 lg:mx-0 lg:ml-64 lg:max-w-none lg:px-0 lg:pt-20`}>
+      <main className={`mx-auto max-w-6xl px-3 ${isMainNavRoute(location.pathname) ? 'pb-[calc(5rem+env(safe-area-inset-bottom))]' : 'pb-6'} ${isHome ? 'pt-14 sm:pt-16' : 'pt-[5.5rem] sm:pt-24'} sm:px-6 sm:pb-28 lg:mx-0 lg:ml-64 lg:max-w-none lg:px-0 lg:pt-20`}>
         <div className="mx-auto w-full max-w-[1360px] space-y-5 px-1 sm:space-y-7 sm:px-2 lg:px-10">{children}</div>
       </main>
 
+      {showBottomNav ? (
       <nav aria-label="Main navigation" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-transparent pb-[env(safe-area-inset-bottom)] lg:pointer-events-auto lg:inset-y-0 lg:left-0 lg:right-auto lg:w-64 lg:border-r lg:border-white/[0.08] lg:bg-[#0b0c0f]/90 lg:pb-0">
         <div className="mx-auto flex max-w-6xl items-center justify-center gap-3 px-4 pb-4 pt-3 sm:gap-4 lg:flex lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-3 lg:px-5 lg:py-7">
           <Link to="/home" className="mb-7 hidden items-center gap-3 rounded-2xl px-3 py-2 lg:flex" aria-label="Ochi Live home">
@@ -280,6 +295,7 @@ export default function DashboardShell({
           </div>
         </div>
       </nav>
+      ) : null}
     </div>
   );
 }

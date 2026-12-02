@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
+import RoomComposer from '../components/RoomComposer';
 import { getRoomPosts, createRoomPost, likeRoomPost, commentRoomPost, uploadVideoFile } from '../api/dashboardApi';
 import { getStoredSession } from '../utils/session';
 
 export default function RoomPage() {
   const { roomKey } = useParams();
   const navigate = useNavigate();
-  const fileRef = useRef(null);
   const [roomData, setRoomData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
@@ -66,7 +66,6 @@ export default function RoomPage() {
       await createRoomPost(roomKey, { text, mediaUrl, thumbnailUrl, mediaType });
       setText('');
       setMedia(null);
-      if (fileRef.current) fileRef.current.value = '';
       await load();
     } catch (requestError) {
       setError(requestError?.response?.data?.message || 'Unable to publish to this room.');
@@ -109,7 +108,7 @@ export default function RoomPage() {
 
   return (
     <DashboardShell title={roomLabel} subtitle="Weekly room challenge" showSearch={false} showBack backFallback="/discover">
-      <div className="mx-auto w-full max-w-[720px]">
+      <div className="mx-auto w-full max-w-[720px] pb-40">
         <header className="sticky top-14 z-20 -mx-3 mb-3 border-b border-white/[0.07] bg-[#090a0d]/95 px-3 py-3 backdrop-blur-xl sm:mx-0 sm:top-16 sm:rounded-2xl sm:border">
           <div className="flex items-center gap-3">
             <img src={isJokes ? '/room-assets/jokes.jpeg' : '/room-assets/dark-humor.jpeg'} alt="" className="h-12 w-12 rounded-full object-cover ring-2 ring-[var(--ochi-accent-30)]" />
@@ -122,23 +121,6 @@ export default function RoomPage() {
         </header>
 
         {error ? <p role="alert" className="mb-3 rounded-2xl border border-[var(--ochi-accent-30)] bg-[var(--ochi-accent-10)] px-4 py-3 text-sm text-[var(--ochi-accent-light)]">{error}</p> : null}
-
-        <section className="mb-4 rounded-2xl border border-white/[0.08] bg-[var(--ochi-surface)] p-3">
-          {media?.preview ? (
-            <div className="relative mb-3 overflow-hidden rounded-2xl bg-black">
-              {media.mediaType === 'video' ? <video src={media.preview} controls className="max-h-[360px] w-full object-contain" /> : <img src={media.preview} alt="Post preview" className="max-h-[360px] w-full object-contain" />}
-              <button type="button" onClick={() => setMedia(null)} className="absolute right-3 top-3 rounded-full bg-black/70 px-3 py-1.5 text-xs font-bold text-white">Remove</button>
-            </div>
-          ) : null}
-          <textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={500} rows={3} placeholder={`Post to ${roomLabel}...`} className="w-full resize-none rounded-xl bg-transparent px-2 py-2 text-[15px] font-semibold leading-6 text-white outline-none placeholder:text-slate-500" />
-          <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
-            <input ref={fileRef} type="file" accept={isJokes ? 'image/*' : 'image/*,video/*'} onChange={handleMedia} className="hidden" />
-            <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-10 items-center gap-2 rounded-full border border-white/10 px-4 text-xs font-bold text-slate-300">
-              <span aria-hidden="true">＋</span> {isJokes ? 'Photo' : 'Photo or video'}
-            </button>
-            <button type="button" onClick={submitPost} disabled={posting} className="h-10 rounded-full bg-[var(--ochi-accent)] px-5 text-xs font-black text-[#11130b] disabled:opacity-50">{posting ? 'Posting…' : 'Post'}</button>
-          </div>
-        </section>
 
         {loading ? <p className="py-12 text-center text-sm text-slate-500">Loading room…</p> : (
           <div className="space-y-3">
@@ -187,6 +169,19 @@ export default function RoomPage() {
             {!posts.length ? <div className="rounded-[22px] border border-dashed border-white/[0.09] py-12 text-center"><p className="text-sm font-bold text-slate-300">Be the first to post</p><p className="mt-1 text-xs text-slate-500">Start this week’s conversation.</p></div> : null}
           </div>
         )}
+
+        <RoomComposer
+          placeholder={`Post to ${roomLabel}...`}
+          accept={isJokes ? 'image/*' : 'image/*,video/*'}
+          posting={posting}
+          canPost={Boolean(text.trim() || media) && !posting}
+          text={text}
+          onTextChange={setText}
+          media={media}
+          onRemoveMedia={() => setMedia(null)}
+          onFileChange={handleMedia}
+          onSubmit={submitPost}
+        />
       </div>
     </DashboardShell>
   );
