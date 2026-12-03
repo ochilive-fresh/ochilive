@@ -224,7 +224,7 @@ export default function DashboardShell({
                 <div className="flex shrink-0 items-center justify-end">
                   <Link
                     to="/settings"
-                    className="group inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.035] text-slate-300 transition hover:bg-white/[0.08] hover:text-white focus:outline-none focus:ring-2 focus:ring-sky-300/30"
+                    className="group inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.035] text-slate-300 transition hover:bg-white/[0.08] hover:text-white focus:outline-none focus:ring-2 focus:ring-[var(--ochi-accent-40)]"
                     aria-label="Profile settings"
                   >
                     <Icon name="settings" className="h-5 w-5 transition-transform group-hover:rotate-12" />

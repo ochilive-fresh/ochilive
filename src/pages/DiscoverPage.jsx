@@ -287,7 +287,7 @@ function DiscoverPage() {
                         <span className="min-w-0">
                           <span className="flex items-center gap-2">
                             <span className="truncate text-base font-semibold text-white">{profile.name}</span>
-                            {isMutual ? <span className="rounded-full border border-violet-400/30 bg-violet-500/10 px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-violet-200">Mutual</span> : null}
+                            {isMutual ? <span className="rounded-full border border-[var(--ochi-accent-30)] bg-[var(--ochi-accent-10)] px-2 py-0.5 text-[9px] uppercase tracking-[0.16em] text-[var(--ochi-accent-light)]">Mutual</span> : null}
                           </span>
                           <span className="block truncate text-sm text-slate-400">@{profile.username}</span>
                         </span>

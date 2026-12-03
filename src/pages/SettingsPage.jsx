@@ -8,7 +8,7 @@ const sections = [
     id: 'account',
     label: 'Account',
     description: 'Your identity, bio, and public presence.',
-    accent: 'from-sky-500/25 via-sky-500/10 to-transparent',
+    accent: 'from-[var(--ochi-accent-40)] via-[var(--ochi-accent-15)] to-transparent',
     icon: 'user',
     controls: [
       { key: 'publicProfile', label: 'Public profile', description: 'Allow people to discover your page in search', enabled: true },
@@ -21,7 +21,7 @@ const sections = [
     id: 'privacy',
     label: 'Privacy',
     description: 'Manage who can view and interact with your content.',
-    accent: 'from-violet-500/25 via-violet-500/10 to-transparent',
+    accent: 'from-[var(--ochi-accent-40)] via-[var(--ochi-accent-15)] to-transparent',
     icon: 'shield',
     controls: [
       { key: 'privateMode', label: 'Private mode', description: 'Only approved followers can view your page', enabled: false },
@@ -34,7 +34,7 @@ const sections = [
     id: 'security',
     label: 'Security',
     description: 'Password protection and account access controls.',
-    accent: 'from-emerald-500/25 via-emerald-500/10 to-transparent',
+    accent: 'from-[var(--ochi-accent-40)] via-[var(--ochi-accent-15)] to-transparent',
     icon: 'lock',
     controls: [
       { key: 'twoFactor', label: 'Two-factor auth', description: 'Required for sensitive account changes', enabled: true },
@@ -47,7 +47,7 @@ const sections = [
     id: 'notifications',
     label: 'Notifications',
     description: 'Control push, email, and creator alerts.',
-    accent: 'from-amber-500/25 via-amber-500/10 to-transparent',
+    accent: 'from-[var(--ochi-accent-40)] via-[var(--ochi-accent-15)] to-transparent',
     icon: 'bell',
     controls: [
       { key: 'pushAlerts', label: 'Push alerts', description: 'New followers and live reminders', enabled: true },
@@ -60,7 +60,7 @@ const sections = [
     id: 'appearance',
     label: 'Appearance',
     description: 'Theme and interface behavior for your dashboard.',
-    accent: 'from-rose-500/25 via-rose-500/10 to-transparent',
+    accent: 'from-[var(--ochi-accent-40)] via-[var(--ochi-accent-15)] to-transparent',
     icon: 'sparkles',
     controls: [
       { key: 'darkMode', label: 'Dark mode', description: 'Default app theme', enabled: true },
@@ -73,7 +73,7 @@ const sections = [
     id: 'billing',
     label: 'Billing & Wallet',
     description: 'Manage your revenue, withdrawals, and earnings.',
-    accent: 'from-emerald-500/25 via-emerald-500/10 to-transparent',
+    accent: 'from-[var(--ochi-accent-40)] via-[var(--ochi-accent-15)] to-transparent',
     icon: 'wallet',
     controls: [
       { key: 'walletOverview', label: 'Wallet overview', description: 'View your current balance', action: 'Go to Wallet', path: '/wallet' },
@@ -353,7 +353,7 @@ function SettingsPage() {
                 <input
                   value={profileForm.name}
                   onChange={(event) => setProfileForm((current) => ({ ...current, name: event.target.value }))}
-                  className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none transition focus:border-sky-500"
+                  className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none transition focus:border-[var(--ochi-accent-light)]"
                 />
               </label>
 
@@ -362,7 +362,7 @@ function SettingsPage() {
                 <input
                   value={profileForm.username}
                   onChange={(event) => setProfileForm((current) => ({ ...current, username: event.target.value }))}
-                  className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none transition focus:border-sky-500"
+                  className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none transition focus:border-[var(--ochi-accent-light)]"
                 />
               </label>
 
@@ -373,7 +373,7 @@ function SettingsPage() {
                   onChange={(event) => setProfileForm((current) => ({ ...current, bio: event.target.value }))}
                   rows={4}
                   maxLength={160}
-                  className="mt-2 w-full resize-none rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none transition focus:border-sky-500"
+                  className="mt-2 w-full resize-none rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none transition focus:border-[var(--ochi-accent-light)]"
                 />
                 <span className="mt-1 block text-right text-[10px] uppercase tracking-[0.14em] text-slate-500">{profileForm.bio.length}/160</span>
               </label>
@@ -383,7 +383,7 @@ function SettingsPage() {
               <button type="button" onClick={() => setEditingProfile(false)} className="rounded-full border border-slate-700 px-3 py-2 text-xs uppercase tracking-[0.16em] text-slate-300 hover:border-slate-500 hover:text-white">
                 Cancel
               </button>
-              <button type="button" onClick={handleSaveProfile} className="rounded-full border border-sky-500/40 bg-sky-500/15 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-sky-200 transition hover:bg-sky-500/20">
+              <button type="button" onClick={handleSaveProfile} className="rounded-full border border-[var(--ochi-accent-40)] bg-[var(--ochi-accent-strong)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-[var(--ochi-accent-80)]">
                 Save changes
               </button>
             </div>

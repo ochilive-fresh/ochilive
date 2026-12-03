@@ -2,7 +2,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Navbar from '../components/Navbar';
-import BrandedLoader from '../components/BrandedLoader';
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -35,7 +34,6 @@ function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [transitioning, setTransitioning] = useState(false);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -55,14 +53,11 @@ function LoginPage() {
       const response = await axios.post(buildApiUrl('/auth/login'), form);
       persistSession(response.data.token, response.data.user);
       setMessage(response.data.message);
-      setTransitioning(true);
-      window.setTimeout(() => {
-        const from = location.state?.from;
-        const destination = typeof from?.pathname === 'string' && from.pathname.startsWith('/') && !from.pathname.startsWith('//')
-          ? `${from.pathname}${from.search || ''}${from.hash || ''}`
-          : '/home';
-        navigate(destination, { replace: true });
-      }, 1800);
+      const from = location.state?.from;
+      const destination = typeof from?.pathname === 'string' && from.pathname.startsWith('/') && !from.pathname.startsWith('//')
+        ? `${from.pathname}${from.search || ''}${from.hash || ''}`
+        : '/home';
+      navigate(destination, { replace: true });
     } catch (error) {
       setMessage(getErrorMessage(error));
       setLoading(false);
@@ -76,7 +71,6 @@ function LoginPage() {
     <div className="min-h-screen bg-[var(--ochi-bg)] text-[var(--ochi-text)]">
 
       <Navbar />
-      <BrandedLoader isVisible={transitioning} label="Opening your dashboard..." />
 
       <main className="relative mx-auto flex min-h-[calc(100svh-4rem)] max-w-7xl items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
         <section className="w-full max-w-[420px] rounded-2xl border border-white/[0.08] bg-[var(--ochi-surface)]/90 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.3)] sm:rounded-3xl sm:p-8">

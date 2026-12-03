@@ -9,11 +9,11 @@ import UserLink from '../components/UserLink';
 const typeStyles = {
   follow: 'bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-500/20',
   like: 'bg-rose-500/10 text-rose-200 ring-1 ring-rose-500/20',
-  comment: 'bg-sky-500/10 text-sky-200 ring-1 ring-sky-500/20',
-  'follow-back': 'bg-violet-500/10 text-violet-200 ring-1 ring-violet-500/20',
+  comment: 'bg-[var(--ochi-accent-10)] text-[var(--ochi-accent-light)] ring-1 ring-[var(--ochi-accent-20)]',
+  'follow-back': 'bg-[var(--ochi-accent-10)] text-[var(--ochi-accent-light)] ring-1 ring-[var(--ochi-accent-20)]',
   mention: 'bg-amber-500/10 text-amber-200 ring-1 ring-amber-500/20',
   save: 'bg-amber-500/10 text-amber-200 ring-1 ring-amber-500/20',
-  reshare: 'bg-violet-500/10 text-violet-200 ring-1 ring-violet-500/20',
+  reshare: 'bg-[var(--ochi-accent-10)] text-[var(--ochi-accent-light)] ring-1 ring-[var(--ochi-accent-20)]',
 };
 
 const typeLabel = {
@@ -219,16 +219,16 @@ function NotificationsPage() {
                 onClick={() => setTab(item.key)}
                 className={`relative flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-4 py-4 transition-all duration-200 sm:min-h-[76px] ${
                   active
-                    ? 'border-white/25 bg-[var(--ochi-surface-raised)] shadow-[0_8px_24px_rgba(0,0,0,0.35)]'
+                    ? 'border-[var(--ochi-accent-40)] bg-[var(--ochi-surface-raised)] shadow-[0_8px_24px_rgba(0,69,213,0.25)]'
                     : 'border-white/[0.08] bg-[var(--ochi-surface)] opacity-70 hover:opacity-100'
                 }`}
               >
-                <span className={`relative ${active ? 'text-white' : 'text-slate-400'}`}>
+                <span className={`relative ${active ? 'text-[var(--ochi-accent-light)]' : 'text-slate-400'}`}>
                   <Icon />
-                  {item.unread ? <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-white ring-2 ring-[var(--ochi-surface)]" aria-label="Unread" /> : null}
+                  {item.unread ? <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[var(--ochi-accent-strong)] ring-2 ring-[var(--ochi-surface)]" aria-label="Unread" /> : null}
                 </span>
-                <span className={`text-[17px] font-bold leading-5 ${active ? 'text-white' : 'text-slate-400'}`}>{item.label}</span>
-                {active ? <span className="absolute inset-x-8 bottom-0 h-[3px] rounded-full bg-white" aria-hidden="true" /> : null}
+                <span className={`text-[17px] font-bold leading-5 ${active ? 'text-[var(--ochi-accent-light)]' : 'text-slate-400'}`}>{item.label}</span>
+                {active ? <span className="absolute inset-x-8 bottom-0 h-[3px] rounded-full bg-[var(--ochi-accent-strong)]" aria-hidden="true" /> : null}
               </button>
             );
           })}

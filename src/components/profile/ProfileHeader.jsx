@@ -20,9 +20,9 @@ function ProfileHeader({ user, stats, relationship, onFollowChange, onStatSelect
   const bio = user?.bio || '';
 
   return (
-    <header className="space-y-4 sm:space-y-5">
+    <header className="-mt-[84px] space-y-4 sm:-mt-[92px] sm:space-y-5 lg:-mt-[76px]">
       {/* Big profile picture */}
-      <div className="relative aspect-[5/4] w-full overflow-hidden rounded-[26px] bg-[#3a3a3a] sm:aspect-square">
+      <div className="relative mx-auto aspect-square w-[90%] overflow-hidden rounded-[26px] bg-[#3a3a3a]">
         {user?.profilePictureUrl ? (
           <img src={user.profilePictureUrl} alt={`${name} profile`} className="h-full w-full object-cover" />
         ) : (
@@ -67,22 +67,21 @@ function ProfileHeader({ user, stats, relationship, onFollowChange, onStatSelect
         <button
           type="button"
           onClick={onShare}
-          className="flex h-12 w-full items-center justify-center rounded-[14px] bg-[#3a3a3a] text-[15px] font-bold text-white transition hover:bg-[#474747]"
+          className="mx-auto flex h-12 w-[60%] items-center justify-center rounded-[14px] bg-[var(--ochi-accent-strong)] text-[15px] font-bold text-white transition hover:bg-[var(--ochi-accent-80)]"
         >
           Share profile
         </button>
       ) : (
-        <div className="flex items-center gap-2.5">
-          <div className="min-w-0 flex-1">
-            <FollowButton
-              username={username}
-              relationship={{ ...relationship, accountType: user?.accountType }}
-              onChange={onFollowChange}
-              isAuthenticated={isAuthenticated}
-              onRequireAuth={onRequireAuth}
-              className="h-12 w-full rounded-[14px] border-0 bg-[#3a3a3a] px-4 text-[15px] font-bold text-white hover:bg-[#474747]"
-            />
-          </div>
+        <div className="flex items-center justify-center gap-2.5">
+          <FollowButton
+            username={username}
+            relationship={{ ...relationship, accountType: user?.accountType }}
+            onChange={onFollowChange}
+            isAuthenticated={isAuthenticated}
+            onRequireAuth={onRequireAuth}
+            wrapperClassName="w-[60%]"
+            className="h-12 w-full rounded-[14px] border-0 px-4 text-[15px] font-bold"
+          />
           <button
             type="button"
             onClick={onShare}

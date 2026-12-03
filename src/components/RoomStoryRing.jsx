@@ -8,7 +8,7 @@ export default function RoomStoryRing({ available, watched, onOpen, ariaLabel, r
         onOpen?.();
       }}
       aria-label={ariaLabel}
-      className={`block shrink-0 p-[3px] transition ${watched ? 'bg-slate-600' : 'bg-gradient-to-tr from-violet-500 via-fuchsia-500 to-emerald-400'} ${ringClassName}`}
+      className={`block shrink-0 p-[3px] transition ${watched ? 'bg-slate-600' : 'bg-gradient-to-tr from-[var(--ochi-accent)] via-[var(--ochi-accent-light)] to-[var(--ochi-accent)]'} ${ringClassName}`}
     >
       <span className={`block p-[2px] ${gapClassName} ${ringClassName}`}>{children}</span>
     </button>

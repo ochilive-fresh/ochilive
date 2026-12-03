@@ -100,12 +100,12 @@ function Message({ message, sessionUser, onAddReaction }) {
   return (
     <div className={`flex ${isOwn ? 'justify-end' : 'justify-start'} gap-2`}>
       {!isOwn && (
-        <div className="h-8 w-8 flex-shrink-0 rounded-full bg-gradient-to-br from-violet-400 to-rose-400 flex items-center justify-center text-xs font-bold text-white">
+        <div className="h-8 w-8 flex-shrink-0 rounded-full bg-gradient-to-br from-[var(--ochi-accent)] to-[var(--ochi-accent-light)] flex items-center justify-center text-xs font-bold text-white">
           {message.senderUsername?.[0]?.toUpperCase() || 'U'}
         </div>
       )}
 
-      <div className={`max-w-xs lg:max-w-md rounded-xl px-3 py-2 ${isOwn ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-100'}`}>
+      <div className={`max-w-xs lg:max-w-md rounded-xl px-3 py-2 ${isOwn ? 'bg-[var(--ochi-accent-strong)] text-white' : 'bg-slate-800 text-slate-100'}`}>
         {!isOwn && <p className="text-xs font-semibold text-slate-300 mb-1">{message.senderName}</p>}
 
         {message.mediaUrl && message.mediaType?.includes('image') && (
@@ -115,11 +115,11 @@ function Message({ message, sessionUser, onAddReaction }) {
         {message.text && <p className="text-sm break-words">{message.text}</p>}
 
         <div className="flex items-center justify-between gap-2 mt-1">
-          <p className={`text-xs ${isOwn ? 'text-violet-200' : 'text-slate-500'}`}>
+          <p className={`text-xs ${isOwn ? 'text-[var(--ochi-accent-light)]' : 'text-slate-500'}`}>
             {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </p>
           {isOwn && message.isRead && (
-            <span className="text-violet-200 text-xs">✓✓</span>
+            <span className="text-[var(--ochi-accent-light)] text-xs">✓✓</span>
           )}
         </div>
 
@@ -127,7 +127,7 @@ function Message({ message, sessionUser, onAddReaction }) {
       </div>
 
       {isOwn && (
-        <div className="h-8 w-8 flex-shrink-0 rounded-full bg-gradient-to-br from-violet-400 to-rose-400 flex items-center justify-center text-xs font-bold text-white">
+        <div className="h-8 w-8 flex-shrink-0 rounded-full bg-gradient-to-br from-[var(--ochi-accent)] to-[var(--ochi-accent-light)] flex items-center justify-center text-xs font-bold text-white">
           {sessionUser.username?.[0]?.toUpperCase() || 'Y'}
         </div>
       )}
