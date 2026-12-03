@@ -213,6 +213,8 @@ function HomePage() {
   const lastVideoTap = useRef(new Map());
   const tapTimers = useRef(new Map());
   const playbackPositions = useRef(new Map());
+  const completedWatchIds = useRef(new Set());
+  const activeVideoIdRef = useRef(null);
   const [feedMuted, setFeedMuted] = useState(false);
   const [clearView, setClearView] = useState(false);
   const holdTimer = useRef(null);
@@ -364,7 +366,11 @@ function HomePage() {
         const video = videoRefs.current[id];
         if (!video) return;
 
-        if (entry.isIntersecting) {
+        const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+        const minVisibleRatio = entry.boundingClientRect.height > viewportHeight * 0.9 ? 0.5 : 0.6;
+
+        if (entry.isIntersecting && entry.intersectionRatio >= minVisibleRatio) {
+          activeVideoIdRef.current = id;
           if (!video.getAttribute('src')) {
             const source = video.dataset.mediaSrc;
             if (source) {
@@ -404,7 +410,8 @@ function HomePage() {
               video.play().catch(() => undefined);
             }
           });
-        } else {
+        } else if (!entry.isIntersecting) {
+          if (activeVideoIdRef.current === id) activeVideoIdRef.current = null;
           if (Number.isFinite(video.currentTime) && video.currentTime > 0) {
             playbackPositions.current.set(id, video.currentTime);
           }
@@ -422,7 +429,7 @@ function HomePage() {
           }
         }
       });
-    }, { threshold: 0.5 });
+    }, { threshold: [0, 0.3, 0.5, 0.65, 0.8, 1] });
 
     videos.forEach((video) => {
       const element = videoRefs.current[video.id];
@@ -890,40 +897,21 @@ function HomePage() {
     }
   };
 
-  const handleVideoEnded = async (id) => {
-    if (getStoredSession().token) {
-      try {
-        await markVideoWatched(id, true);
-      } catch {
+  const handleVideoEnded = (id) => {
+    if (getStoredSession().token && !completedWatchIds.current.has(id)) {
+      completedWatchIds.current.add(id);
+      markVideoWatched(id, true).catch(() => {
         showMessage('Unable to save completion to your watch history.');
-      }
+      });
     }
 
-    if (videoId) return;
-    const currentIndex = videos.findIndex((video) => String(video.id) === String(id));
-    const nextVideo = videos.slice(currentIndex + 1).find((video) => isVideoType(video));
-    if (nextVideo) {
-      document.getElementById(`feed-post-${nextVideo.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
-
-    if (activeTab === 'for_you' && videos.length) {
+    const element = videoRefs.current[id];
+    if (element) {
       try {
-        const cursor = videos[videos.length - 1].createdAt;
-        const page = await getVideoFeed(activeTab, cursor);
-        const loadedIds = new Set(videos.map((video) => String(video.id)));
-        const additions = Array.isArray(page) ? page.filter((video) => !loadedIds.has(String(video.id))) : [];
-        if (additions.length) {
-          setVideos((current) => [...current, ...additions]);
-          const nextPlayable = additions.find((video) => isVideoType(video));
-          if (nextPlayable) {
-            window.setTimeout(() => {
-              document.getElementById(`feed-post-${nextPlayable.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 50);
-          }
-        }
+        element.currentTime = 0;
+        element.play().catch(() => undefined);
       } catch {
-        showMessage('Unable to load more unseen videos. Please try again.');
+        // ignore replay errors
       }
     }
   };
@@ -1075,7 +1063,13 @@ function HomePage() {
                     preload="none"
                     className="h-full w-full object-contain"
                     onLoadStart={() => setVideoLoadState((current) => ({ ...current, [video.id]: 'loading' }))}
-                    onCanPlay={() => setVideoLoadState((current) => ({ ...current, [video.id]: 'ready' }))}
+                    onCanPlay={(event) => {
+                      setVideoLoadState((current) => ({ ...current, [video.id]: 'ready' }));
+                      const element = event.currentTarget;
+                      if (activeVideoIdRef.current === video.id && element.paused) {
+                        element.play().catch(() => undefined);
+                      }
+                    }}
                     onError={() => setVideoLoadState((current) => ({ ...current, [video.id]: 'error' }))}
                     onLoadedMetadata={(event) => {
                       const { videoWidth, videoHeight, duration } = event.currentTarget;
