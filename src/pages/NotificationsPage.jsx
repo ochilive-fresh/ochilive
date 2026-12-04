@@ -14,6 +14,7 @@ const typeStyles = {
   mention: 'bg-amber-500/10 text-amber-200 ring-1 ring-amber-500/20',
   save: 'bg-amber-500/10 text-amber-200 ring-1 ring-amber-500/20',
   reshare: 'bg-[var(--ochi-accent-10)] text-[var(--ochi-accent-light)] ring-1 ring-[var(--ochi-accent-20)]',
+  'contest-win': 'bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-500/20',
 };
 
 const typeLabel = {
@@ -24,6 +25,7 @@ const typeLabel = {
   mention: 'Mention',
   save: 'Save',
   reshare: 'Reshare',
+  'contest-win': 'Winner',
 };
 
 const timeAgo = (value) => {
@@ -41,14 +43,18 @@ const normalizeIncoming = (note) => {
     ...note,
     actor,
     actorUsername: note.actorUsername ? `@${note.actorUsername.replace(/^@/, '')}` : '',
-    title: { like: 'Video liked', comment: 'New comment', save: 'Video saved', follow: 'New follower', 'follow-back': 'Followed back', reshare: 'Post reshared', mention: 'Mentioned in a post' }[note.type] || 'New activity',
-    description: note.type === 'comment' ? `${actor} said: “${note.comment || ''}”` : `${actor} ${action}`,
+    title: note.type === 'contest-win'
+      ? 'Contest winner!'
+      : { like: 'Video liked', comment: 'New comment', save: 'Video saved', follow: 'New follower', 'follow-back': 'Followed back', reshare: 'Post reshared', mention: 'Mentioned in a post' }[note.type] || 'New activity',
+    description: note.type === 'contest-win'
+      ? (note.comment || 'You won a weekly contest!')
+      : note.type === 'comment' ? `${actor} said: “${note.comment || ''}”` : `${actor} ${action}`,
     unread: true,
   };
 };
 
 const ActionIcon = ({ type }) => {
-  const glyph = { like: '♥', comment: '•••', save: '▣', follow: '+', 'follow-back': '+', reshare: '↗', mention: '@' }[type] || '•';
+  const glyph = { like: '♥', comment: '•••', save: '▣', follow: '+', 'follow-back': '+', reshare: '↗', mention: '@', 'contest-win': '🏆' }[type] || '•';
   return <span className="text-[11px] font-bold" aria-hidden="true">{glyph}</span>;
 };
 
@@ -156,6 +162,10 @@ function NotificationsPage() {
   const openNotification = async (note) => {
     setActionError('');
     await markRead(note);
+    if (note.type === 'contest-win' && note.roomKey) {
+      navigate(`/rooms/${encodeURIComponent(note.roomKey)}${note.roomPostId ? `?post=${encodeURIComponent(note.roomPostId)}` : ''}`);
+      return;
+    }
     if (note.videoId) {
       const params = new URLSearchParams();
       if (note.type === 'comment') {

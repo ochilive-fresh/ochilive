@@ -55,8 +55,43 @@ export const deleteAdminUser = async (userId) => {
   return data;
 };
 
-export const getAdminContent = async ({ type = 'videos', page = 1, limit = 20 } = {}) => {
-  const { data } = await api.get('/admin/content', { params: { type, page, limit } });
+export const getAdminContent = async ({ type = 'videos', page = 1, limit = 20, q = '', status = '' } = {}) => {
+  const { data } = await api.get('/admin/content', { params: { type, page, limit, q, status } });
+  return data;
+};
+
+export const getAdminPost = async (contentId) => {
+  const { data } = await api.get(`/admin/content/${encodeURIComponent(contentId)}`);
+  return data;
+};
+
+export const updateAdminPost = async (contentId, { title, description } = {}) => {
+  const { data } = await api.patch(`/admin/content/${encodeURIComponent(contentId)}`, { title, description });
+  return data;
+};
+
+export const setAdminPostStatus = async (contentId, status) => {
+  const { data } = await api.post(`/admin/content/${encodeURIComponent(contentId)}/status`, { status });
+  return data;
+};
+
+export const toggleAdminPostPin = async (contentId) => {
+  const { data } = await api.post(`/admin/content/${encodeURIComponent(contentId)}/pin`);
+  return data;
+};
+
+export const adjustAdminPostEngagement = async (contentId, { metric, mode, amount }) => {
+  const { data } = await api.post(`/admin/content/${encodeURIComponent(contentId)}/engagement`, { metric, mode, amount });
+  return data;
+};
+
+export const getAdminUserDetail = async (userId) => {
+  const { data } = await api.get(`/admin/users/${encodeURIComponent(userId)}`);
+  return data;
+};
+
+export const getAdminActivity = async ({ page = 1, limit = 20 } = {}) => {
+  const { data } = await api.get('/admin/activity', { params: { page, limit } });
   return data;
 };
 

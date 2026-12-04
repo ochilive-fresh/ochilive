@@ -28,6 +28,7 @@ import AdminOverviewPage from '../pages/admin/AdminOverviewPage';
 import AdminUsersPage from '../pages/admin/AdminUsersPage';
 import AdminContentPage from '../pages/admin/AdminContentPage';
 import AdminRoomsPage from '../pages/admin/AdminRoomsPage';
+import AdminActivityPage from '../pages/admin/AdminActivityPage';
 
 function AppRoutes() {
   return (
@@ -62,6 +63,7 @@ function AppRoutes() {
       <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
       <Route path="/admin/content" element={<AdminRoute><AdminContentPage /></AdminRoute>} />
       <Route path="/admin/rooms" element={<AdminRoute><AdminRoomsPage /></AdminRoute>} />
+      <Route path="/admin/activity" element={<AdminRoute><AdminActivityPage /></AdminRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

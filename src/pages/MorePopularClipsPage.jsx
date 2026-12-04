@@ -23,7 +23,8 @@ export default function MorePopularClipsPage() {
     getVideoFeed()
       .then((d) => {
         if (!mounted) return;
-        const discovered = (d || []).slice(0, 24);
+        const feedItems = Array.isArray(d) ? d : (d?.items || []);
+        const discovered = feedItems.slice(0, 24);
         setItems(discovered.length > 0 ? discovered : fallbackClips);
       })
       .catch(() => {

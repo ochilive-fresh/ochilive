@@ -15,7 +15,7 @@ export default function PopularClipsSection() {
     setLoading(true);
     setError(false);
     getVideoFeed()
-      .then((data) => mounted && setItems((Array.isArray(data) ? data : []).slice(0, 6)))
+      .then((data) => mounted && setItems(((Array.isArray(data) ? data : data?.items) || []).slice(0, 6)))
       .catch(() => {
         if (mounted) {
           setItems([]);

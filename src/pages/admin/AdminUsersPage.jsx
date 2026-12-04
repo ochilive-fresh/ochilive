@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import DashboardShell from '../../components/DashboardShell';
 import AdminTabs from './AdminTabs';
-import { getAdminUsers, updateAdminUserStatus, deleteAdminUser } from '../../api/adminApi';
+import { getAdminUsers, updateAdminUserStatus, deleteAdminUser, getAdminUserDetail } from '../../api/adminApi';
 import { getStoredSession } from '../../utils/session';
 import UserLink from '../../components/UserLink';
 
@@ -30,7 +30,22 @@ function AdminUsersPage() {
   const [actionError, setActionError] = useState('');
   const [busyId, setBusyId] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [detailUser, setDetailUser] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const currentUserId = getStoredSession().user?.id;
+
+  const openDetail = async (user) => {
+    setDetailUser({ user, engagement: null, posts: [] });
+    setDetailLoading(true);
+    try {
+      const data = await getAdminUserDetail(user.id);
+      setDetailUser({ user: data?.user || user, engagement: data?.engagement || null, posts: Array.isArray(data?.posts) ? data.posts : [] });
+    } catch {
+      setDetailUser({ user, engagement: null, posts: [], error: 'Could not load user details.' });
+    } finally {
+      setDetailLoading(false);
+    }
+  };
 
   const load = useCallback((targetPage = page, search = query) => {
     setLoading(true);
@@ -157,6 +172,13 @@ function AdminUsersPage() {
                       </span>
                     </UserLink>
                     <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openDetail(user)}
+                        className="rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-slate-200 transition hover:bg-white/[0.08]"
+                      >
+                        View
+                      </button>
                       {!isSelf ? (
                         <>
                           <button
@@ -211,6 +233,81 @@ function AdminUsersPage() {
                   {busyId === confirmDelete.id ? 'Deleting…' : 'Delete'}
                 </button>
               </div>
+            </div>
+          </div>
+        ) : null}
+
+        {detailUser ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" role="dialog" aria-modal="true">
+            <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[var(--ochi-surface-raised)] p-6 shadow-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="truncate text-base font-semibold text-white">{detailUser.user?.name || detailUser.user?.username || 'User'}</h2>
+                  <p className="mt-0.5 truncate text-xs text-slate-500">
+                    @{detailUser.user?.username || 'user'} · {detailUser.user?.email || 'no email'} · joined {formatDate(detailUser.user?.createdAt)}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] ${detailUser.user?.status === 'suspended' ? 'bg-red-400/15 text-red-300' : 'bg-emerald-400/10 text-emerald-300'}`}>
+                      {detailUser.user?.status === 'suspended' ? 'Suspended' : 'Active'}
+                    </span>
+                    {detailUser.user?.role === 'admin' ? (
+                      <span className="rounded-full border border-[var(--ochi-accent)]/30 bg-[var(--ochi-accent)]/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ochi-accent-light)]">Admin</span>
+                    ) : null}
+                  </div>
+                </div>
+                <button type="button" onClick={() => setDetailUser(null)} className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-white/10">
+                  Close
+                </button>
+              </div>
+
+              {detailLoading ? (
+                <div className="mt-5 space-y-2">
+                  {[0, 1, 2].map((key) => <div key={key} className="h-12 animate-pulse rounded-xl bg-white/[0.04]" />)}
+                </div>
+              ) : detailUser.error ? (
+                <p className="mt-5 text-sm text-red-300">{detailUser.error}</p>
+              ) : (
+                <>
+                  {detailUser.engagement ? (
+                    <div className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                      {[
+                        ['Posts', detailUser.engagement.postCount],
+                        ['Views', detailUser.engagement.totalViews],
+                        ['Likes', detailUser.engagement.totalLikes],
+                        ['Comments', detailUser.engagement.totalComments],
+                        ['Shares', detailUser.engagement.totalShares],
+                        ['Reshares', detailUser.engagement.reshareCount],
+                      ].map(([label, value]) => (
+                        <div key={label} className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-center">
+                          <p className="text-sm font-semibold text-white">{Number(value || 0).toLocaleString()}</p>
+                          <p className="text-[10px] uppercase tracking-[0.12em] text-slate-500">{label}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <h3 className="mt-5 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Recent posts</h3>
+                  {detailUser.posts.length === 0 ? (
+                    <p className="mt-2 text-sm text-slate-500">This user has no posts.</p>
+                  ) : (
+                    <ul className="mt-2 divide-y divide-white/[0.05] rounded-xl border border-white/[0.07]">
+                      {detailUser.posts.map((post) => (
+                        <li key={post.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-white">{post.title || 'Untitled post'}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {Number(post.views || 0).toLocaleString()} views · {Number(post.likes || 0).toLocaleString()} likes · {formatDate(post.createdAt)}
+                            </p>
+                          </div>
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] ${post.status === 'hidden' ? 'bg-red-400/15 text-red-300' : post.status === 'draft' ? 'bg-slate-400/15 text-slate-300' : 'bg-emerald-400/10 text-emerald-300'}`}>
+                            {post.status || 'published'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
             </div>
           </div>
         ) : null}

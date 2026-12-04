@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import RoomComposer from '../components/RoomComposer';
 import RoomBadge from '../components/RoomBadge';
-import { getRoomPosts, getRoomTopPosts, createRoomPost, likeRoomPost, commentRoomPost, uploadVideoFile } from '../api/dashboardApi';
+import RoomWinnerCard from '../components/RoomWinnerCard';
+import { getRoomPosts, getRoomTopPosts, getRoomWinner, getRoomWinnerHistory, createRoomPost, likeRoomPost, commentRoomPost, uploadVideoFile } from '../api/dashboardApi';
 import RoomStoryViewer from '../components/RoomStoryViewer';
 import UserLink from '../components/UserLink';
 import { getStoredSession } from '../utils/session';
 
 export default function RoomPage() {
   const { roomKey } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [roomData, setRoomData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -19,6 +21,8 @@ export default function RoomPage() {
   const [posting, setPosting] = useState(false);
   const [commentDrafts, setCommentDrafts] = useState({});
   const [topPosts, setTopPosts] = useState([]);
+  const [winner, setWinner] = useState(null);
+  const [winnerHistory, setWinnerHistory] = useState([]);
   const [storySlides, setStorySlides] = useState(null);
   const [seenSignature, setSeenSignature] = useState(() => {
     try { return window.localStorage.getItem(`ochi_room_story_seen_${roomKey}`) || ''; } catch { return ''; }
@@ -26,6 +30,8 @@ export default function RoomPage() {
   const session = getStoredSession();
   const isJokes = roomKey === 'jokes';
   const roomLabel = isJokes ? 'Jokes' : 'Dark Humor';
+  const posts = roomData?.posts || [];
+  const ads = roomData?.ads || [];
 
   const load = () => getRoomPosts(roomKey).then(setRoomData).catch((requestError) => setError(requestError?.response?.data?.message || 'Unable to load this room.'));
 
@@ -52,6 +58,30 @@ export default function RoomPage() {
     try { setSeenSignature(window.localStorage.getItem(`ochi_room_story_seen_${roomKey}`) || ''); } catch { setSeenSignature(''); }
     setStorySlides(null);
   }, [roomKey]);
+
+  useEffect(() => {
+    let ignore = false;
+    Promise.all([getRoomWinner(roomKey), getRoomWinnerHistory(roomKey)])
+      .then(([winnerData, historyData]) => {
+        if (ignore) return;
+        setWinner(winnerData?.winner || null);
+        setWinnerHistory(historyData?.winners || []);
+      })
+      .catch(() => {});
+    return () => { ignore = true; };
+  }, [roomKey]);
+
+  useEffect(() => {
+    const postId = searchParams.get('post');
+    if (!postId || loading || !posts.length) return;
+    const element = document.getElementById(`room-post-${postId}`);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      element.classList.add('ring-2', 'ring-[var(--ochi-accent)]');
+      window.setTimeout(() => element.classList.remove('ring-2', 'ring-[var(--ochi-accent)]'), 2500);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, loading, posts.length]);
 
   const storySignature = topPosts.map((post) => post.id).join('|');
   const storyAvailable = topPosts.length > 0;
@@ -158,9 +188,6 @@ export default function RoomPage() {
     }
   };
 
-  const posts = roomData?.posts || [];
-  const ads = roomData?.ads || [];
-
   return (
     <DashboardShell title={<RoomBadge roomKey={roomKey} story={{ available: storyAvailable, watched: storyWatched }} onOpenStory={openStory} />} subtitle="Weekly room challenge" showSearch={false} showBack backFallback="/discover">
       <div className="mx-auto w-full max-w-[720px] pb-40">
@@ -168,9 +195,10 @@ export default function RoomPage() {
 
         {loading ? <p className="py-12 text-center text-sm text-slate-500">Loading room…</p> : (
           <div className="space-y-3">
+            {winner ? <RoomWinnerCard winner={winner} roomKey={roomKey} roomLabel={roomLabel} history={winnerHistory} /> : null}
             {posts.map((post) => (
               <div key={post.id} className="space-y-3">
-              <article className="overflow-hidden rounded-[22px] border border-white/[0.08] bg-[var(--ochi-surface)]">
+              <article id={`room-post-${post.id}`} className="overflow-hidden rounded-[22px] border border-white/[0.08] bg-[var(--ochi-surface)] scroll-mt-24">
                 <div className="px-4 pt-4">
                   <UserLink username={post.creatorUsername} userId={post.creatorId} className="relative flex items-center gap-3 before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">
                     {post.creatorProfilePictureUrl ? <img src={post.creatorProfilePictureUrl} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ochi-accent-15)] text-sm font-black text-[var(--ochi-accent-light)]">{post.creatorName?.charAt(0)?.toUpperCase() || 'O'}</span>}

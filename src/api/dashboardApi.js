@@ -50,6 +50,11 @@ export const getVideoFeed = async (mode = 'for_you', before) => {
   return data;
 };
 
+export const getVideoFeedPage = async (mode = 'for_you', cursor = null) => {
+  const { data } = await videoApi.get('/videos/', { params: { mode, ...(cursor ? { cursor: JSON.stringify(cursor) } : {}) } });
+  return data;
+};
+
 export const getVideoById = async (id) => {
   const { data } = await videoApi.get(`/videos/${encodeURIComponent(id)}`);
   return data;
@@ -62,6 +67,11 @@ export const incrementView = async (id) => {
 
 export const markVideoWatched = async (id, completed = false) => {
   const { data } = await videoApi.post(`/videos/${encodeURIComponent(id)}/watch`, { completed });
+  return data;
+};
+
+export const recordSeenPosts = async (postIds) => {
+  const { data } = await videoApi.post('/videos/seen', { postIds });
   return data;
 };
 
@@ -281,6 +291,16 @@ export const getRoomPosts = async (roomKey) => {
 
 export const getRoomTopPosts = async (roomKey) => {
   const { data } = await api.get(`/rooms/${encodeURIComponent(roomKey)}/top`);
+  return data;
+};
+
+export const getRoomWinner = async (roomKey) => {
+  const { data } = await api.get(`/rooms/${encodeURIComponent(roomKey)}/winner`);
+  return data;
+};
+
+export const getRoomWinnerHistory = async (roomKey) => {
+  const { data } = await api.get(`/rooms/${encodeURIComponent(roomKey)}/winners`);
   return data;
 };
 

@@ -1,11 +1,12 @@
-﻿import { useEffect, useRef, useState } from 'react';
+﻿import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import {
   getVideoById,
-  getVideoFeed,
+  getVideoFeedPage,
   incrementView,
   markVideoWatched,
+  recordSeenPosts,
   deleteVideoPost,
   updateVideoPost,
   likeVideo,
@@ -139,6 +140,117 @@ const FeedVideoAd = ({ ad }) => {
   );
 };
 
+const FeedVideo = memo(function FeedVideo({ videoId, src, poster, muted, apiRef }) {
+  const [loadState, setLoadState] = useState('idle');
+  const spinnerTimer = useRef(null);
+
+  const clearSpinnerTimer = () => {
+    if (spinnerTimer.current) {
+      window.clearTimeout(spinnerTimer.current);
+      spinnerTimer.current = null;
+    }
+  };
+
+  useEffect(() => () => clearSpinnerTimer(), []);
+
+  const setVideoElement = (node) => {
+    const api = apiRef.current;
+    const key = String(videoId);
+    if (node) {
+      node.muted = Boolean(muted);
+      if (api.videoRefs) api.videoRefs[key] = node;
+    } else if (api.videoRefs) {
+      delete api.videoRefs[key];
+    }
+  };
+
+  const handleLoadStart = () => {
+    setLoadState('loading');
+    clearSpinnerTimer();
+    spinnerTimer.current = window.setTimeout(() => {
+      setLoadState((current) => (current === 'loading' ? 'buffering' : current));
+    }, 500);
+  };
+
+  const handleCanPlay = (event) => {
+    clearSpinnerTimer();
+    setLoadState('ready');
+    const element = event.currentTarget;
+    const api = apiRef.current;
+    if (api.isActive?.(videoId) && element.paused) {
+      element.play().catch(() => undefined);
+    }
+  };
+
+  const handleError = () => {
+    clearSpinnerTimer();
+    setLoadState('error');
+  };
+
+  const handleLoadedMetadata = (event) => {
+    const { videoWidth, videoHeight } = event.currentTarget;
+    apiRef.current.setMediaAspect?.(videoId, videoWidth, videoHeight);
+  };
+
+  const handleTimeUpdate = (event) => {
+    const { currentTime, duration } = event.currentTarget;
+    const bar = apiRef.current.progressBarRefs?.[String(videoId)];
+    if (bar && duration) {
+      bar.style.transform = `scaleX(${Math.min(1, Math.max(0, currentTime / duration))})`;
+    }
+  };
+
+  const handleRetry = (event) => {
+    event.stopPropagation();
+    const element = apiRef.current.videoRefs?.[String(videoId)];
+    if (!element) return;
+    setLoadState('loading');
+    element.load();
+    if (apiRef.current.isActive?.(videoId)) element.play().catch(() => undefined);
+  };
+
+  const api = apiRef.current;
+
+  return (
+    <>
+      <video
+        ref={setVideoElement}
+        src={src}
+        poster={poster || undefined}
+        muted={muted}
+        playsInline
+        preload="metadata"
+        className="h-full w-full object-contain"
+        onLoadStart={handleLoadStart}
+        onCanPlay={handleCanPlay}
+        onError={handleError}
+        onLoadedMetadata={handleLoadedMetadata}
+        onTimeUpdate={handleTimeUpdate}
+        onEnded={() => api.videoEnded?.(videoId)}
+        onPointerDown={() => api.startHold?.()}
+        onPointerUp={(event) => { api.endHold?.(); api.videoTap?.(event, videoId); }}
+        onPointerCancel={() => api.endHold?.()}
+        onPointerLeave={() => api.endHold?.()}
+      />
+      {loadState === 'buffering' ? (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-label="Loading video" />
+        </div>
+      ) : null}
+      {loadState === 'error' ? (
+        <button
+          type="button"
+          onClick={handleRetry}
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-slate-950/70 px-6 text-center backdrop-blur-sm"
+        >
+          <p className="text-sm font-semibold text-white">This video couldn't load.</p>
+          <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-semibold text-white">Tap to retry</span>
+        </button>
+      ) : null}
+    </>
+  );
+});
+
 const formatPostDate = (value) => {
   const timestamp = new Date(value).getTime();
   return Number.isFinite(timestamp)
@@ -197,6 +309,14 @@ function HomePage() {
   const [pendingLikes, setPendingLikes] = useState(() => new Set());
   const [likePopIds, setLikePopIds] = useState(() => new Set());
   const [mediaAspect, setMediaAspect] = useState(() => ({}));
+  const [feedCursor, setFeedCursor] = useState(null);
+  const [hasMoreFeed, setHasMoreFeed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const feedCursorRef = useRef(null);
+  const hasMoreFeedRef = useRef(false);
+  const loadingMoreRef = useRef(false);
+  const loadMoreSentinelRef = useRef(null);
+  const autoActivatedRef = useRef(false);
   const [signupPromptAction, setSignupPromptAction] = useState('');
   const commentComposerRef = useRef(null);
   const commentDialogRef = useRef(null);
@@ -206,23 +326,29 @@ function HomePage() {
   const commentVideoToResumeRef = useRef(null);
   const videoRefs = useRef({});
   const postRefs = useRef({});
+  const progressBarRefs = useRef({});
   const viewedIds = useRef(new Set());
   const viewTimers = useRef(new Map());
   const adViewTimers = useRef(new Map());
   const adViewedIds = useRef(new Set());
   const lastVideoTap = useRef(new Map());
   const tapTimers = useRef(new Map());
-  const playbackPositions = useRef(new Map());
   const completedWatchIds = useRef(new Set());
   const activeVideoIdRef = useRef(null);
+  const feedObserverRef = useRef(null);
+  const feedVideosRef = useRef([]);
+  const feedMutedRef = useRef(false);
+  const playbackApiRef = useRef({});
+  const feedApiRef = useRef({});
+  const seenTimers = useRef(new Map());
+  const pendingSeenIds = useRef(new Set());
+  const seenCacheRef = useRef({ key: '', ids: new Set() });
   const [feedMuted, setFeedMuted] = useState(false);
   const [clearView, setClearView] = useState(false);
   const holdTimer = useRef(null);
   const suppressTapUntil = useRef(0);
   const [pendingDeleteVideo, setPendingDeleteVideo] = useState(null);
   const [heartBurstVideoId, setHeartBurstVideoId] = useState(null);
-  const [videoProgress, setVideoProgress] = useState({});
-  const [videoLoadState, setVideoLoadState] = useState({});
   const [postMenuVideoId, setPostMenuVideoId] = useState(null);
   const [editingVideoId, setEditingVideoId] = useState(null);
   const [editingCaption, setEditingCaption] = useState('');
@@ -286,6 +412,58 @@ function HomePage() {
     }
   };
 
+  const getSeenStorageKey = () => `ochi-seen-posts:${getStoredSession().user?.id || getStoredSession().user?.username || 'guest'}`;
+
+  const readSeenPostIds = () => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(getSeenStorageKey()) || '[]');
+      return new Set(Array.isArray(stored) ? stored.map(String) : []);
+    } catch {
+      return new Set();
+    }
+  };
+
+  const getLocalSeenIds = () => {
+    const key = getSeenStorageKey();
+    if (seenCacheRef.current.key !== key) {
+      seenCacheRef.current = { key, ids: readSeenPostIds() };
+    }
+    return seenCacheRef.current.ids;
+  };
+
+  const persistLocalSeenIds = () => {
+    try {
+      localStorage.setItem(getSeenStorageKey(), JSON.stringify([...getLocalSeenIds()]));
+    } catch {
+      // Seen state is best-effort when storage is unavailable.
+    }
+  };
+
+  const isPostSeen = (post) => Boolean(post?.seen) || getLocalSeenIds().has(String(post?.id));
+
+  const orderFeedPosts = (items) => [
+    ...items.filter((post) => !isPostSeen(post)),
+    ...items.filter((post) => isPostSeen(post)),
+  ];
+
+  const markPostSeen = (id) => {
+    const postId = String(id);
+    const ids = getLocalSeenIds();
+    if (ids.has(postId)) return;
+    ids.add(postId);
+    persistLocalSeenIds();
+    if (getStoredSession().token) pendingSeenIds.current.add(postId);
+  };
+
+  const flushSeenPosts = () => {
+    if (!getStoredSession().token || !pendingSeenIds.current.size) return;
+    const ids = [...pendingSeenIds.current];
+    pendingSeenIds.current.clear();
+    recordSeenPosts(ids).catch(() => {
+      ids.forEach((id) => pendingSeenIds.current.add(id));
+    });
+  };
+
   const recordFeedPostViewForAds = (id) => {
     const key = `ochi-feed-ad-state:${getStoredSession().user?.id || getStoredSession().user?.username || 'guest'}`;
     if (adViewedIds.current.has(String(id))) return;
@@ -304,12 +482,23 @@ function HomePage() {
 
   useEffect(() => {
     setLoading(true);
+    setFeedCursor(null);
+    feedCursorRef.current = null;
+    setHasMoreFeed(false);
+    hasMoreFeedRef.current = false;
+    autoActivatedRef.current = false;
     let active = true;
     const publishedPostId = location.state?.publishedPostId ? String(location.state.publishedPostId) : '';
     const request = videoId
       ? getVideoById(videoId).then((video) => [video])
-      : getVideoFeed(activeTab).then(async (feed) => {
-        const items = Array.isArray(feed) ? feed : [];
+      : getVideoFeedPage(activeTab).then(async (feed) => {
+        const items = Array.isArray(feed) ? feed : (feed?.items || []);
+        const nextCursor = Array.isArray(feed) ? null : (feed?.nextCursor || null);
+        feedCursorRef.current = nextCursor;
+        setFeedCursor(nextCursor);
+        const more = Boolean(nextCursor && (nextCursor.unseen || nextCursor.seen));
+        hasMoreFeedRef.current = more;
+        setHasMoreFeed(more);
         if (activeTab !== 'for_you' || !publishedPostId) return items;
         const existingIndex = items.findIndex((video) => String(video.id) === publishedPostId);
         if (existingIndex >= 0) return [items[existingIndex], ...items.slice(0, existingIndex), ...items.slice(existingIndex + 1)];
@@ -325,10 +514,11 @@ function HomePage() {
       .then((data) => {
         if (!active) return;
         const likedIds = readLikedVideoIds();
-        setVideos(Array.isArray(data) ? data.map((video) => ({
+        const mapped = Array.isArray(data) ? data.map((video) => ({
           ...video,
           liked: typeof video.liked === 'boolean' ? video.liked : likedIds.has(String(video.id)),
-        })) : []);
+        })) : [];
+        setVideos(orderFeedPosts(mapped));
         setError('');
       })
       .catch((requestError) => {
@@ -356,134 +546,256 @@ function HomePage() {
     navigate(location.pathname, { replace: true });
   }, [location.pathname, location.search, navigate, videoId, videos]);
 
-  useEffect(() => {
-    if (!videos.length || typeof IntersectionObserver === 'undefined') return undefined;
-
-    const activeViewTimers = viewTimers.current;
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        const id = entry.target.dataset.videoId;
-        const video = videoRefs.current[id];
-        if (!video) return;
-
-        const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-        const minVisibleRatio = entry.boundingClientRect.height > viewportHeight * 0.9 ? 0.5 : 0.6;
-
-        if (entry.isIntersecting && entry.intersectionRatio >= minVisibleRatio) {
-          activeVideoIdRef.current = id;
-          if (!video.getAttribute('src')) {
-            const source = video.dataset.mediaSrc;
-            if (source) {
-              video.src = source;
-              video.load();
-            }
-          }
-          if (!viewTimers.current.has(id)) {
-            const timer = window.setTimeout(() => {
-              if (!viewedIds.current.has(id)) {
-                viewedIds.current.add(id);
-                handleIncrementView(id);
-              }
-            }, 1800);
-            viewTimers.current.set(id, timer);
-          }
-
-          Object.values(videoRefs.current).forEach((otherVideo) => {
-            if (otherVideo && otherVideo !== video && otherVideo.tagName === 'VIDEO') {
-              try {
-                otherVideo.pause();
-              } catch {
-                // ignore pause errors
-              }
-            }
-          });
-
-          const savedPosition = playbackPositions.current.get(id);
-          if (savedPosition && Number.isFinite(savedPosition) && video.duration && savedPosition < video.duration - 0.5) {
-            video.currentTime = savedPosition;
-          }
-          video.muted = feedMuted;
-          video.play().catch(() => {
-            if (!video.muted) {
-              video.muted = true;
-              setFeedMuted(true);
-              video.play().catch(() => undefined);
-            }
-          });
-        } else if (!entry.isIntersecting) {
-          if (activeVideoIdRef.current === id) activeVideoIdRef.current = null;
-          if (Number.isFinite(video.currentTime) && video.currentTime > 0) {
-            playbackPositions.current.set(id, video.currentTime);
-          }
-          const timer = viewTimers.current.get(id);
-          if (timer) {
-            window.clearTimeout(timer);
-            viewTimers.current.delete(id);
-          }
-          try {
-            video.pause();
-            video.removeAttribute('src');
-            video.load();
-          } catch {
-            // ignore playback pause errors
-          }
-        }
-      });
-    }, { threshold: [0, 0.3, 0.5, 0.65, 0.8, 1] });
-
-    videos.forEach((video) => {
-      const element = videoRefs.current[video.id];
+  const pauseAllVideos = () => {
+    Object.values(videoRefs.current).forEach((element) => {
       if (element?.tagName === 'VIDEO') {
-        element.dataset.videoId = video.id;
-        element.muted = feedMuted;
-        element.playsInline = true;
-        observer.observe(element);
+        try { element.pause(); } catch { /* ignore pause errors */ }
       }
     });
+  };
 
-    return () => {
-      activeViewTimers.forEach((timer) => window.clearTimeout(timer));
-      activeViewTimers.clear();
-      observer.disconnect();
+  const clearPostTimers = (id) => {
+    const postId = String(id);
+    [seenTimers, viewTimers, adViewTimers].forEach((timers) => {
+      const timer = timers.current.get(postId);
+      if (timer) {
+        window.clearTimeout(timer);
+        timers.current.delete(postId);
+      }
+    });
+  };
+
+  const startPostTimers = (post) => {
+    const id = String(post.id);
+    clearPostTimers(id);
+    if (!getLocalSeenIds().has(id)) {
+      const seenDelay = isVideoType(post) ? 3000 : 2000;
+      seenTimers.current.set(id, window.setTimeout(() => {
+        seenTimers.current.delete(id);
+        markPostSeen(id);
+      }, seenDelay));
+    }
+    viewTimers.current.set(id, window.setTimeout(() => {
+      viewTimers.current.delete(id);
+      if (!viewedIds.current.has(id)) {
+        viewedIds.current.add(id);
+        handleIncrementView(id);
+      }
+    }, 1800));
+    adViewTimers.current.set(id, window.setTimeout(() => {
+      adViewTimers.current.delete(id);
+      recordFeedPostViewForAds(id);
+    }, 1800));
+  };
+
+  const ensureVideoPlaying = (element, id) => {
+    if (!element || activeVideoIdRef.current !== String(id)) return;
+    const attempt = () => {
+      if (activeVideoIdRef.current !== String(id)) return;
+      element.play().catch(() => {
+        if (activeVideoIdRef.current !== String(id)) return;
+        if (!element.muted) {
+          element.muted = true;
+          feedMutedRef.current = true;
+          setFeedMuted(true);
+          element.play().catch(() => undefined);
+        } else {
+          element.addEventListener('canplay', attempt, { once: true });
+        }
+      });
     };
-  }, [videos, feedMuted]);
+    attempt();
+  };
+
+  const deactivatePost = (id) => {
+    const postId = String(id);
+    const element = videoRefs.current[postId];
+    if (element?.tagName === 'VIDEO') {
+      try {
+        element.pause();
+        element.currentTime = 0;
+      } catch { /* ignore playback errors */ }
+    }
+    clearPostTimers(postId);
+  };
+
+  const activatePost = (post) => {
+    const id = String(post?.id || '');
+    if (!id) return;
+    if (activeVideoIdRef.current === id) {
+      ensureVideoPlaying(videoRefs.current[id], id);
+      return;
+    }
+    if (activeVideoIdRef.current) deactivatePost(activeVideoIdRef.current);
+    activeVideoIdRef.current = id;
+    const activePosition = feedVideosRef.current.findIndex((item) => String(item.id) === id);
+    Object.entries(videoRefs.current).forEach(([key, element]) => {
+      if (element?.tagName !== 'VIDEO') return;
+      const elementIndex = feedVideosRef.current.findIndex((item) => String(item.id) === String(key));
+      element.preload = elementIndex === activePosition || elementIndex === activePosition + 1 ? 'auto' : 'metadata';
+      if (element !== videoRefs.current[id]) {
+        try { element.pause(); } catch { /* ignore pause errors */ }
+      }
+    });
+    const element = videoRefs.current[id];
+    if (element?.tagName === 'VIDEO') {
+      element.muted = feedMutedRef.current;
+      ensureVideoPlaying(element, id);
+    }
+    startPostTimers(post);
+  };
+
+  playbackApiRef.current = { activatePost, deactivatePost };
+  feedVideosRef.current = videos;
+  feedMutedRef.current = feedMuted;
 
   useEffect(() => {
-    if (videoId || !videos.length || typeof IntersectionObserver === 'undefined') return undefined;
-    const activeAdViewTimers = adViewTimers.current;
+    if (typeof IntersectionObserver === 'undefined') return undefined;
     const observer = new IntersectionObserver((entries) => {
+      let best = null;
       entries.forEach((entry) => {
         const id = entry.target.dataset.feedPostId;
         if (!id) return;
-        if (entry.isIntersecting) {
-          if (!activeAdViewTimers.has(id)) {
-            const timer = window.setTimeout(() => {
-              recordFeedPostViewForAds(id);
-              activeAdViewTimers.delete(id);
-            }, 1800);
-            activeAdViewTimers.set(id, timer);
-          }
-        } else {
-          const timer = activeAdViewTimers.get(id);
-          if (timer) {
-            window.clearTimeout(timer);
-            activeAdViewTimers.delete(id);
+        if (entry.isIntersecting && (!best || entry.intersectionRatio > best.ratio)) {
+          best = { id, ratio: entry.intersectionRatio };
+        }
+        if (!entry.isIntersecting && activeVideoIdRef.current === id) {
+          activeVideoIdRef.current = null;
+          playbackApiRef.current.deactivatePost?.(id);
+        }
+      });
+      if (best) {
+        const post = feedVideosRef.current.find((item) => String(item.id) === best.id);
+        if (post) playbackApiRef.current.activatePost?.(post);
+      }
+    }, { root: null, rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+    feedObserverRef.current = observer;
+    return () => {
+      feedObserverRef.current = null;
+      observer.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const observer = feedObserverRef.current;
+    if (!observer) return;
+    videos.forEach((video) => {
+      const element = postRefs.current[String(video.id)];
+      if (element) observer.observe(element);
+    });
+    if (!autoActivatedRef.current && videos.length && !activeVideoIdRef.current) {
+      autoActivatedRef.current = true;
+      const firstPost = videos.find((item) => isVideoType(item)) || videos[0];
+      window.requestAnimationFrame(() => {
+        if (!activeVideoIdRef.current) playbackApiRef.current.activatePost?.(firstPost);
+      });
+    }
+  }, [videos]);
+
+  const loadMoreFeed = async () => {
+    if (videoId || !hasMoreFeedRef.current || loadingMoreRef.current) return;
+    const cursor = feedCursorRef.current;
+    if (!cursor) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const feed = await getVideoFeedPage(activeTab, cursor);
+      const items = Array.isArray(feed) ? feed : (feed?.items || []);
+      const nextCursor = Array.isArray(feed) ? null : (feed?.nextCursor || null);
+      feedCursorRef.current = nextCursor;
+      setFeedCursor(nextCursor);
+      const more = Boolean(nextCursor && (nextCursor.unseen || nextCursor.seen));
+      hasMoreFeedRef.current = more;
+      setHasMoreFeed(more);
+      if (!items.length) return;
+      const likedIds = readLikedVideoIds();
+      const mapped = items.map((video) => ({
+        ...video,
+        liked: typeof video.liked === 'boolean' ? video.liked : likedIds.has(String(video.id)),
+      }));
+      setVideos((current) => {
+        const existing = new Set(current.map((item) => String(item.id)));
+        const fresh = orderFeedPosts(mapped.filter((item) => !existing.has(String(item.id))));
+        return fresh.length ? [...current, ...fresh] : current;
+      });
+    } catch {
+      hasMoreFeedRef.current = false;
+      setHasMoreFeed(false);
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  };
+
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel || videoId || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) loadMoreFeed();
+    }, { root: null, threshold: 0.01 });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [videos.length, videoId]);
+
+  useEffect(() => {
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const mid = window.innerHeight / 2;
+        for (const post of feedVideosRef.current) {
+          const element = postRefs.current[String(post.id)];
+          if (!element) continue;
+          const rect = element.getBoundingClientRect();
+          if (rect.top <= mid && mid <= rect.bottom) {
+            if (activeVideoIdRef.current !== String(post.id)) {
+              playbackApiRef.current.activatePost?.(post);
+            }
+            return;
           }
         }
       });
-    }, { threshold: 0.5 });
-
-    videos.forEach((video) => {
-      const post = postRefs.current[String(video.id)];
-      if (post) observer.observe(post);
-    });
-
-    return () => {
-      observer.disconnect();
-      activeAdViewTimers.forEach((timer) => window.clearTimeout(timer));
-      activeAdViewTimers.clear();
     };
-  }, [videos, videoId]);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const interval = window.setInterval(flushSeenPosts, 5000);
+    const handleVisibility = () => {
+      if (document.hidden) {
+        pauseAllVideos();
+        flushSeenPosts();
+      } else {
+        const post = feedVideosRef.current.find((item) => String(item.id) === activeVideoIdRef.current);
+        if (post) playbackApiRef.current.activatePost?.(post);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', flushSeenPosts);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', flushSeenPosts);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => () => {
+    pauseAllVideos();
+    [seenTimers, viewTimers, adViewTimers].forEach((timers) => {
+      timers.current.forEach((timer) => window.clearTimeout(timer));
+      timers.current.clear();
+    });
+    flushSeenPosts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const setVideoState = (id, updater) => {
     setVideos((current) => current.map((video) => (video.id === id ? updater(video) : video)));
@@ -497,7 +809,7 @@ function HomePage() {
     });
     setFeedMuted(nextMuted);
     const video = videoRefs.current[id];
-    if (!nextMuted && video) {
+    if (!nextMuted && video && activeVideoIdRef.current === String(id)) {
       video.play().catch(() => {
         video.muted = true;
         setFeedMuted(true);
@@ -537,6 +849,13 @@ function HomePage() {
 
   const getPreviewImage = (video) => {
     return video?.thumbnailUrl || video?.mediaUrl || placeholderImage;
+  };
+
+  const isVideoFileUrl = (url) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(url || ''));
+
+  const getPosterImage = (video) => {
+    const thumbnail = video?.thumbnailUrl;
+    return thumbnail && !isVideoFileUrl(thumbnail) ? thumbnail : null;
   };
 
   const handleSelectTab = (tabKey) => {
@@ -628,6 +947,7 @@ function HomePage() {
 
     const pendingTap = window.setTimeout(() => {
       tapTimers.current.delete(video.id);
+      if (activeVideoIdRef.current !== String(video.id)) return;
       const element = videoRefs.current[video.id];
       if (!element) return;
       if (element.paused) {
@@ -794,8 +1114,11 @@ function HomePage() {
   useEffect(() => {
     if (!activeCommentVideoId) {
       if (resumeVideoAfterCommentsRef.current && commentVideoToResumeRef.current) {
-        const activeVideo = videoRefs.current[commentVideoToResumeRef.current];
-        activeVideo?.play().catch(() => undefined);
+        const resumeId = String(commentVideoToResumeRef.current);
+        if (activeVideoIdRef.current === resumeId) {
+          const activeVideo = videoRefs.current[resumeId];
+          activeVideo?.play().catch(() => undefined);
+        }
       }
       resumeVideoAfterCommentsRef.current = false;
       commentVideoToResumeRef.current = null;
@@ -807,7 +1130,7 @@ function HomePage() {
     const activeVideo = videoRefs.current[activeCommentVideoId];
     resumeVideoAfterCommentsRef.current = Boolean(activeVideo && !activeVideo.paused);
     commentVideoToResumeRef.current = activeCommentVideoId;
-    activeVideo?.pause();
+    pauseAllVideos();
     document.body.style.overflow = 'hidden';
     commentCloseButtonRef.current?.focus();
     const handleKeyDown = (event) => {
@@ -898,6 +1221,7 @@ function HomePage() {
   };
 
   const handleVideoEnded = (id) => {
+    if (activeVideoIdRef.current !== String(id)) return;
     if (getStoredSession().token && !completedWatchIds.current.has(id)) {
       completedWatchIds.current.add(id);
       markVideoWatched(id, true).catch(() => {
@@ -968,6 +1292,29 @@ function HomePage() {
     </div>
   ) : null;
 
+  const updateMediaAspect = (id, width, height) => {
+    if (!width || !height) return;
+    const ratio = `${width} / ${height}`;
+    setMediaAspect((current) => (current[id] === ratio ? current : { ...current, [id]: ratio }));
+  };
+
+  feedApiRef.current = {
+    videoRefs: videoRefs.current,
+    progressBarRefs: progressBarRefs.current,
+    feedVideosRef,
+    feedMutedRef,
+    setFeedMuted,
+    startHold,
+    endHold,
+    setMediaAspect: updateMediaAspect,
+    isActive: (id) => activeVideoIdRef.current === String(id),
+    videoTap: (event, id) => {
+      const post = feedVideosRef.current.find((item) => String(item.id) === String(id));
+      if (post) handleVideoTap(event, post);
+    },
+    videoEnded: (id) => handleVideoEnded(id),
+  };
+
   const overlayFadeClass = clearView
     ? 'pointer-events-none opacity-0 transition-opacity duration-150'
     : 'transition-opacity duration-150';
@@ -1026,7 +1373,7 @@ function HomePage() {
           </div>
         </div>
       ) : (
-        <div className="-mx-4 mt-2 space-y-3 sm:mx-0 sm:mt-3 sm:space-y-4 sm:pr-1">
+        <div key={activeTab} className="-mx-4 mt-2 space-y-3 sm:mx-0 sm:mt-3 sm:space-y-4 sm:pr-1">
             {error ? <p role="alert" className="rounded-2xl border border-amber-300/15 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">{error} Showing the posts already loaded.</p> : null}
             {videos.length ? (
             videos.map((video) => (
@@ -1035,8 +1382,14 @@ function HomePage() {
                 id={`feed-post-${video.id}`}
                 data-feed-post-id={String(video.id)}
                 ref={(node) => {
-                  if (node) postRefs.current[String(video.id)] = node;
-                  else delete postRefs.current[String(video.id)];
+                  const postId = String(video.id);
+                  if (node) {
+                    postRefs.current[postId] = node;
+                  } else {
+                    const element = postRefs.current[postId];
+                    if (element) feedObserverRef.current?.unobserve(element);
+                    delete postRefs.current[postId];
+                  }
                 }}
                 className="w-full overflow-hidden sm:rounded-[30px] sm:border sm:border-white/[0.09] sm:bg-[#101114] sm:shadow-[0_30px_90px_rgba(0,0,0,0.45)]"
                 onClick={() => {
@@ -1048,49 +1401,19 @@ function HomePage() {
               >
                 <div
                   className="relative w-full select-none overflow-hidden bg-black sm:rounded-t-[29px]"
-                  style={{ aspectRatio: mediaAspect[video.id] || (isVideoType(video) ? '9 / 16' : '4 / 5'), WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
+                  style={{
+                    aspectRatio: mediaAspect[video.id] || '4 / 5',
+                    WebkitTouchCallout: 'none',
+                    WebkitUserSelect: 'none',
+                  }}
                 >
                 {isVideoType(video) ? (
-                  <video
-                    ref={(node) => {
-                      if (node) videoRefs.current[video.id] = node;
-                    }}
-                    data-media-src={video.mediaUrl || video.thumbnailUrl}
-                    poster={video.thumbnailUrl || video.mediaUrl}
+                  <FeedVideo
+                    videoId={video.id}
+                    src={video.mediaUrl || video.thumbnailUrl}
+                    poster={getPosterImage(video)}
                     muted={feedMuted}
-                    autoPlay
-                    playsInline
-                    preload="none"
-                    className="h-full w-full object-contain"
-                    onLoadStart={() => setVideoLoadState((current) => ({ ...current, [video.id]: 'loading' }))}
-                    onCanPlay={(event) => {
-                      setVideoLoadState((current) => ({ ...current, [video.id]: 'ready' }));
-                      const element = event.currentTarget;
-                      if (activeVideoIdRef.current === video.id && element.paused) {
-                        element.play().catch(() => undefined);
-                      }
-                    }}
-                    onError={() => setVideoLoadState((current) => ({ ...current, [video.id]: 'error' }))}
-                    onLoadedMetadata={(event) => {
-                      const { videoWidth, videoHeight, duration } = event.currentTarget;
-                      if (videoWidth && videoHeight) {
-                        setMediaAspect((current) => ({ ...current, [video.id]: `${videoWidth} / ${videoHeight}` }));
-                      }
-                      const savedPosition = playbackPositions.current.get(video.id);
-                      if (savedPosition && savedPosition < duration - 0.5) {
-                        event.currentTarget.currentTime = savedPosition;
-                      }
-                    }}
-                    onTimeUpdate={(event) => {
-                      const { currentTime, duration } = event.currentTarget;
-                      playbackPositions.current.set(video.id, currentTime);
-                      if (duration) setVideoProgress((current) => ({ ...current, [video.id]: currentTime / duration }));
-                    }}
-                    onEnded={() => handleVideoEnded(video.id)}
-                    onPointerDown={startHold}
-                    onPointerUp={(event) => { endHold(); handleVideoTap(event, video); }}
-                    onPointerCancel={endHold}
-                    onPointerLeave={endHold}
+                    apiRef={feedApiRef}
                   />
                 ) : (
                   <img
@@ -1099,9 +1422,7 @@ function HomePage() {
                     className="h-full w-full object-contain"
                     onLoad={(event) => {
                       const { naturalWidth, naturalHeight } = event.currentTarget;
-                      if (naturalWidth && naturalHeight) {
-                        setMediaAspect((current) => ({ ...current, [video.id]: `${naturalWidth} / ${naturalHeight}` }));
-                      }
+                      updateMediaAspect(video.id, naturalWidth, naturalHeight);
                     }}
                     onClick={(event) => {
                       if (video.type === 'live') handleOpenLive(video);
@@ -1116,11 +1437,6 @@ function HomePage() {
 
                 <div className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/20 ${overlayFadeClass}`} />
 
-                {isVideoType(video) && videoLoadState[video.id] === 'loading' ? (
-                  <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-                    <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-label="Loading video" />
-                  </div>
-                ) : null}
                 {(isVideoType(video) || getStoredSession().user?.id === video.creatorId) ? (
                   <div className={`absolute right-3 top-3 z-30 flex items-center gap-2 sm:right-4 sm:top-4 ${overlayFadeClass}`}>
                     {isVideoType(video) ? (
@@ -1159,28 +1475,6 @@ function HomePage() {
                   </div>
                 ) : null}
 
-                {isVideoType(video) && videoLoadState[video.id] === 'error' ? (
-                  <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/70 px-6 text-center backdrop-blur-sm">
-                    <div>
-                      <p className="text-sm font-semibold text-white">Video unavailable</p>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          const element = videoRefs.current[video.id];
-                          if (!element) return;
-                          setVideoLoadState((current) => ({ ...current, [video.id]: 'loading' }));
-                          element.load();
-                          element.play().catch(() => undefined);
-                        }}
-                        className="mt-3 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white"
-                      >
-                        Try again
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-
                 {heartBurstVideoId === video.id ? (
                   <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
                     <span className="feed-heart-burst text-8xl text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.6)]" aria-hidden="true">♥</span>
@@ -1213,8 +1507,12 @@ function HomePage() {
                 {isVideoType(video) ? (
                   <div className={`absolute inset-x-0 bottom-0 z-10 h-1 bg-white/15 ${overlayFadeClass}`}>
                     <div
-                      className="h-full bg-white transition-[width] duration-200"
-                      style={{ width: `${Math.min(100, Math.max(0, (videoProgress[video.id] || 0) * 100))}%` }}
+                      ref={(node) => {
+                        const progressId = String(video.id);
+                        if (node) progressBarRefs.current[progressId] = node;
+                        else delete progressBarRefs.current[progressId];
+                      }}
+                      className="h-full w-full origin-left scale-x-0 bg-white transition-transform duration-200"
                     />
                   </div>
                 ) : null}
@@ -1266,6 +1564,11 @@ function HomePage() {
               </div>
             </div>
           )}
+          {videos.length && hasMoreFeed ? (
+            <div ref={loadMoreSentinelRef} className="flex justify-center py-4">
+              {loadingMore ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/15 border-t-[var(--ochi-accent)]" aria-label="Loading more posts" /> : null}
+            </div>
+          ) : null}
         </div>
       )}
       </section>
