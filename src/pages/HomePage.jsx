@@ -32,6 +32,16 @@ const homeTabs = [
   { key: 'for_you', label: 'Feed' },
 ];
 
+const getFeedLoadErrorMessage = (error, videoId) => {
+  const content = videoId ? 'this post' : 'posts';
+  const status = error?.response?.status;
+  if (!error?.response || [502, 503, 504].includes(status)) {
+    return "Couldn't reach the server. Please try again.";
+  }
+  if (status >= 500) return `Couldn't load ${content} right now. Please try again.`;
+  return `Couldn't load ${content}. Please try again.`;
+};
+
 const readFeedAdState = (key) => {
   try {
     const stored = JSON.parse(localStorage.getItem(key) || '{}');
@@ -523,7 +533,14 @@ function HomePage() {
       })
       .catch((requestError) => {
         if (!active) return;
-        setError(requestError?.response?.data?.message || (videoId ? 'Unable to load this post. Please try again.' : 'Unable to load the feed. Please refresh.'));
+        console.error('[Feed] Failed to load posts', {
+          message: requestError?.message,
+          status: requestError?.response?.status,
+          responseBody: requestError?.response?.data,
+          method: requestError?.config?.method,
+          url: requestError?.config?.url,
+        });
+        setError(getFeedLoadErrorMessage(requestError, videoId));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
