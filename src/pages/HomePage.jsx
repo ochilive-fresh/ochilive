@@ -921,7 +921,6 @@ function HomePage() {
         liked: Boolean(updated.liked),
         likes: Number(updated.likes ?? video.likes),
       }));
-      showMessage(updated?.message || (updated.liked ? 'You liked this post.' : 'Like removed.'));
     } catch {
       setVideoState(id, (video) => ({ ...video, liked: wasLiked, likes: Number(previousVideo.likes || 0) }));
       showMessage('Unable to update the like. Please try again.');
@@ -1367,7 +1366,7 @@ function HomePage() {
       <div className="mx-auto grid w-full max-w-[1600px] gap-8 min-[1440px]:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] min-[1440px]:items-start">
       <section className="min-w-0">
       {message ? (
-        <div role="status" className={`mb-4 rounded-2xl border px-4 py-3 text-sm ${/^(Unable|No media|Share is not)/.test(message) ? 'border-[var(--ochi-accent-20)] bg-[var(--ochi-accent-10)] text-[var(--ochi-accent-light)]' : 'border-emerald-300/15 bg-emerald-400/[0.08] text-emerald-100'}`}>
+        <div role="status" className={`fixed left-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-2xl border px-4 py-3 text-center text-sm shadow-2xl ${/^(Unable|No media|Share is not)/.test(message) ? 'border-[var(--ochi-accent-20)] bg-[var(--ochi-accent-10)] text-[var(--ochi-accent-light)]' : 'border-emerald-300/15 bg-emerald-400/[0.08] text-emerald-100'}`}>
           {message}
         </div>
       ) : null}

@@ -37,7 +37,7 @@ const ActionButton = ({ onClick, disabled = false, label, pressed, children }) =
 );
 
 const ActionCount = ({ value }) => (
-  <span className="text-xs font-semibold tabular-nums text-white/90">{formatActionCount(value)}</span>
+  <span className="inline-block min-w-[3ch] text-center text-xs font-semibold tabular-nums text-white/90">{formatActionCount(value)}</span>
 );
 
 export default function PostActionBar({ video, likePending = false, likePop = false, onLike, onComment, onShare, onSave }) {
