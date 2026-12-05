@@ -27,7 +27,7 @@ const parseResponse = async (response) => {
 
 export const messageApi = {
   // Send a message
-  sendMessage: async (receiverId, text, mediaUrl = '', mediaType = '') => {
+  sendMessage: async (receiverId, text, mediaUrl = '', mediaType = '', replyTo = '') => {
     const response = await fetch(`${API_BASE}/send`, {
       method: 'POST',
       headers: getAuthHeader(),
@@ -36,6 +36,7 @@ export const messageApi = {
         text,
         mediaUrl,
         mediaType,
+        ...(replyTo ? { replyTo } : {}),
       }),
     });
 

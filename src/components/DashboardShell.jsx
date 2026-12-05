@@ -112,6 +112,7 @@ export default function DashboardShell({
   showBack = false,
   backFallback = '/home',
   searchPlaceholder = 'Search creators by name or username',
+  chromeless = false,
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -183,6 +184,7 @@ export default function DashboardShell({
 
   return (
     <div className="min-h-screen bg-[var(--ochi-bg)] text-[var(--ochi-text)]">
+      {chromeless ? null : (
       <div className={`fixed inset-x-0 top-0 z-40 border-b border-white/[0.07] bg-[var(--ochi-bg)]/90 backdrop-blur-2xl transition-opacity duration-150 lg:left-64 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`}>
         {isHome ? (
           <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-8 lg:px-10">
@@ -252,13 +254,20 @@ export default function DashboardShell({
             </div>
         )}
       </div>
+      )}
 
+      {chromeless ? (
+        <main className="h-[100dvh] w-full lg:ml-64">
+          <div className="h-full w-full">{children}</div>
+        </main>
+      ) : (
       <main className={`mx-auto max-w-6xl px-3 ${isMainNavRoute(location.pathname) ? 'pb-[calc(5rem+env(safe-area-inset-bottom))]' : 'pb-6'} ${isHome ? 'pt-14 sm:pt-16' : 'pt-[5.5rem] sm:pt-24'} sm:px-6 sm:pb-28 lg:mx-0 lg:ml-64 lg:max-w-none lg:px-0 lg:pt-20`}>
         <div className="mx-auto w-full max-w-[1360px] space-y-5 px-1 sm:space-y-7 sm:px-2 lg:px-10">{children}</div>
       </main>
+      )}
 
       {showBottomNav ? (
-      <nav aria-label="Main navigation" className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-transparent pb-[env(safe-area-inset-bottom)] transition-[opacity,visibility] duration-150 ${chromeHidden ? 'max-lg:invisible max-lg:opacity-0' : ''} lg:pointer-events-auto lg:inset-y-0 lg:left-0 lg:right-auto lg:w-64 lg:border-r lg:border-white/[0.08] lg:bg-[#0b0c0f]/90 lg:pb-0`}>
+      <nav aria-label="Main navigation" className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-transparent pb-[env(safe-area-inset-bottom)] transition-[opacity,visibility] duration-150 ${chromeHidden || chromeless ? 'max-lg:invisible max-lg:opacity-0' : ''} lg:pointer-events-auto lg:inset-y-0 lg:left-0 lg:right-auto lg:w-64 lg:border-r lg:border-white/[0.08] lg:bg-[#0b0c0f]/90 lg:pb-0`}>
         <div className="mx-auto flex max-w-6xl items-center justify-center gap-3 px-4 pb-4 pt-3 sm:gap-4 lg:flex lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-3 lg:px-5 lg:py-7">
           <Link to="/home" className="mb-7 hidden items-center gap-3 rounded-2xl px-3 py-2 lg:flex" aria-label="Ochi Live home">
             <span className="rounded-[10px] bg-[#c8c8c8] px-3.5 py-1.5 text-lg font-extrabold tracking-[0.5px] text-[#0b0c0f]">Ochi</span>

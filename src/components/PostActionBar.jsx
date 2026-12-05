@@ -40,14 +40,16 @@ const ActionCount = ({ value }) => (
   <span className="inline-block min-w-[3ch] text-center text-xs font-semibold tabular-nums text-white/90">{formatActionCount(value)}</span>
 );
 
-export default function PostActionBar({ video, likePending = false, likePop = false, onLike, onComment, onShare, onSave }) {
+export default function PostActionBar({ video, likePending = false, likePop = false, onLike, onComment, onShare, onSave, showSave = true }) {
   return (
     <div className="pointer-events-auto absolute bottom-4 right-3 z-20 flex items-center gap-0.5 rounded-full border border-white/10 bg-black/55 px-1 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.4)] backdrop-blur-md">
-      <ActionButton onClick={onSave} label={video?.saved ? 'Remove from saved' : 'Save post'} pressed={Boolean(video?.saved)}>
-        <span className="text-white">
-          <PostActionIcon type="save" active={Boolean(video?.saved)} />
-        </span>
-      </ActionButton>
+      {showSave ? (
+        <ActionButton onClick={onSave} label={video?.saved ? 'Remove from saved' : 'Save post'} pressed={Boolean(video?.saved)}>
+          <span className="text-white">
+            <PostActionIcon type="save" active={Boolean(video?.saved)} />
+          </span>
+        </ActionButton>
+      ) : null}
       <ActionButton onClick={onShare} label="Send or share post">
         <ActionCount value={video?.shares || video?.shareCount} />
         <PostActionIcon type="share" />

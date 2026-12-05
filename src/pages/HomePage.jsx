@@ -17,18 +17,24 @@ import {
   getFeedVideoAd,
   getWelcomeStatus,
   markWelcomeSeen,
+  likeRoomPost,
+  commentRoomPost,
 } from '../api/dashboardApi';
 import { getStoredSession } from '../utils/session';
 import LiveSection from '../components/discovery/LiveSection';
 import SignUpPrompt from '../components/SignUpPrompt';
 import PostActionBar, { PostActionIcon } from '../components/PostActionBar';
 import UserLink from '../components/UserLink';
+import AdCard from '../components/AdCard';
+import { getServingAds } from '../api/adApi';
+import { FEED_AD_INTERVAL } from '../config/ads';
+import { SHOW_LIVE_TAB } from '../config/features';
 
 const placeholderImage =
   'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&h=800&fit=crop&q=80';
 
 const homeTabs = [
-  { key: 'recent_live', label: 'Live' },
+  ...(SHOW_LIVE_TAB ? [{ key: 'recent_live', label: 'Live' }] : []),
   { key: 'for_you', label: 'Feed' },
 ];
 
@@ -42,19 +48,7 @@ const getFeedLoadErrorMessage = (error, videoId) => {
   return `Couldn't load ${content}. Please try again.`;
 };
 
-const readFeedAdState = (key) => {
-  try {
-    const stored = JSON.parse(localStorage.getItem(key) || '{}');
-    return {
-      viewedIds: Array.isArray(stored.viewedIds) ? stored.viewedIds.map(String) : [],
-      adAfterIds: Array.isArray(stored.adAfterIds) ? stored.adAfterIds.map(String) : [],
-    };
-  } catch {
-    return { viewedIds: [], adAfterIds: [] };
-  }
-};
-
-const FeedVideoAd = ({ ad }) => {
+const FeedVideoAd = ({ ad, label = 'Sponsored' }) => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const [videoReady, setVideoReady] = useState(false);
@@ -141,7 +135,7 @@ const FeedVideoAd = ({ ad }) => {
       </div>
       <div className="flex items-center justify-between gap-4 px-4 py-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Sponsored · {ad?.name || 'Ochi Community'}</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">{label} · {ad?.name || 'Ochi Community'}</p>
           <p className="mt-1 truncate text-sm font-bold text-white">{ad?.description || 'Explore comedy and join the next Ochi Rooms challenge.'}</p>
         </div>
         {ad?.ctaUrl ? <a href={ad.ctaUrl} target={external ? '_blank' : undefined} rel={external ? 'noreferrer' : undefined} className="shrink-0 rounded-full bg-[var(--ochi-accent)] px-4 py-2 text-xs font-black text-[#11130b]">{ad.ctaText || 'Explore Ochi'}</a> : null}
@@ -287,6 +281,17 @@ const buildCommentTree = (comments) => {
   return roots;
 };
 
+const mapRoomComments = (comments) => (Array.isArray(comments) ? comments : []).map((comment) => ({
+  commentId: comment.id,
+  parentCommentId: null,
+  userId: comment.creatorId,
+  userName: comment.creatorName,
+  userUsername: comment.creatorUsername,
+  userProfilePictureUrl: comment.creatorProfilePictureUrl,
+  text: comment.text,
+  createdAt: comment.createdAt,
+}));
+
 const formatCommentTime = (value) => {
   const timestamp = new Date(value).getTime();
   if (!Number.isFinite(timestamp)) return 'Just now';
@@ -310,6 +315,11 @@ function HomePage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState('for_you');
+
+  // If the Live tab is hidden, never let the feed stay on it.
+  useEffect(() => {
+    if (!SHOW_LIVE_TAB && activeTab === 'recent_live') setActiveTab('for_you');
+  }, [activeTab]);
   const [commentSheetVideoId, setCommentSheetVideoId] = useState(null);
   const [scrollToCommentId, setScrollToCommentId] = useState(null);
   const [commentDraft, setCommentDraft] = useState('');
@@ -319,7 +329,6 @@ function HomePage() {
   const [pendingLikes, setPendingLikes] = useState(() => new Set());
   const [likePopIds, setLikePopIds] = useState(() => new Set());
   const [mediaAspect, setMediaAspect] = useState(() => ({}));
-  const [feedCursor, setFeedCursor] = useState(null);
   const [hasMoreFeed, setHasMoreFeed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const feedCursorRef = useRef(null);
@@ -327,6 +336,7 @@ function HomePage() {
   const loadingMoreRef = useRef(false);
   const loadMoreSentinelRef = useRef(null);
   const autoActivatedRef = useRef(false);
+  const publishedScrollRef = useRef('');
   const [signupPromptAction, setSignupPromptAction] = useState('');
   const commentComposerRef = useRef(null);
   const commentDialogRef = useRef(null);
@@ -339,8 +349,6 @@ function HomePage() {
   const progressBarRefs = useRef({});
   const viewedIds = useRef(new Set());
   const viewTimers = useRef(new Map());
-  const adViewTimers = useRef(new Map());
-  const adViewedIds = useRef(new Set());
   const lastVideoTap = useRef(new Map());
   const tapTimers = useRef(new Map());
   const completedWatchIds = useRef(new Set());
@@ -365,13 +373,8 @@ function HomePage() {
   const [showWelcome, setShowWelcome] = useState(false);
   const [welcomePending, setWelcomePending] = useState(false);
   const [feedAd, setFeedAd] = useState(null);
-  const [feedAdsAfterIds, setFeedAdsAfterIds] = useState([]);
+  const [feedAds, setFeedAds] = useState([]);
   const feedAdUserId = getStoredSession().user?.id || getStoredSession().user?.username || 'guest';
-  const feedAdStorageKey = `ochi-feed-ad-state:${feedAdUserId}`;
-
-  useEffect(() => {
-    setFeedAdsAfterIds(readFeedAdState(feedAdStorageKey).adAfterIds);
-  }, [feedAdStorageKey]);
 
   useEffect(() => {
     if (!getStoredSession().token) {
@@ -391,9 +394,10 @@ function HomePage() {
     let active = true;
     getFeedVideoAd()
       .then((ad) => { if (active) setFeedAd(ad || null); })
-      .catch((requestError) => {
-        if (active) showMessage(requestError?.response?.data?.message || 'Unable to load sponsored content.');
-      });
+      .catch(() => {});
+    getServingAds('feed')
+      .then((ads) => { if (active) setFeedAds((ads || []).filter((ad) => ad?.mediaUrl)); })
+      .catch(() => {});
     return () => { active = false; };
   }, []);
 
@@ -474,25 +478,8 @@ function HomePage() {
     });
   };
 
-  const recordFeedPostViewForAds = (id) => {
-    const key = `ochi-feed-ad-state:${getStoredSession().user?.id || getStoredSession().user?.username || 'guest'}`;
-    if (adViewedIds.current.has(String(id))) return;
-    adViewedIds.current.add(String(id));
-    const state = readFeedAdState(key);
-    if (state.viewedIds.includes(String(id))) return;
-    state.viewedIds.push(String(id));
-    if (state.viewedIds.length % 5 === 0) state.adAfterIds.push(String(id));
-    try {
-      localStorage.setItem(key, JSON.stringify(state));
-    } catch {
-      // Ad cadence falls back to this session when persistent storage is unavailable.
-    }
-    setFeedAdsAfterIds(state.adAfterIds);
-  };
-
   useEffect(() => {
     setLoading(true);
-    setFeedCursor(null);
     feedCursorRef.current = null;
     setHasMoreFeed(false);
     hasMoreFeedRef.current = false;
@@ -505,8 +492,7 @@ function HomePage() {
         const items = Array.isArray(feed) ? feed : (feed?.items || []);
         const nextCursor = Array.isArray(feed) ? null : (feed?.nextCursor || null);
         feedCursorRef.current = nextCursor;
-        setFeedCursor(nextCursor);
-        const more = Boolean(nextCursor && (nextCursor.unseen || nextCursor.seen));
+        const more = Boolean(nextCursor && (nextCursor.unseen || nextCursor.seen || nextCursor.room));
         hasMoreFeedRef.current = more;
         setHasMoreFeed(more);
         if (activeTab !== 'for_you' || !publishedPostId) return items;
@@ -530,6 +516,18 @@ function HomePage() {
         })) : [];
         setVideos(orderFeedPosts(mapped));
         setError('');
+        if (activeTab === 'for_you' && !videoId) {
+          try {
+            const savedScroll = sessionStorage.getItem('ochi-feed-scroll-restore');
+            if (savedScroll !== null) {
+              sessionStorage.removeItem('ochi-feed-scroll-restore');
+              const scrollY = Number(savedScroll);
+              if (Number.isFinite(scrollY) && scrollY > 0) {
+                window.setTimeout(() => window.scrollTo({ top: scrollY }), 80);
+              }
+            }
+          } catch { /* storage unavailable */ }
+        }
       })
       .catch((requestError) => {
         if (!active) return;
@@ -549,6 +547,8 @@ function HomePage() {
   useEffect(() => {
     const publishedPostId = location.state?.publishedPostId;
     if (!publishedPostId || activeTab !== 'for_you' || videoId || !videos.some((video) => String(video.id) === String(publishedPostId))) return undefined;
+    if (publishedScrollRef.current === String(publishedPostId)) return undefined;
+    publishedScrollRef.current = String(publishedPostId);
     const timeoutId = window.setTimeout(() => {
       document.getElementById(`feed-post-${publishedPostId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 50);
@@ -573,7 +573,7 @@ function HomePage() {
 
   const clearPostTimers = (id) => {
     const postId = String(id);
-    [seenTimers, viewTimers, adViewTimers].forEach((timers) => {
+    [seenTimers, viewTimers].forEach((timers) => {
       const timer = timers.current.get(postId);
       if (timer) {
         window.clearTimeout(timer);
@@ -592,17 +592,15 @@ function HomePage() {
         markPostSeen(id);
       }, seenDelay));
     }
-    viewTimers.current.set(id, window.setTimeout(() => {
-      viewTimers.current.delete(id);
-      if (!viewedIds.current.has(id)) {
-        viewedIds.current.add(id);
-        handleIncrementView(id);
-      }
-    }, 1800));
-    adViewTimers.current.set(id, window.setTimeout(() => {
-      adViewTimers.current.delete(id);
-      recordFeedPostViewForAds(id);
-    }, 1800));
+    if (!post.isRoomPost) {
+      viewTimers.current.set(id, window.setTimeout(() => {
+        viewTimers.current.delete(id);
+        if (!viewedIds.current.has(id)) {
+          viewedIds.current.add(id);
+          handleIncrementView(id);
+        }
+      }, 1800));
+    }
   };
 
   const ensureVideoPlaying = (element, id) => {
@@ -720,8 +718,7 @@ function HomePage() {
       const items = Array.isArray(feed) ? feed : (feed?.items || []);
       const nextCursor = Array.isArray(feed) ? null : (feed?.nextCursor || null);
       feedCursorRef.current = nextCursor;
-      setFeedCursor(nextCursor);
-      const more = Boolean(nextCursor && (nextCursor.unseen || nextCursor.seen));
+      const more = Boolean(nextCursor && (nextCursor.unseen || nextCursor.seen || nextCursor.room));
       hasMoreFeedRef.current = more;
       setHasMoreFeed(more);
       if (!items.length) return;
@@ -806,7 +803,7 @@ function HomePage() {
 
   useEffect(() => () => {
     pauseAllVideos();
-    [seenTimers, viewTimers, adViewTimers].forEach((timers) => {
+    [seenTimers, viewTimers].forEach((timers) => {
       timers.current.forEach((timer) => window.clearTimeout(timer));
       timers.current.clear();
     });
@@ -913,17 +910,28 @@ function HomePage() {
       }, 240);
     }
     try {
-      const updated = await likeVideo(id);
-      rememberLikedVideo(id, Boolean(updated.liked));
-      setVideoState(id, (video) => ({
-        ...video,
-        ...updated,
-        liked: Boolean(updated.liked),
-        likes: Number(updated.likes ?? video.likes),
-      }));
-    } catch {
+      if (previousVideo.isRoomPost) {
+        const result = await likeRoomPost(id);
+        const liked = Boolean(result?.liked ?? result?.post?.likedBy?.includes(getStoredSession().user?.id));
+        rememberLikedVideo(id, liked);
+        setVideoState(id, (video) => ({
+          ...video,
+          liked,
+          likes: Number(result?.post?.likes ?? video.likes),
+        }));
+      } else {
+        const updated = await likeVideo(id);
+        rememberLikedVideo(id, Boolean(updated.liked));
+        setVideoState(id, (video) => ({
+          ...video,
+          ...updated,
+          liked: Boolean(updated.liked),
+          likes: Number(updated.likes ?? video.likes),
+        }));
+      }
+    } catch (error) {
       setVideoState(id, (video) => ({ ...video, liked: wasLiked, likes: Number(previousVideo.likes || 0) }));
-      showMessage('Unable to update the like. Please try again.');
+      showMessage(error?.response?.data?.message || 'Unable to update the like. Please try again.');
     } finally {
       setPendingLikes((current) => {
         const next = new Set(current);
@@ -1092,12 +1100,22 @@ function HomePage() {
     setCommentSubmitting(true);
     setCommentError('');
     try {
-      const response = await commentOnVideo(commentSheetVideoId, trimmed, replyTarget?.commentId);
-      setVideoState(commentSheetVideoId, (video) => ({
-        ...video,
-        ...response.video,
-        commentThread: Array.isArray(response.video.commentThread) ? response.video.commentThread : video.commentThread,
-      }));
+      if (activeCommentVideo?.isRoomPost) {
+        const result = await commentRoomPost(commentSheetVideoId, trimmed);
+        const post = result?.post;
+        setVideoState(commentSheetVideoId, (video) => ({
+          ...video,
+          comments: Array.isArray(post?.comments) ? post.comments.length : Number(video.comments || 0) + 1,
+          commentThread: mapRoomComments(post?.comments),
+        }));
+      } else {
+        const response = await commentOnVideo(commentSheetVideoId, trimmed, replyTarget?.commentId);
+        setVideoState(commentSheetVideoId, (video) => ({
+          ...video,
+          ...response.video,
+          commentThread: Array.isArray(response.video.commentThread) ? response.video.commentThread : video.commentThread,
+        }));
+      }
       setCommentDraft('');
       setReplyTarget(null);
       showMessage(replyTarget ? 'Reply sent.' : 'Comment added.');
@@ -1198,9 +1216,18 @@ function HomePage() {
     }
   }, [location.search, videoId, videos]);
 
+  const openRoomPost = (video) => {
+    if (!video?.isRoomPost) return;
+    pauseAllVideos();
+    try { sessionStorage.setItem('ochi-feed-scroll-restore', String(window.scrollY)); } catch { /* storage unavailable */ }
+    navigate(`/rooms/${video.roomKey || 'dark-humor'}?post=${encodeURIComponent(video.id)}`);
+  };
+
   const handleShare = async (video) => {
-    const shareText = `${video.title} by ${video.creatorName}`;
-    const sharePath = video.type === 'live' ? `/live/${video.id}` : `/video/${encodeURIComponent(video.id)}`;
+    const shareText = `${video.description || video.title} by ${video.creatorName}`;
+    const sharePath = video.isRoomPost
+      ? `/rooms/${video.roomKey || 'dark-humor'}?post=${encodeURIComponent(video.id)}`
+      : video.type === 'live' ? `/live/${video.id}` : `/video/${encodeURIComponent(video.id)}`;
     const shareUrl = `${window.location.origin}${sharePath}`;
     try {
       if (navigator.share) {
@@ -1331,6 +1358,25 @@ function HomePage() {
     videoEnded: (id) => handleVideoEnded(id),
   };
 
+  // One ad slot after every FEED_AD_INTERVAL regular (non-room) posts. Room posts don't
+  // count toward the interval, the first slot is never at the top, and rotation is
+  // deterministic per slot so the same ad never appears twice in a row.
+  const feedAdPlan = useMemo(() => {
+    if (videoId || activeTab !== 'for_you') return {};
+    const plan = {};
+    let regularCount = 0;
+    let slot = 0;
+    videos.forEach((video, index) => {
+      if (video.isRoomPost) return;
+      regularCount += 1;
+      if (regularCount % FEED_AD_INTERVAL === 0) {
+        plan[index] = slot;
+        slot += 1;
+      }
+    });
+    return plan;
+  }, [videos, videoId, activeTab]);
+
   const overlayFadeClass = clearView
     ? 'pointer-events-none opacity-0 transition-opacity duration-150'
     : 'transition-opacity duration-150';
@@ -1392,7 +1438,7 @@ function HomePage() {
         <div key={activeTab} className="-mx-4 mt-2 space-y-3 sm:mx-0 sm:mt-3 sm:space-y-4 sm:pr-1">
             {error ? <p role="alert" className="rounded-2xl border border-amber-300/15 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">{error} Showing the posts already loaded.</p> : null}
             {videos.length ? (
-            videos.map((video) => (
+            videos.map((video, videoIndex) => (
               <div key={video.id}>
               <article
                 id={`feed-post-${video.id}`}
@@ -1423,7 +1469,14 @@ function HomePage() {
                     WebkitUserSelect: 'none',
                   }}
                 >
-                {isVideoType(video) ? (
+                {video.isRoomPost && video.mediaType === 'text' ? (
+                  <div
+                    className="flex h-full w-full cursor-pointer flex-col items-center justify-center overflow-y-auto px-6 py-10 text-center"
+                    onClick={(event) => { event.stopPropagation(); openRoomPost(video); }}
+                  >
+                    <p className="whitespace-pre-wrap break-words text-lg font-bold leading-7 text-white sm:text-xl">{video.text || video.description}</p>
+                  </div>
+                ) : isVideoType(video) ? (
                   <FeedVideo
                     videoId={video.id}
                     src={video.mediaUrl || video.thumbnailUrl}
@@ -1453,7 +1506,7 @@ function HomePage() {
 
                 <div className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/20 ${overlayFadeClass}`} />
 
-                {(isVideoType(video) || getStoredSession().user?.id === video.creatorId) ? (
+                {(isVideoType(video) || (!video.isRoomPost && getStoredSession().user?.id === video.creatorId)) ? (
                   <div className={`absolute right-3 top-3 z-30 flex items-center gap-2 sm:right-4 sm:top-4 ${overlayFadeClass}`}>
                     {isVideoType(video) ? (
                       <button
@@ -1470,7 +1523,7 @@ function HomePage() {
                         </svg>
                       </button>
                     ) : null}
-                    {getStoredSession().user?.id === video.creatorId ? (
+                    {!video.isRoomPost && getStoredSession().user?.id === video.creatorId ? (
                       <div className="relative">
                         <button
                           type="button"
@@ -1520,6 +1573,20 @@ function HomePage() {
                   )}
                 </div>
 
+                {video.isRoomPost ? (
+                  <button
+                    type="button"
+                    onClick={(event) => { event.stopPropagation(); openRoomPost(video); }}
+                    className={`absolute left-3 top-16 z-20 flex min-h-[44px] min-w-[44px] items-center justify-center ${overlayFadeClass}`}
+                    aria-label={`Open the ${video.roomLabel || 'room'} room post`}
+                  >
+                    <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 text-[10px] font-black text-white shadow-lg backdrop-blur-xl transition hover:bg-black/65 active:scale-95">
+                      <span aria-hidden="true">{video.roomKey === 'jokes' ? '😂' : '💀'}</span>
+                      {video.roomLabel || (video.roomKey === 'jokes' ? 'Jokes' : 'Dark Humor')}
+                    </span>
+                  </button>
+                ) : null}
+
                 {isVideoType(video) ? (
                   <div className={`absolute inset-x-0 bottom-0 z-10 h-1 bg-white/15 ${overlayFadeClass}`}>
                     <div
@@ -1542,6 +1609,7 @@ function HomePage() {
                   onComment={(event) => handleOpenComments(video, event)}
                   onShare={() => handleShare(video)}
                   onSave={() => handleToggleSave(video.id)}
+                  showSave={!video.isRoomPost}
                 />
                 </div>
                 </div>
@@ -1550,8 +1618,11 @@ function HomePage() {
 
                 <div className={`flex min-w-0 items-start justify-between gap-4 px-3 py-3 sm:px-5 ${overlayFadeClass}`}>
                   <div className="min-w-0 flex-1 text-left">
-                    {(video.description || video.title) ? (
-                      <p className="line-clamp-3 break-words text-[11pt] font-semibold leading-[1.5] text-slate-100">
+                    {!(video.isRoomPost && video.mediaType === 'text') && (video.description || video.title) ? (
+                      <p
+                        onClick={video.isRoomPost ? (event) => { event.stopPropagation(); openRoomPost(video); } : undefined}
+                        className={`line-clamp-3 break-words text-[11pt] font-semibold leading-[1.5] text-slate-100 ${video.isRoomPost ? 'cursor-pointer' : ''}`}
+                      >
                         {video.description || video.title}
                       </p>
                     ) : null}
@@ -1566,7 +1637,17 @@ function HomePage() {
                   </UserLink>
                 </div>
               </article>
-              {!videoId && feedAdsAfterIds.includes(String(video.id)) ? <FeedVideoAd ad={feedAd} /> : null}
+              {!videoId && feedAdPlan[videoIndex] !== undefined ? (
+                feedAds.length ? (
+                  <AdCard
+                    key={`feed-ad-${feedAdPlan[videoIndex]}-${feedAds[feedAdPlan[videoIndex] % feedAds.length].id}`}
+                    variant="feed"
+                    ad={feedAds[feedAdPlan[videoIndex] % feedAds.length]}
+                  />
+                ) : (
+                  <FeedVideoAd ad={feedAd} label="OCHI" />
+                )
+              ) : null}
               </div>
             ))
           ) : (
@@ -1679,7 +1760,11 @@ function HomePage() {
             className="flex h-[min(58dvh,500px)] w-full flex-col overflow-hidden rounded-t-[24px] border border-white/[0.09] bg-[var(--ochi-surface)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] lg:h-[min(82vh,720px)] lg:w-[min(94vw,980px)] lg:flex-row lg:rounded-2xl"
           >
             <aside className="relative hidden min-h-0 w-[44%] shrink-0 flex-col justify-end overflow-hidden bg-black lg:flex">
-              {isVideoType(activeCommentVideo) && activeCommentVideo.mediaUrl ? (
+              {activeCommentVideo.isRoomPost && activeCommentVideo.mediaType === 'text' ? (
+                <div className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-[#101114] px-6">
+                  <p className="whitespace-pre-wrap break-words text-center text-lg font-bold leading-7 text-white">{activeCommentVideo.text || activeCommentVideo.description}</p>
+                </div>
+              ) : isVideoType(activeCommentVideo) && activeCommentVideo.mediaUrl ? (
                 <video
                   src={activeCommentVideo.mediaUrl}
                   poster={activeCommentVideo.thumbnailUrl || undefined}
@@ -1773,7 +1858,7 @@ function HomePage() {
                               commentComposerRef.current?.focus();
                             }}
                             className="mt-2 rounded-md text-xs font-semibold text-slate-500 transition hover:text-[var(--ochi-accent-light)] focus-visible:text-[var(--ochi-accent-light)]"
-                            disabled={!comment.commentId || activeCommentVideo.allowComments === false}
+                            disabled={!comment.commentId || activeCommentVideo.allowComments === false || Boolean(activeCommentVideo.isRoomPost)}
                           >
                             Reply
                           </button>

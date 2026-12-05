@@ -114,3 +114,75 @@ export const deleteAdminRoom = async (roomId) => {
   const { data } = await api.delete(`/admin/rooms/${encodeURIComponent(roomId)}`);
   return data;
 };
+
+export const getAdminAds = async () => {
+  const { data } = await api.get('/admin/ads');
+  return data;
+};
+
+export const createAdminAd = async (payload) => {
+  const { data } = await api.post('/admin/ads', payload);
+  return data;
+};
+
+export const updateAdminAd = async (adId, payload) => {
+  const { data } = await api.patch(`/admin/ads/${encodeURIComponent(adId)}`, payload);
+  return data;
+};
+
+export const setAdminAdStatus = async (adId, status) => {
+  const { data } = await api.post(`/admin/ads/${encodeURIComponent(adId)}/status`, { status });
+  return data;
+};
+
+export const deleteAdminAd = async (adId) => {
+  const { data } = await api.delete(`/admin/ads/${encodeURIComponent(adId)}`);
+  return data;
+};
+
+export const uploadAdminAdMedia = async (file) => {
+  const form = new FormData();
+  form.append('file', file);
+  const { data } = await api.post('/admin/ads/upload', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+};
+
+// Community room management (content rooms: Dark Humor, Jokes, future rooms)
+export const getAdminCommunityRooms = async () => {
+  const { data } = await api.get('/admin/community-rooms');
+  return data;
+};
+
+export const updateAdminCommunityRoom = async (roomKey, { active }) => {
+  const { data } = await api.patch(`/admin/community-rooms/${encodeURIComponent(roomKey)}`, { active });
+  return data;
+};
+
+export const getAdminCommunityRoomPosts = async (roomKey, { q = '', sort = 'newest', filter = 'all', page = 1, limit = 20 } = {}) => {
+  const { data } = await api.get(`/admin/community-rooms/${encodeURIComponent(roomKey)}/posts`, {
+    params: { q, sort, filter, page, limit },
+  });
+  return data;
+};
+
+export const adjustAdminRoomPostLikes = async (postId, { mode, amount }) => {
+  const { data } = await api.post(`/admin/community-rooms/posts/${encodeURIComponent(postId)}/likes`, { mode, amount });
+  return data;
+};
+
+export const setAdminRoomPostHidden = async (postId, hidden) => {
+  const { data } = await api.post(`/admin/community-rooms/posts/${encodeURIComponent(postId)}/visibility`, { hidden });
+  return data;
+};
+
+export const setAdminRoomPostPinned = async (postId, pinned) => {
+  const { data } = await api.post(`/admin/community-rooms/posts/${encodeURIComponent(postId)}/pin`, { pinned });
+  return data;
+};
+
+export const deleteAdminRoomPost = async (postId) => {
+  const { data } = await api.delete(`/admin/community-rooms/posts/${encodeURIComponent(postId)}`);
+  return data;
+};

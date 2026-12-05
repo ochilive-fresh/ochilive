@@ -1,8 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import UserLink from './UserLink';
+import AdCard from './AdCard';
+import { getServingAds } from '../api/adApi';
+import { STORY_AD_INTERVAL, STORY_AD_MAX_SECONDS } from '../config/ads';
 
 const VIDEO_CAP_SECONDS = 30;
 const TEXT_SLIDE_MS = 5000;
+const AD_SKIP_DELAY_MS = 3000;
+const AD_RIGHT_TAP_DELAY_MS = 3000;
 
 const CrownIcon = () => (
   <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-amber-300" aria-hidden="true">
@@ -21,29 +26,79 @@ const SpeakerIcon = ({ muted }) => (
     <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z" strokeLinejoin="round" />
     {muted
       ? <path d="m16 9 5 6m0-6-5 6" strokeLinecap="round" />
-      : <path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" strokeLinecap="round" />}
+      : <path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 12" strokeLinecap="round" />}
   </svg>
 );
 
-export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLabel, currentUserId, onLike, onClose }) {
+export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLabel, roomKey, currentUserId, onLike, onClose }) {
   // rankedSlides is #1-first snapshot; play order is reversed (lowest rank first, #1 last)
-  const slides = [...(rankedSlides || [])].reverse();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(true);
   const [progress, setProgress] = useState(0);
   const [likes, setLikes] = useState({});
+  const [storyAds, setStoryAds] = useState(null); // null = still loading
   const videoRef = useRef(null);
   const holdStart = useRef(0);
   const suppressClick = useRef(false);
   const touchStartY = useRef(null);
+  const adSlideStartedAt = useRef(0);
+  const adStartedRef = useRef(false);
+  const adSkipTimer = useRef(null);
 
-  const current = slides[index];
+  // Video ads for this room's story placement (cached ~5min by adApi).
+  useEffect(() => {
+    let active = true;
+    setStoryAds(null);
+    getServingAds('story', roomKey || '')
+      .then((ads) => {
+        if (!active) return;
+        setStoryAds((ads || []).filter((ad) => ad?.mediaType === 'video' && ad?.mediaUrl));
+      })
+      .catch(() => { if (active) setStoryAds([]); });
+    return () => { active = false; };
+  }, [roomKey]);
+
+  const postSlides = useMemo(() => [...(rankedSlides || [])].reverse(), [rankedSlides]);
+
+  // Ads are inserted into the playback order only after the ranking snapshot.
+  // One video ad after every STORY_AD_INTERVAL posts; never first, never after the final #1,
+  // and never at all when the story has fewer than 6 posts or no story video ads exist.
+  const slides = useMemo(() => {
+    const base = postSlides;
+    const ads = storyAds || [];
+    if (!ads.length || base.length < STORY_AD_INTERVAL + 1) return base;
+    const items = [];
+    let postCount = 0;
+    let adSlot = 0;
+    base.forEach((post) => {
+      postCount += 1;
+      items.push(post);
+      if (postCount % STORY_AD_INTERVAL === 0 && postCount < base.length) {
+        const ad = ads[adSlot % ads.length];
+        adSlot += 1;
+        items.push({
+          __ad: true,
+          id: `story-ad-${ad.id}-${adSlot}`,
+          ad,
+          mediaType: 'video',
+          mediaUrl: ad.mediaUrl,
+          thumbnailUrl: ad.posterUrl || '',
+          text: '',
+        });
+      }
+    });
+    return items;
+  }, [postSlides, storyAds]);
+
   const total = slides.length;
-  const snapshotRank = total - index; // rank within the snapshot (#total … #1)
+  const current = slides[index];
+  const isAdSlide = Boolean(current?.__ad);
+  const postIndexInPlay = isAdSlide ? -1 : slides.slice(0, index + 1).filter((slide) => !slide.__ad).length - 1;
+  const snapshotRank = postSlides.length - postIndexInPlay;
 
   // Live stats: slide order is frozen, but like counts and rank badges follow the latest ranking fetch.
-  const liveIndex = ranking?.length ? ranking.findIndex((post) => post.id === current?.id) : -1;
+  const liveIndex = !isAdSlide && ranking?.length ? ranking.findIndex((post) => post.id === current?.id) : -1;
   const liveRank = liveIndex >= 0 ? liveIndex + 1 : snapshotRank;
   const likeCount = likes[current?.id]?.likes ?? (liveIndex >= 0 ? ranking[liveIndex].likes : current?.likes) ?? 0;
   const likedBy = likes[current?.id]?.likedBy ?? (liveIndex >= 0 ? ranking[liveIndex].likedBy : current?.likedBy) || [];
@@ -67,12 +122,23 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
   // Reset progress and (re)start media whenever the slide changes
   useEffect(() => {
     setProgress(0);
+    adStartedRef.current = false;
+    adSlideStartedAt.current = Date.now();
+    window.clearTimeout(adSkipTimer.current);
+    adSkipTimer.current = null;
     const video = videoRef.current;
     if (current?.mediaType === 'video' && video) {
       video.currentTime = 0;
       video.muted = muted;
       if (!paused) video.play().catch(() => {});
+      if (isAdSlide) {
+        // Skip the ad automatically if it fails or takes too long to start.
+        adSkipTimer.current = window.setTimeout(() => {
+          if (!adStartedRef.current) goNext();
+        }, AD_SKIP_DELAY_MS);
+      }
     }
+    return () => window.clearTimeout(adSkipTimer.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
@@ -92,7 +158,7 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
 
   // Auto-advance for text/photo slides; video progress comes from timeupdate
   useEffect(() => {
-    if (!current || paused || current.mediaType === 'video') return undefined;
+    if (!current || paused || current.mediaType === 'video' || isAdSlide) return undefined;
     const started = Date.now();
     const timer = setInterval(() => {
       const value = Math.min(1, (Date.now() - started) / TEXT_SLIDE_MS);
@@ -106,15 +172,16 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
   const handleTimeUpdate = (event) => {
     const video = event.currentTarget;
     if (!video.duration) return;
-    if (video.currentTime >= VIDEO_CAP_SECONDS) {
+    const cap = isAdSlide ? Math.min(video.duration || STORY_AD_MAX_SECONDS, STORY_AD_MAX_SECONDS) : VIDEO_CAP_SECONDS;
+    if (video.currentTime >= cap) {
       goNext();
       return;
     }
-    setProgress(Math.min(1, video.currentTime / VIDEO_CAP_SECONDS));
+    setProgress(Math.min(1, video.currentTime / cap));
   };
 
   const handleLike = async () => {
-    if (!current) return;
+    if (!current || isAdSlide) return;
     try {
       const updated = await onLike(current.id);
       if (updated) {
@@ -146,8 +213,24 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
     }
     const rect = event.currentTarget.getBoundingClientRect();
     const ratio = (event.clientX - rect.left) / rect.width;
-    if (ratio < 0.35) goPrev();
-    else goNext();
+    if (ratio < 0.35) {
+      goPrev();
+      return;
+    }
+    // Right-side taps skip ad slides only after the first few seconds of playback.
+    if (isAdSlide && Date.now() - adSlideStartedAt.current < AD_RIGHT_TAP_DELAY_MS) return;
+    goNext();
+  };
+
+  // CTA opens the link in a new tab; pause the story and resume when the user returns.
+  const handleAdCta = () => {
+    setPaused(true);
+    const resume = () => {
+      if (document.hidden) return;
+      setPaused(false);
+      document.removeEventListener('visibilitychange', resume);
+    };
+    document.addEventListener('visibilitychange', resume);
   };
 
   const handleTouchStart = (event) => {
@@ -161,7 +244,11 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
     if (deltaY > 80) onClose();
   };
 
-  if (!current) return null;
+  // Preload the upcoming ad video while the slide before it plays.
+  const nextSlide = slides[index + 1];
+  const preloadAd = nextSlide?.__ad ? nextSlide.ad : null;
+
+  if (storyAds === null || !current) return null;
 
   return (
     <div
@@ -183,24 +270,39 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
       </div>
 
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 pb-2 pt-3">
-        <UserLink username={current.creatorUsername} userId={current.creatorId} onNavigate={onClose} className="relative flex min-w-0 flex-1 items-center gap-3 before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">
-          {current.creatorProfilePictureUrl
-            ? <img src={current.creatorProfilePictureUrl} alt="" className="h-10 w-10 rounded-full object-cover ring-2 ring-white/30" />
-            : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-sm font-bold text-white">{(current.creatorName || 'O').charAt(0).toUpperCase()}</span>}
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-bold text-white">{current.creatorName || 'Ochi creator'}</span>
-            <span className="block truncate text-xs text-slate-400">@{current.creatorUsername || 'creator'} · {roomLabel}</span>
+      {isAdSlide ? (
+        <div className="flex items-center gap-3 px-4 pb-2 pt-3">
+          {current.ad?.logoUrl
+            ? <img src={current.ad.logoUrl} alt="" className="h-10 w-10 rounded-full object-cover ring-2 ring-white/30" />
+            : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-sm font-black text-white ring-2 ring-white/30">{(current.ad?.advertiserName || 'A').charAt(0).toUpperCase()}</span>}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold text-white">{current.ad?.advertiserName || 'Sponsored'}</span>
+            <span className="block truncate text-xs text-slate-400">Sponsored · {roomLabel}</span>
           </span>
-        </UserLink>
-        <div className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black ${liveRank === 1 ? 'bg-amber-300 text-black' : 'bg-white/10 text-white'}`}>
-          {liveRank === 1 ? <CrownIcon /> : null}
-          #{liveRank}
+          <button type="button" onClick={onClose} aria-label="Close story" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg text-white transition hover:bg-white/20">
+            ✕
+          </button>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close story" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg text-white transition hover:bg-white/20">
-          ✕
-        </button>
-      </div>
+      ) : (
+        <div className="flex items-center gap-3 px-4 pb-2 pt-3">
+          <UserLink username={current.creatorUsername} userId={current.creatorId} onNavigate={onClose} className="relative flex min-w-0 flex-1 items-center gap-3 before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">
+            {current.creatorProfilePictureUrl
+              ? <img src={current.creatorProfilePictureUrl} alt="" className="h-10 w-10 rounded-full object-cover ring-2 ring-white/30" />
+              : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-sm font-bold text-white">{(current.creatorName || 'O').charAt(0).toUpperCase()}</span>}
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-bold text-white">{current.creatorName || 'Ochi creator'}</span>
+              <span className="block truncate text-xs text-slate-400">@{current.creatorUsername || 'creator'} · {roomLabel}</span>
+            </span>
+          </UserLink>
+          <div className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black ${liveRank === 1 ? 'bg-amber-300 text-black' : 'bg-white/10 text-white'}`}>
+            {liveRank === 1 ? <CrownIcon /> : null}
+            #{liveRank}
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close story" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg text-white transition hover:bg-white/20">
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Slide */}
       <div
@@ -210,7 +312,23 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
       >
-        {current.mediaType === 'video' && current.mediaUrl ? (
+        {isAdSlide ? (
+          <AdCard
+            variant="story"
+            ad={current.ad}
+            muted={muted}
+            onToggleMute={() => setMuted((value) => !value)}
+            onCta={handleAdCta}
+            videoRef={videoRef}
+            onTimeUpdate={handleTimeUpdate}
+            onEnded={goNext}
+            onError={() => { adStartedRef.current = true; goNext(); }}
+            onPlaying={() => {
+              adStartedRef.current = true;
+              window.clearTimeout(adSkipTimer.current);
+            }}
+          />
+        ) : current.mediaType === 'video' && current.mediaUrl ? (
           <video
             ref={videoRef}
             key={current.id}
@@ -230,22 +348,38 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
           </div>
         )}
 
-        {/* Bottom overlay: like + mute */}
-        <div className="absolute bottom-6 left-5 flex items-center gap-4" onClick={(event) => event.stopPropagation()}>
-          <button type="button" onClick={handleLike} aria-label={liked ? 'Unlike' : 'Like'} className="flex items-center gap-2 rounded-full bg-black/45 px-4 py-2 backdrop-blur-md transition hover:bg-black/60">
-            <HeartIcon filled={liked} />
-            <span className="text-sm font-bold text-white">{likeCount}</span>
-          </button>
-        </div>
-        {current.mediaType === 'video' ? (
-          <button
-            type="button"
-            onClick={(event) => { event.stopPropagation(); setMuted((value) => !value); }}
-            aria-label={muted ? 'Unmute video' : 'Mute video'}
-            className="absolute bottom-6 right-5 flex h-11 w-11 items-center justify-center rounded-full bg-black/45 backdrop-blur-md transition hover:bg-black/60"
-          >
-            <SpeakerIcon muted={muted} />
-          </button>
+        {preloadAd ? (
+          <video
+            src={preloadAd.mediaUrl}
+            poster={preloadAd.posterUrl || undefined}
+            muted
+            playsInline
+            preload="auto"
+            aria-hidden="true"
+            className="hidden"
+          />
+        ) : null}
+
+        {/* Bottom overlay: like + mute (hidden on ad slides) */}
+        {!isAdSlide ? (
+          <>
+            <div className="absolute bottom-6 left-5 flex items-center gap-4" onClick={(event) => event.stopPropagation()}>
+              <button type="button" onClick={handleLike} aria-label={liked ? 'Unlike' : 'Like'} className="flex items-center gap-2 rounded-full bg-black/45 px-4 py-2 backdrop-blur-md transition hover:bg-black/60">
+                <HeartIcon filled={liked} />
+                <span className="text-sm font-bold text-white">{likeCount}</span>
+              </button>
+            </div>
+            {current.mediaType === 'video' ? (
+              <button
+                type="button"
+                onClick={(event) => { event.stopPropagation(); setMuted((value) => !value); }}
+                aria-label={muted ? 'Unmute video' : 'Mute video'}
+                className="absolute bottom-6 right-5 flex h-11 w-11 items-center justify-center rounded-full bg-black/45 backdrop-blur-md transition hover:bg-black/60"
+              >
+                <SpeakerIcon muted={muted} />
+              </button>
+            ) : null}
+          </>
         ) : null}
       </div>
     </div>

@@ -4,8 +4,9 @@ import DashboardShell from '../components/DashboardShell';
 import RoomStoryRing from '../components/RoomStoryRing';
 import RoomStoryViewer from '../components/RoomStoryViewer';
 import UserLink from '../components/UserLink';
-import { getRooms, getRoomTopPosts, likeRoomPost } from '../api/dashboardApi';
+import { getRooms, getRoomTopPosts, likeRoomPost, getRoomWinner } from '../api/dashboardApi';
 import { getStoredSession } from '../utils/session';
+import LatestWinnerCard from '../components/LatestWinnerCard';
 
 const PRIZE_COLOR = '#22c55e';
 const storySeenKey = (roomKey) => `ochi_room_story_seen_${roomKey}`;
@@ -38,6 +39,7 @@ export default function RoomsPage() {
   const [roomTops, setRoomTops] = useState({});
   const [seenSignatures, setSeenSignatures] = useState({});
   const [story, setStory] = useState(null);
+  const [latestWinners, setLatestWinners] = useState(null); // null = loading, {} = done
   const session = getStoredSession();
 
   useEffect(() => {
@@ -130,8 +132,26 @@ export default function RoomsPage() {
       return null;
     }
   };
+  // Latest finished-week winner per active room (drives the "Latest winners" section)
+  useEffect(() => {
+    const keys = activeRooms.map((room) => room.key);
+    if (!keys.length) return undefined;
+    let ignore = false;
+    Promise.all(keys.map((key) => getRoomWinner(key).then((result) => [key, result?.winner || null]).catch(() => [key, null])))
+      .then((pairs) => { if (!ignore) setLatestWinners(Object.fromEntries(pairs)); })
+      .catch(() => { if (!ignore) setLatestWinners({}); });
+    return () => { ignore = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRooms.map((room) => room.key).join('|')]);
+
   const prize = data?.contest?.prize ?? 7;
   const timeLeft = contestRemaining === null ? null : contestRemaining <= 0 ? 'Ended' : `${remainingLabel(contestRemaining)} left`;
+
+  const winnersEntries = latestWinners
+    ? activeRooms.map((room) => ({ room, winner: latestWinners[room.key] })).filter((entry) => entry.winner)
+    : [];
+  const showWinnersSection = latestWinners === null || winnersEntries.length > 0;
+  const winnersLoading = latestWinners === null;
 
   return (
     <DashboardShell title="Rooms" subtitle="Weekly challenges, ranked posts, and community conversations" showSearch={false}>
@@ -142,6 +162,21 @@ export default function RoomsPage() {
           <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl">Ochi contests</h1>
           <p className="mt-2 text-base font-medium text-slate-400 sm:text-lg">Compete for likes and win cash prizes</p>
         </header>
+
+        {showWinnersSection ? (
+          <section aria-label="Latest winners" className="mt-6">
+            <h2 className="text-center text-sm font-black uppercase tracking-[0.18em] text-slate-400">Latest winners</h2>
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {winnersLoading
+                ? activeRooms.map((room) => (
+                  <div key={room.key} className="h-[248px] animate-pulse rounded-[24px] border border-white/[0.08] bg-[#1b1c1f]" aria-hidden="true" />
+                ))
+                : winnersEntries.map(({ room, winner }) => (
+                  <LatestWinnerCard key={room.key} winner={winner} roomKey={room.key} roomLabel={room.label} />
+                ))}
+            </div>
+          </section>
+        ) : null}
 
         <section aria-label="Challenge rooms" className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {activeRooms.map((room) => (
@@ -210,6 +245,7 @@ export default function RoomsPage() {
           slides={story.slides}
           ranking={roomTops[story.roomKey] || []}
           roomLabel={story.roomLabel}
+          roomKey={story.roomKey}
           currentUserId={session.user?.id}
           onLike={likeFromStory}
           onClose={closeStory}

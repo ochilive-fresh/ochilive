@@ -6,7 +6,9 @@ import RoomBadge from '../components/RoomBadge';
 import RoomWinnerCard from '../components/RoomWinnerCard';
 import { getRoomPosts, getRoomTopPosts, getRoomWinner, getRoomWinnerHistory, createRoomPost, likeRoomPost, commentRoomPost, uploadVideoFile } from '../api/dashboardApi';
 import RoomStoryViewer from '../components/RoomStoryViewer';
+import AdCard from '../components/AdCard';
 import UserLink from '../components/UserLink';
+import { ROOM_AD_INTERVAL } from '../config/ads';
 import { getStoredSession } from '../utils/session';
 
 export default function RoomPage() {
@@ -24,6 +26,7 @@ export default function RoomPage() {
   const [winner, setWinner] = useState(null);
   const [winnerHistory, setWinnerHistory] = useState([]);
   const [storySlides, setStorySlides] = useState(null);
+  const [notice, setNotice] = useState('');
   const [seenSignature, setSeenSignature] = useState(() => {
     try { return window.localStorage.getItem(`ochi_room_story_seen_${roomKey}`) || ''; } catch { return ''; }
   });
@@ -73,13 +76,20 @@ export default function RoomPage() {
 
   useEffect(() => {
     const postId = searchParams.get('post');
-    if (!postId || loading || !posts.length) return;
+    if (!postId || loading) return;
     const element = document.getElementById(`room-post-${postId}`);
     if (element) {
+      setNotice('');
       element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      element.classList.add('ring-2', 'ring-[var(--ochi-accent)]');
-      window.setTimeout(() => element.classList.remove('ring-2', 'ring-[var(--ochi-accent)]'), 2500);
+      element.classList.add('ring-2', 'ring-[var(--ochi-accent)]', 'transition-shadow', 'duration-500');
+      const fadeTimer = window.setTimeout(() => {
+        element.classList.remove('ring-2', 'ring-[var(--ochi-accent)]');
+      }, 1500);
+      return () => window.clearTimeout(fadeTimer);
     }
+    setNotice('This post is no longer available.');
+    const clearTimer = window.setTimeout(() => setNotice(''), 3000);
+    return () => window.clearTimeout(clearTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, loading, posts.length]);
 
@@ -192,11 +202,12 @@ export default function RoomPage() {
     <DashboardShell title={<RoomBadge roomKey={roomKey} story={{ available: storyAvailable, watched: storyWatched }} onOpenStory={openStory} />} subtitle="Weekly room challenge" showSearch={false} showBack backFallback="/discover">
       <div className="mx-auto w-full max-w-[720px] pb-40">
         {error ? <p role="alert" className="mb-3 rounded-2xl border border-[var(--ochi-accent-30)] bg-[var(--ochi-accent-10)] px-4 py-3 text-sm text-[var(--ochi-accent-light)]">{error}</p> : null}
+        {notice ? <p role="status" className="mb-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-4 py-3 text-sm text-slate-300">{notice}</p> : null}
 
         {loading ? <p className="py-12 text-center text-sm text-slate-500">Loading room…</p> : (
           <div className="space-y-3">
             {winner ? <RoomWinnerCard winner={winner} roomKey={roomKey} roomLabel={roomLabel} history={winnerHistory} /> : null}
-            {posts.map((post) => (
+            {posts.map((post, postIndex) => (
               <div key={post.id} className="space-y-3">
               <article id={`room-post-${post.id}`} className="overflow-hidden rounded-[22px] border border-white/[0.08] bg-[var(--ochi-surface)] scroll-mt-24">
                 <div className="px-4 pt-4">
@@ -223,21 +234,9 @@ export default function RoomPage() {
                   <button type="submit" className="rounded-full bg-[var(--ochi-accent)] px-4 text-xs font-black text-[#11130b]">Send</button>
                 </form>
               </article>
-              {ads.length ? (() => {
-                const ad = ads[posts.indexOf(post) % ads.length];
-                const external = /^https?:\/\//i.test(ad.ctaUrl || '');
-                return (
-                  <article key={`${post.id}-${ad.id}`} aria-label={`Sponsored: ${ad.name}`} className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-black px-3 py-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-black text-[#11130b]" style={{ backgroundColor: ad.accent || '#c5e84c' }}>{ad.logoText || ad.name?.charAt(0) || 'A'}</span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-white">{ad.name}</p>
-                      <p className="mt-0.5 truncate text-xs text-slate-400">{ad.description || ad.title}</p>
-                    </div>
-                    {ad.ctaUrl ? <a href={ad.ctaUrl} target={external ? '_blank' : undefined} rel={external ? 'noreferrer' : undefined} className="shrink-0 rounded-full border border-white/10 px-3 py-2 text-[10px] font-bold text-slate-200">{ad.ctaText || 'Learn more'}</a> : null}
-                    <span className="text-[10px] font-bold uppercase text-slate-600">Ad</span>
-                  </article>
-                );
-              })() : null}
+              {(postIndex + 1) % ROOM_AD_INTERVAL === 0 && ads.length
+                ? <AdCard key={`${post.id}-ad-${Math.floor(postIndex / ROOM_AD_INTERVAL) % ads.length}`} variant="room" ad={ads[Math.floor(postIndex / ROOM_AD_INTERVAL) % ads.length]} />
+                : null}
               </div>
             ))}
             {!posts.length ? <div className="rounded-[22px] border border-dashed border-white/[0.09] py-12 text-center"><p className="text-sm font-bold text-slate-300">Be the first to post</p><p className="mt-1 text-xs text-slate-500">Start this week’s conversation.</p></div> : null}
@@ -262,6 +261,7 @@ export default function RoomPage() {
           slides={storySlides}
           ranking={topPosts}
           roomLabel={roomLabel}
+          roomKey={roomKey}
           currentUserId={session.user?.id}
           onLike={likeFromStory}
           onClose={closeStory}

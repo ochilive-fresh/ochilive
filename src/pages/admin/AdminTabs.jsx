@@ -5,6 +5,8 @@ const tabs = [
   { to: '/admin/users', label: 'Users' },
   { to: '/admin/content', label: 'Content' },
   { to: '/admin/rooms', label: 'Live rooms' },
+  { to: '/admin/room-management', label: 'Room Management' },
+  { to: '/admin/ads', label: 'Ads' },
   { to: '/admin/activity', label: 'Activity' },
 ];
 
