@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import RoomComposer from '../components/RoomComposer';
@@ -100,6 +100,14 @@ export default function RoomPage() {
   const openStory = () => {
     if (!storyAvailable) return;
     setStorySlides(topPosts);
+    getRoomTopPosts(roomKey)
+      .then((data) => {
+        const fresh = data?.top || [];
+        if (!fresh.length) return;
+        setTopPosts(fresh);
+        setStorySlides((current) => (current ? fresh : current));
+      })
+      .catch(() => {});
   };
 
   const closeStory = () => {
@@ -108,19 +116,42 @@ export default function RoomPage() {
     try { window.localStorage.setItem(`ochi_room_story_seen_${roomKey}`, storySignature); } catch { /* storage unavailable */ }
   };
 
+  const likePendingRef = useRef(new Set());
+
+  const applyLikeToPost = (post, nextLiked, userId) => ({
+    ...post,
+    likes: Math.max(0, (post.likes || 0) + (nextLiked ? 1 : -1)),
+    likedBy: nextLiked
+      ? [...new Set([...(post.likedBy || []), userId].filter(Boolean))]
+      : (post.likedBy || []).filter((id) => id !== userId),
+  });
+
+  const syncLikedPost = (postId, serverPost) => {
+    setRoomData((current) => (current ? { ...current, posts: current.posts.map((post) => (post.id === postId ? serverPost : post)) } : current));
+    setTopPosts((current) => current.map((post) => (post.id === postId ? serverPost : post)));
+  };
+
   const likeFromStory = async (postId) => {
     if (!session.token) {
       navigate('/login');
       return null;
     }
+    if (likePendingRef.current.has(postId)) return null;
+    const userId = session.user?.id;
+    const target = topPosts.find((post) => post.id === postId) || posts.find((post) => post.id === postId);
+    const wasLiked = Boolean(target?.likedBy?.includes(userId));
+    likePendingRef.current.add(postId);
+    if (target) syncLikedPost(postId, applyLikeToPost(target, !wasLiked, userId));
     try {
       const result = await likeRoomPost(postId);
-      setTopPosts((current) => current.map((post) => (post.id === postId ? result.post : post)));
-      setRoomData((current) => (current ? { ...current, posts: current.posts.map((post) => (post.id === postId ? result.post : post)) } : current));
+      syncLikedPost(postId, result.post);
       return result.post;
     } catch {
-      setError('Unable to update the like.');
+      if (target) syncLikedPost(postId, target);
+      setError("Couldn't update the like. Tap to retry.");
       return null;
+    } finally {
+      likePendingRef.current.delete(postId);
     }
   };
 
@@ -174,11 +205,20 @@ export default function RoomPage() {
       navigate('/login');
       return;
     }
+    if (likePendingRef.current.has(postId)) return;
+    const userId = session.user?.id;
+    const target = posts.find((post) => post.id === postId);
+    const wasLiked = Boolean(target?.likedBy?.includes(userId));
+    likePendingRef.current.add(postId);
+    if (target) syncLikedPost(postId, applyLikeToPost(target, !wasLiked, userId));
     try {
       const result = await likeRoomPost(postId);
-      setRoomData((current) => ({ ...current, posts: current.posts.map((post) => post.id === postId ? result.post : post) }));
+      syncLikedPost(postId, result.post);
     } catch {
-      setError('Unable to update the like.');
+      if (target) syncLikedPost(postId, target);
+      setError("Couldn't update the like. Tap to retry.");
+    } finally {
+      likePendingRef.current.delete(postId);
     }
   };
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import RoomStoryRing from '../components/RoomStoryRing';
@@ -40,6 +40,8 @@ export default function RoomsPage() {
   const [seenSignatures, setSeenSignatures] = useState({});
   const [story, setStory] = useState(null);
   const [latestWinners, setLatestWinners] = useState(null); // null = loading, {} = done
+  const [activeWinner, setActiveWinner] = useState(0);
+  const winnersScrollRef = useRef(null);
   const session = getStoredSession();
 
   useEffect(() => {
@@ -147,14 +149,26 @@ export default function RoomsPage() {
   const prize = data?.contest?.prize ?? 7;
   const timeLeft = contestRemaining === null ? null : contestRemaining <= 0 ? 'Ended' : `${remainingLabel(contestRemaining)} left`;
 
+  const roomOrder = { 'dark-humor': 0, jokes: 1 };
   const winnersEntries = latestWinners
-    ? activeRooms.map((room) => ({ room, winner: latestWinners[room.key] })).filter((entry) => entry.winner)
+    ? activeRooms
+        .map((room) => ({ room, winner: latestWinners[room.key] }))
+        .filter((entry) => entry.winner)
+        .sort((a, b) => (roomOrder[a.room.key] ?? 99) - (roomOrder[b.room.key] ?? 99))
     : [];
   const showWinnersSection = latestWinners === null || winnersEntries.length > 0;
   const winnersLoading = latestWinners === null;
 
+  const handleWinnersScroll = () => {
+    const el = winnersScrollRef.current;
+    const card = el?.firstElementChild;
+    if (!el || !card || winnersEntries.length < 2) return;
+    const step = card.offsetWidth + 12;
+    setActiveWinner(Math.min(winnersEntries.length - 1, Math.max(0, Math.round(el.scrollLeft / step))));
+  };
+
   return (
-    <DashboardShell title="Rooms" subtitle="Weekly challenges, ranked posts, and community conversations" showSearch={false}>
+    <DashboardShell title="Rooms" subtitle="Weekly challenges, ranked posts, and community conversations" showSearch={false} showBack backTo="/home">
       <div className="mx-auto w-full max-w-[720px] pb-8">
         {error ? <p role="alert" className="mb-4 rounded-2xl border border-[var(--ochi-accent-30)] bg-[var(--ochi-accent-10)] px-4 py-3 text-sm text-[var(--ochi-accent-light)]">{error}</p> : null}
 
@@ -166,15 +180,31 @@ export default function RoomsPage() {
         {showWinnersSection ? (
           <section aria-label="Latest winners" className="mt-6">
             <h2 className="text-center text-sm font-black uppercase tracking-[0.18em] text-slate-400">Latest winners</h2>
-            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div
+              ref={winnersScrollRef}
+              onScroll={handleWinnersScroll}
+              className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
               {winnersLoading
                 ? activeRooms.map((room) => (
-                  <div key={room.key} className="h-[248px] animate-pulse rounded-[24px] border border-white/[0.08] bg-[#1b1c1f]" aria-hidden="true" />
+                  <div key={room.key} className="h-20 w-[85%] shrink-0 snap-start animate-pulse rounded-2xl border border-white/[0.08] bg-[#1b1c1f]" aria-hidden="true" />
                 ))
                 : winnersEntries.map(({ room, winner }) => (
-                  <LatestWinnerCard key={room.key} winner={winner} roomKey={room.key} roomLabel={room.label} />
+                  <div key={room.key} className="w-[85%] shrink-0 snap-start">
+                    <LatestWinnerCard winner={winner} roomKey={room.key} roomLabel={room.label} />
+                  </div>
                 ))}
             </div>
+            {!winnersLoading && winnersEntries.length > 1 ? (
+              <div className="mt-2 flex items-center justify-center gap-1.5" aria-hidden="true">
+                {winnersEntries.map((entry, index) => (
+                  <span
+                    key={entry.room.key}
+                    className={`h-1.5 rounded-full transition-all ${index === activeWinner ? 'w-4 bg-[var(--ochi-accent-light)]' : 'w-1.5 bg-white/20'}`}
+                  />
+                ))}
+              </div>
+            ) : null}
           </section>
         ) : null}
 

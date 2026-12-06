@@ -111,6 +111,7 @@ export default function DashboardShell({
   showSearch = true,
   showBack = false,
   backFallback = '/home',
+  backTo = '',
   searchPlaceholder = 'Search creators by name or username',
   chromeless = false,
 }) {
@@ -208,7 +209,7 @@ export default function DashboardShell({
               {showBack ? (
                 <button
                   type="button"
-                  onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(backFallback))}
+                  onClick={() => (backTo ? navigate(backTo) : window.history.length > 1 ? navigate(-1) : navigate(backFallback))}
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.08] text-slate-300 transition hover:bg-white/[0.06] hover:text-white focus:outline-none focus:ring-2 focus:ring-slate-300/30"
                   aria-label="Go back"
                   title="Go back"

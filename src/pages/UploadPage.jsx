@@ -146,21 +146,35 @@ const compressImageFile = (file) => new Promise((resolve, reject) => {
   image.src = sourceUrl;
 });
 
+const guessMimeFromName = (name) => {
+  const ext = String(name || '').split('.').pop()?.toLowerCase() || '';
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp'].includes(ext)) {
+    return `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+  }
+  if (['mp4', 'mov', 'webm', 'm4v', '3gp'].includes(ext)) {
+    return ext === 'mov' ? 'video/quicktime' : `video/${ext}`;
+  }
+  return '';
+};
+
+const fileMimeType = (file) => file?.type || guessMimeFromName(file?.name);
+
 function UploadPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const videoRef = useRef(null);
   const previewVideoRef = useRef(null);
   const fileInputRef = useRef(null);
-  const photoInputRef = useRef(null);
   const canvasRef = useRef(null);
+  const publishInFlightRef = useRef(false);
+  const previewUrlRef = useRef('');
+  const mediaFileRef = useRef(null);
   const recorderRef = useRef(null);
   const cameraRequestRef = useRef(0);
   const draftHydratedRef = useRef(false);
 
   const [activeTab, setActiveTab] = useState('video');
-  const [screen, setScreen] = useState('camera');
-  const [sourcePickerOpen, setSourcePickerOpen] = useState(() => searchParams.get('mode') !== 'live');
+  const [screen, setScreen] = useState('gallery');
   const [stream, setStream] = useState(null);
   const [cameraFacing, setCameraFacing] = useState('user');
   const [cameraLoading, setCameraLoading] = useState(false);
@@ -221,7 +235,7 @@ function UploadPage() {
         setAllowComments(draft.allowComments !== false);
         setPreviewUrl('');
         setPreviewType('video');
-        setScreen('camera');
+        setScreen('gallery');
         if (draft.caption) setStatus('Draft details restored. No file is preselected.');
         if (fileInputRef.current) fileInputRef.current.value = '';
       })
@@ -255,6 +269,16 @@ function UploadPage() {
     }, 500);
     return () => window.clearTimeout(timeoutId);
   }, [allowComments, caption, draftReady, draftUserId, isLiveMode, previewType, previewUrl, privacy, uploading]);
+
+  /* Revoke preview object URLs when replaced or on unmount */
+  useEffect(() => {
+    previewUrlRef.current = previewUrl;
+    return () => {
+      if (previewUrlRef.current?.startsWith('blob:')) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+    };
+  }, [previewUrl]);
 
   useEffect(() => {
     const handleOnline = () => setNetworkOnline(true);
@@ -302,11 +326,11 @@ function UploadPage() {
   }, [stream]);
 
   useEffect(() => {
-    if ((screen === 'camera' || screen === 'live') && activeTab !== 'gallery' && !sourcePickerOpen) {
+    if ((screen === 'camera' || screen === 'live') && activeTab !== 'gallery') {
       openCamera(activeTab === 'live' ? 'video' : activeTab);
     }
     return stopCamera;
-  }, [screen, activeTab, sourcePickerOpen]);
+  }, [screen, activeTab]);
 
   useEffect(() => {
     if (!liveStarted) {
@@ -466,24 +490,22 @@ function UploadPage() {
     await openCamera(activeTab, nextFacing);
   };
 
+  const openFilePicker = () => {
+    const input = fileInputRef.current;
+    if (!input) return;
+    input.value = '';
+    input.click();
+  };
+
   const handleOption = (key) => {
     setActiveTab(key);
     if (key === 'gallery') {
-      setSourcePickerOpen(false);
       setScreen('gallery');
-      fileInputRef.current?.click();
+      openFilePicker();
       return;
     }
     setScreen('camera');
-    setSourcePickerOpen(false);
     setStatus('Ready to capture.');
-  };
-
-  const choosePhotoLibrary = () => {
-    setActiveTab('gallery');
-    setScreen('gallery');
-    setSourcePickerOpen(false);
-    photoInputRef.current?.click();
   };
 
   const prepareLiveRoom = async () => {
@@ -597,6 +619,7 @@ function UploadPage() {
     const context = canvas.getContext('2d');
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    mediaFileRef.current = null;
     setPreviewType('photo');
     setPreviewUrl(dataUrl);
     setScreen('preview');
@@ -638,6 +661,7 @@ function UploadPage() {
       const recordedType = recorder.mimeType || mimeType || 'video/webm';
       const blob = new Blob(chunks, { type: recordedType });
       const url = URL.createObjectURL(blob);
+      mediaFileRef.current = null;
       setPreviewUrl(url);
       setPreviewType('video');
       setScreen('preview');
@@ -668,14 +692,16 @@ function UploadPage() {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
+      const mime = fileMimeType(file);
+      if (!mime.startsWith('image/') && !mime.startsWith('video/')) {
         setStatus('Choose an image or video file.');
         return;
       }
-      const preparedFile = file.type.startsWith('image/') ? await compressImageFile(file) : file;
+      const preparedFile = mime.startsWith('image/') && !/heic|heif/.test(mime) ? await compressImageFile(file) : file;
       const url = URL.createObjectURL(preparedFile);
+      mediaFileRef.current = preparedFile;
       setPreviewUrl(url);
-      setPreviewType(preparedFile.type.startsWith('image/') ? 'photo' : 'video');
+      setPreviewType(mime.startsWith('image/') ? 'photo' : 'video');
       setScreen('preview');
       setStatus('Selected from your device.');
     } catch (error) {
@@ -692,14 +718,16 @@ function UploadPage() {
     const file = event.dataTransfer?.files?.[0];
     if (!file) return;
     try {
-      if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
+      const mime = fileMimeType(file);
+      if (!mime.startsWith('image/') && !mime.startsWith('video/')) {
         setStatus('Choose an image or video file.');
         return;
       }
-      const preparedFile = file.type.startsWith('image/') ? await compressImageFile(file) : file;
+      const preparedFile = mime.startsWith('image/') && !/heic|heif/.test(mime) ? await compressImageFile(file) : file;
       const url = URL.createObjectURL(preparedFile);
+      mediaFileRef.current = preparedFile;
       setPreviewUrl(url);
-      setPreviewType(preparedFile.type.startsWith('image/') ? 'photo' : 'video');
+      setPreviewType(mime.startsWith('image/') ? 'photo' : 'video');
       setScreen('preview');
       setStatus('Selected from your device.');
     } catch (error) {
@@ -708,11 +736,13 @@ function UploadPage() {
   };
 
   const handlePublish = async () => {
+    if (publishInFlightRef.current || uploading) return;
     if (!previewUrl) {
       setStatus('Capture or select media first.');
       return;
     }
 
+    publishInFlightRef.current = true;
     setUploading(true);
     setProgress(0);
     setStatus('Preparing your post...');
@@ -720,8 +750,19 @@ function UploadPage() {
     try {
         let mediaUrlToSend = previewUrl;
         let thumbnailUrlToSend = previewUrl;
-        // If preview is a blob/data URL, upload the file first to get a persistent URL.
-        if (previewUrl.startsWith('blob:') || previewUrl.startsWith('data:')) {
+        // Picked files upload directly so the original name and MIME type
+        // (e.g. iPhone .mov, HEIC) reach the server. Camera recordings and
+        // photos are blobs/data URLs, so they go through the blob path.
+        if (mediaFileRef.current) {
+          const form = new FormData();
+          form.append('file', mediaFileRef.current);
+          setStatus('Uploading media...');
+          const uploadResp = await uploadVideoFile(form, (event) => {
+            if (event.total) setProgress(Math.round((event.loaded / event.total) * 100));
+          });
+          mediaUrlToSend = uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
+          thumbnailUrlToSend = uploadResp.thumbnailUrl || uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
+        } else if (previewUrl.startsWith('blob:') || previewUrl.startsWith('data:')) {
           const blob = await (await fetch(previewUrl)).blob();
           const ext = (blob.type && blob.type.split('/')[1]) || 'webm';
           const file = new File([blob], `upload_${Date.now()}.${ext}`, { type: blob.type || 'video/webm' });
@@ -749,18 +790,19 @@ function UploadPage() {
         });
       setStatus('Posted successfully. Your post is on your stage.');
       setPreviewUrl('');
+      mediaFileRef.current = null;
       setCaption('');
       clearUploadDraft(draftUserId).catch((error) => {
         setStatus(`Posted successfully, but this device could not clear the saved draft: ${error?.message || 'storage error'}`);
       });
-      setScreen('camera');
+      setScreen('gallery');
       setActiveTab('video');
       const publishedPostId = publishResponse.upload?.id || publishResponse.upload?._id;
-      setSourcePickerOpen(false);
       navigate('/home', { state: publishedPostId ? { publishedPostId: String(publishedPostId) } : undefined });
-    } catch (error) {
-      setStatus(error?.response?.data?.message || 'Upload failed.');
+    } catch {
+      setStatus("Couldn't upload. Tap to retry.");
     } finally {
+      publishInFlightRef.current = false;
       setUploading(false);
       setProgress(0);
     }
@@ -768,11 +810,10 @@ function UploadPage() {
 
   const resetToCamera = () => {
     setPreviewUrl('');
+    mediaFileRef.current = null;
     setCaption('');
     if (fileInputRef.current) fileInputRef.current.value = '';
-    if (photoInputRef.current) photoInputRef.current.value = '';
-    setSourcePickerOpen(false);
-    setScreen('camera');
+    setScreen('gallery');
     setActiveTab('video');
     setStatus('Ready to capture.');
   };
@@ -807,23 +848,24 @@ function UploadPage() {
         .up-scroll::-webkit-scrollbar { width: 6px; }
         .up-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 99px; }
         @media (max-width: 767px) {
-          .up-mobile-stage { height: calc(100dvh - 220px); min-height: 280px; }
-          .up-capture-stage { height: calc(100dvh - 220px); }
+          .up-mobile-stage { height: 36dvh; min-height: 200px; max-height: 40dvh; }
+          .up-capture-stage { height: 36dvh; }
           .up-scroll {
             position: relative !important;
             inset: auto !important;
             left: auto !important;
             right: auto !important;
             bottom: auto !important;
-            max-height: min(38vh, 360px);
-            margin-top: 10px;
-            border-radius: 24px 24px 0 0;
+            max-height: min(46dvh, 400px);
+            margin-top: 8px;
+            padding-top: 8px;
+            border-radius: 18px 18px 0 0;
             border-color: rgba(255,255,255,0.12);
             background: rgba(15,23,42,0.96);
           }
           .up-mobile-stage {
-            min-height: 40vh;
-            max-height: 50vh;
+            min-height: 180px;
+            max-height: 42dvh;
           }
           .up-capture-stage {
             min-height: 0;
@@ -844,7 +886,7 @@ function UploadPage() {
         }
       `}</style>
 
-      <div className={`${sourcePickerOpen ? 'hidden' : 'fixed'} inset-0 z-50 flex flex-col overflow-hidden bg-[var(--ochi-bg)] text-[var(--ochi-text)]`}>
+      <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[var(--ochi-bg)] text-[var(--ochi-text)]">
         {/* ambient depth */}
         <div className="pointer-events-none absolute inset-0 opacity-80">
           <div className="absolute -left-24 top-[-10%] h-72 w-72 rounded-full bg-[var(--ochi-accent-10)] blur-3xl" />
@@ -852,7 +894,7 @@ function UploadPage() {
         </div>
 
         {/* ---------------- Header ---------------- */}
-        <header className="relative z-10 flex shrink-0 items-center gap-3 border-b border-white/[0.07] bg-[var(--ochi-bg)]/95 px-3 py-3 backdrop-blur-xl sm:gap-4 sm:px-6 sm:py-3.5">
+        <header className="relative z-10 flex shrink-0 items-center gap-3 border-b border-white/[0.07] bg-[var(--ochi-bg)]/95 px-3 py-2 backdrop-blur-xl sm:gap-4 sm:px-6 sm:py-2.5">
           <button
             type="button"
             onClick={() => {
@@ -1002,30 +1044,35 @@ function UploadPage() {
             )}
 
             {screen === 'gallery' && !previewUrl && (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="up-stage-in flex h-full w-full flex-col items-center justify-center gap-5 bg-[#101115] px-6 text-center transition hover:bg-[#15171c]"
-              >
-                <span
-                  className={`inline-flex h-20 w-20 items-center justify-center rounded-3xl border border-dashed transition-all duration-300 ${
-                    dragging ? 'scale-105 border-[var(--ochi-accent-light)] bg-[var(--ochi-accent-15)] text-white' : 'border-white/20 bg-white/5 text-slate-300'
-                  }`}
+              <div className="up-stage-in flex h-full w-full flex-col items-center justify-center gap-4 bg-[#101115] px-6 text-center">
+                <button
+                  type="button"
+                  onClick={openFilePicker}
+                  className="flex flex-col items-center gap-4 transition hover:opacity-90"
                 >
-                  <UploadCloudIcon className="h-8 w-8" />
-                </span>
-                <span className="space-y-1.5">
-                  <span className="block text-base font-semibold text-white">
-                    {dragging ? 'Drop to upload' : 'Select a file to upload'}
+                  <span
+                    className={`inline-flex h-16 w-16 items-center justify-center rounded-3xl border border-dashed transition-all duration-300 ${
+                      dragging ? 'scale-105 border-[var(--ochi-accent-light)] bg-[var(--ochi-accent-15)] text-white' : 'border-white/20 bg-white/5 text-slate-300'
+                    }`}
+                  >
+                    <UploadCloudIcon className="h-7 w-7" />
                   </span>
-                  <span className="block text-sm text-slate-400">Or drag and drop it here</span>
-                </span>
-                <span className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-500">
-                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">MP4 · MOV · WEBM</span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">JPG · PNG</span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">Up to 10 min</span>
-                </span>
-              </button>
+                  <span className="space-y-1">
+                    <span className="block text-sm font-semibold text-white">
+                      {dragging ? 'Drop to upload' : 'Select a photo or video'}
+                    </span>
+                    <span className="block text-xs text-slate-400">Or drag and drop it here</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOption('video')}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-xs font-semibold text-slate-200 transition hover:bg-white/10 hover:text-white"
+                >
+                  <VideoIcon className="h-4 w-4" />
+                  Take a photo or video
+                </button>
+              </div>
             )}
 
             {/* drag overlay */}
@@ -1071,10 +1118,10 @@ function UploadPage() {
               {screen === 'preview' ? (
                 <div key="p-preview" className="space-y-3">
                   {/* caption */}
-                  <div className="up-rise rounded-[20px] border border-white/[0.07] bg-[var(--ochi-surface-raised)] p-4 sm:p-5">
+                  <div className="up-rise rounded-[20px] border border-white/[0.07] bg-[var(--ochi-surface-raised)] p-3">
                     <div className="flex items-start justify-between gap-4">
                       <div>
-                        <p className="text-[15px] font-bold text-white">Caption</p>
+                        <p className="text-sm font-bold text-white">Caption</p>
                         <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">
                           Add context or start a conversation.
                         </p>
@@ -1119,10 +1166,10 @@ function UploadPage() {
                   </div>
 
                   {/* audience */}
-                  <div className="up-rise up-d1 rounded-[20px] border border-white/[0.07] bg-[var(--ochi-surface-raised)] p-4 sm:p-5">
+                  <div className="up-rise up-d1 rounded-[20px] border border-white/[0.07] bg-[var(--ochi-surface-raised)] p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="text-[15px] font-bold text-white">Audience</p>
+                        <p className="text-sm font-bold text-white">Audience</p>
                         <p className="mt-1 text-xs text-slate-500">Choose your audience and interactions.</p>
                       </div>
                     </div>
@@ -1136,7 +1183,7 @@ function UploadPage() {
                             type="button"
                             aria-pressed={active}
                             onClick={() => setPrivacy(opt.key)}
-                            className={`flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] ${
+                            className={`flex min-h-[56px] flex-col items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] ${
                               active ? 'bg-[var(--ochi-accent)] text-white' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
                             }`}
                           >
@@ -1180,7 +1227,7 @@ function UploadPage() {
                 </div>
               ) : screen === 'live' ? (
                 <>
-                <div key="p-live" className={`up-rise rounded-[22px] border border-white/[0.07] bg-[var(--ochi-surface-raised)] p-4 sm:p-5 ${liveStarted ? 'hidden' : 'space-y-3'}`}>
+                <div key="p-live" className={`up-rise rounded-[22px] border border-white/[0.07] bg-[var(--ochi-surface-raised)] p-3 ${liveStarted ? 'hidden' : 'space-y-3'}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-white">Live room setup</p>
@@ -1267,7 +1314,7 @@ function UploadPage() {
                     </div>
                     <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center justify-between gap-3 rounded-2xl border border-white/15 bg-slate-950/80 p-2.5 shadow-[0_18px_50px_rgba(2,6,23,0.5)] backdrop-blur-xl lg:mx-0 lg:max-w-none">
                       <div className="flex min-w-0 items-center gap-2.5 px-2">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ochi-accent-15)] text-[var(--ochi-accent-light)]">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--ochi-accent-15)] text-[var(--ochi-accent-light)]">
                           <UsersIcon className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
@@ -1302,14 +1349,14 @@ function UploadPage() {
                 ) : null}
                 </>
               ) : screen === 'gallery' ? (
-                <div key="p-gallery" className="up-rise space-y-4 rounded-[22px] border border-white/[0.07] bg-[var(--ochi-surface-raised)] p-4 sm:p-5">
+                <div key="p-gallery" className="up-rise space-y-4 rounded-[22px] border border-white/[0.07] bg-[var(--ochi-surface-raised)] p-3">
                   <div>
                     <p className="text-base font-semibold text-white">Bring your moment to the stage</p>
                     <p className="mt-1.5 text-sm leading-relaxed text-slate-400">Choose a photo or video from your device, or drop it on the preview.</p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
+                    onClick={openFilePicker}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                   >
                     <UploadCloudIcon className="h-4 w-4" />
@@ -1328,7 +1375,7 @@ function UploadPage() {
                 <div key="p-camera" className="up-rise rounded-t-[22px] border border-white/[0.07] bg-[var(--ochi-surface-raised)] px-4 py-3 sm:rounded-[22px] sm:p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[15px] font-bold text-white">
+                      <p className="text-sm font-bold text-white">
                         {activeTab === 'photo' ? 'Capture a photo' : recording ? 'You’re recording' : 'Capture a video'}
                       </p>
                       <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
@@ -1350,7 +1397,7 @@ function UploadPage() {
                       type="button"
                       onClick={() => handleOption('gallery')}
                       aria-label="Open gallery"
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                     >
                       <GalleryIcon className="h-5 w-5" />
                     </button>
@@ -1374,7 +1421,7 @@ function UploadPage() {
                       type="button"
                       onClick={() => handleOption(activeTab === 'photo' ? 'video' : 'photo')}
                       aria-label="Switch capture mode"
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                     >
                       <RetakeIcon className="h-5 w-5" />
                     </button>
@@ -1394,36 +1441,6 @@ function UploadPage() {
         </main>
       </div>
 
-      {sourcePickerOpen ? (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[var(--ochi-bg)] p-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] sm:items-center sm:p-6">
-          <section role="dialog" aria-modal="true" aria-labelledby="upload-source-title" className="w-full max-w-md rounded-[28px] border border-white/10 bg-[var(--ochi-surface-raised)] p-5 shadow-2xl sm:p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="ochi-kicker">New post</p>
-                <h2 id="upload-source-title" className="mt-2 text-xl font-semibold text-white">Choose how to add media</h2>
-              </div>
-              <button type="button" onClick={() => navigate(-1)} aria-label="Close upload" className="rounded-full border border-white/10 p-2 text-slate-300 transition hover:bg-white/5 hover:text-white">
-                <CloseIcon className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-5 grid gap-2">
-              <button type="button" onClick={choosePhotoLibrary} className="flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.035] px-4 text-left text-sm font-semibold text-white transition hover:border-white/20 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)]">
-                <GalleryIcon className="h-5 w-5 text-[var(--ochi-accent-light)]" />
-                Photo library
-              </button>
-              <button type="button" onClick={() => handleOption('video')} className="flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.035] px-4 text-left text-sm font-semibold text-white transition hover:border-white/20 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)]">
-                <VideoIcon className="h-5 w-5 text-[var(--ochi-accent-light)]" />
-                Take a photo or video
-              </button>
-              <button type="button" onClick={() => handleOption('gallery')} className="flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.035] px-4 text-left text-sm font-semibold text-white transition hover:border-white/20 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)]">
-                <UploadCloudIcon className="h-5 w-5 text-[var(--ochi-accent-light)]" />
-                Choose file
-              </button>
-            </div>
-          </section>
-        </div>
-      ) : null}
-      <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
       <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileChange} />
       <canvas ref={canvasRef} className="hidden" />
     </DashboardShell>

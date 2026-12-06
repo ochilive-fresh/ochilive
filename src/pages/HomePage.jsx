@@ -1,4 +1,4 @@
-﻿import { memo, useEffect, useMemo, useRef, useState } from 'react';
+﻿import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import {
@@ -315,6 +315,9 @@ function HomePage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState('for_you');
+  const segmentNavRef = useRef(null);
+  const segmentButtonRefs = useRef({});
+  const [segmentBox, setSegmentBox] = useState({ left: 0, width: 0 });
 
   // If the Live tab is hidden, never let the feed stay on it.
   useEffect(() => {
@@ -455,10 +458,15 @@ function HomePage() {
 
   const isPostSeen = (post) => Boolean(post?.seen) || getLocalSeenIds().has(String(post?.id));
 
-  const orderFeedPosts = (items) => [
-    ...items.filter((post) => !isPostSeen(post)),
-    ...items.filter((post) => isPostSeen(post)),
-  ];
+  const orderFeedPosts = (items) => {
+    const regular = items.filter((post) => !post?.isRoomPost);
+    const orderedRegular = [
+      ...regular.filter((post) => !isPostSeen(post)),
+      ...regular.filter((post) => isPostSeen(post)),
+    ];
+    let index = 0;
+    return items.map((post) => (post?.isRoomPost ? post : orderedRegular[index++]));
+  };
 
   const markPostSeen = (id) => {
     const postId = String(id);
@@ -876,6 +884,26 @@ function HomePage() {
     setActiveTab(tabKey);
   };
 
+  useLayoutEffect(() => {
+    const measure = () => {
+      const nav = segmentNavRef.current;
+      const button = segmentButtonRefs.current[activeTab];
+      if (!nav || !button) return;
+      const navRect = nav.getBoundingClientRect();
+      const buttonRect = button.getBoundingClientRect();
+      setSegmentBox({
+        left: buttonRect.left - navRect.left - nav.clientLeft,
+        width: buttonRect.width,
+      });
+    };
+    measure();
+    const nav = segmentNavRef.current;
+    if (!nav || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [activeTab, videoId]);
+
   const handleOpenLive = (video) => {
     if (!getStoredSession().token) {
       requireAccount('watch and join live streams');
@@ -1283,56 +1311,56 @@ function HomePage() {
     }
   };
 
-  const uploadHeaderButton = getStoredSession().token ? (
-    <button
-      type="button"
-      onClick={() => navigate('/upload')}
-      aria-label="Create a post"
-      className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-[var(--ochi-accent-strong)] text-white transition hover:bg-[var(--ochi-accent)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
-    >
-      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] sm:h-5 sm:w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-      <span className="hidden text-sm font-semibold sm:inline">Upload</span>
-    </button>
-  ) : (
-    <button
-      type="button"
-      onClick={() => requireAccount('create and share posts')}
-      aria-label="Sign up to create a post"
-      className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-[var(--ochi-accent-strong)] text-white transition hover:bg-[var(--ochi-accent)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
-    >
-      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] sm:h-5 sm:w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-      <span className="hidden text-sm font-semibold sm:inline">Upload</span>
-    </button>
-  );
+  const segmentItems = [
+    { key: 'post', label: 'Post' },
+    ...homeTabs,
+    { key: 'rooms', label: 'Rooms' },
+  ];
+
+  const handleSegmentSelect = (key) => {
+    if (key === 'post') {
+      if (getStoredSession().token) navigate('/upload');
+      else requireAccount('create and share posts');
+      return;
+    }
+    if (key === 'rooms') {
+      pauseAllVideos();
+      try { sessionStorage.setItem('ochi-feed-scroll-restore', String(window.scrollY)); } catch { /* storage unavailable */ }
+      navigate('/rooms');
+      return;
+    }
+    handleSelectTab(key);
+  };
 
   const homeHeaderAction = !videoId ? (
-    <div className="flex items-center gap-1.5">
-      {uploadHeaderButton}
-      <nav aria-label="Dashboard navigation" className="flex items-center gap-1">
-        {homeTabs.map((tab) => (
+    <nav
+      ref={segmentNavRef}
+      aria-label="Feed navigation"
+      className="relative flex items-center rounded-full border border-white/[0.08] bg-white/[0.04] p-1"
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1 bottom-1 rounded-full bg-[var(--ochi-accent-15)] transition-[left,width] duration-200 ease-out"
+        style={{ left: segmentBox.left, width: segmentBox.width }}
+      />
+      {segmentItems.map((item) => {
+        const isActive = item.key === activeTab;
+        return (
           <button
-            key={tab.key}
+            key={item.key}
+            ref={(element) => { segmentButtonRefs.current[item.key] = element; }}
             type="button"
-            onClick={() => handleSelectTab(tab.key)}
-            aria-current={activeTab === tab.key ? 'page' : undefined}
-            className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-semibold leading-none transition sm:px-3 sm:text-[14pt] sm:font-bold ${
-              activeTab === tab.key
-                ? 'bg-[var(--ochi-accent-15)] text-white'
-                : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
+            onClick={() => handleSegmentSelect(item.key)}
+            aria-current={isActive ? 'page' : undefined}
+            className={`relative z-10 inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold leading-5 transition-colors duration-150 ${
+              isActive ? 'text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
-            {tab.label}
+            {item.label}
           </button>
-        ))}
-        <button
-          type="button"
-          onClick={() => navigate('/rooms')}
-          className="shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-semibold leading-none text-slate-400 transition hover:bg-white/[0.05] hover:text-white sm:px-3 sm:text-[14pt] sm:font-bold"
-        >
-          Rooms
-        </button>
-      </nav>
-    </div>
+        );
+      })}
+    </nav>
   ) : null;
 
   const updateMediaAspect = (id, width, height) => {

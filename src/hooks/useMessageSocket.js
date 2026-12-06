@@ -1,9 +1,20 @@
 import { useEffect, useRef, useCallback } from 'react';
 import io from 'socket.io-client';
 
+const readStoredUserId = () => {
+  try {
+    const storedUser = sessionStorage.getItem('ochi_user') || localStorage.getItem('ochi_user');
+    return storedUser ? JSON.parse(storedUser)?.id || null : null;
+  } catch {
+    return null;
+  }
+};
+
 export const useMessageSocket = (conversationId, callbacks = {}) => {
   const socketRef = useRef(null);
   const connectedRef = useRef(false);
+  const callbacksRef = useRef(callbacks);
+  callbacksRef.current = callbacks;
 
   useEffect(() => {
     if (!conversationId) return;
@@ -24,62 +35,44 @@ export const useMessageSocket = (conversationId, callbacks = {}) => {
 
     const socket = socketRef.current;
 
-    // Connection event
-    socket.on('connect', () => {
+    const onConnect = () => {
       connectedRef.current = true;
-      console.log('Socket connected for messaging');
-      // Join conversation room
       socket.emit('message:join-conversation', { conversationId });
-    });
-
-    // Listen for new messages
-    socket.on('message:received', (data) => {
-      if (callbacks.onMessageReceived) {
-        callbacks.onMessageReceived(data.message);
-      }
-    });
-
-    // Listen for typing indicators
-    socket.on('message:user-typing', (data) => {
-      if (callbacks.onTypingIndicator) {
-        callbacks.onTypingIndicator(data);
-      }
-    });
-
-    // Listen for reactions
-    socket.on('message:reaction-added', (data) => {
-      if (callbacks.onReactionAdded) {
-        callbacks.onReactionAdded(data);
-      }
-    });
-
-    // Listen for read receipts
-    socket.on('message:marked-read', (data) => {
-      if (callbacks.onMessageRead) {
-        callbacks.onMessageRead(data);
-      }
-    });
-
-    // Disconnection event
-    socket.on('disconnect', () => {
+    };
+    const onDisconnect = () => {
       connectedRef.current = false;
-      console.log('Socket disconnected from messaging');
-    });
+    };
+    const onMessageReceived = (data) => callbacksRef.current.onMessageReceived?.(data?.message ?? data);
+    const onTyping = (data) => callbacksRef.current.onTypingIndicator?.(data);
+    const onReaction = (data) => callbacksRef.current.onReactionAdded?.(data);
+    const onRead = (data) => callbacksRef.current.onMessageRead?.(data);
+
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('message:received', onMessageReceived);
+    socket.on('message:user-typing', onTyping);
+    socket.on('message:reaction-added', onReaction);
+    socket.on('message:marked-read', onRead);
+
+    if (socket.connected) onConnect();
 
     return () => {
-      if (socket) {
-        socket.emit('message:leave-conversation', { conversationId });
-      }
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('message:received', onMessageReceived);
+      socket.off('message:user-typing', onTyping);
+      socket.off('message:reaction-added', onReaction);
+      socket.off('message:marked-read', onRead);
+      socket.emit('message:leave-conversation', { conversationId });
     };
-  }, [conversationId, callbacks]);
+  }, [conversationId]);
 
   // Send typing indicator
   const sendTypingIndicator = useCallback((isTyping) => {
     if (socketRef.current && connectedRef.current) {
-      const storedUser = sessionStorage.getItem('ochi_user') || localStorage.getItem('ochi_user');
       socketRef.current.emit('message:typing', {
         conversationId,
-        userId: storedUser ? JSON.parse(storedUser).id : null,
+        userId: readStoredUserId(),
         isTyping,
       });
     }
@@ -98,12 +91,11 @@ export const useMessageSocket = (conversationId, callbacks = {}) => {
   // Send reaction
   const sendReaction = useCallback((messageId, emoji) => {
     if (socketRef.current && connectedRef.current) {
-      const storedUser = sessionStorage.getItem('ochi_user') || localStorage.getItem('ochi_user');
       socketRef.current.emit('message:reaction', {
         conversationId,
         messageId,
         emoji,
-        userId: storedUser ? JSON.parse(storedUser).id : null,
+        userId: readStoredUserId(),
       });
     }
   }, [conversationId]);
@@ -111,11 +103,10 @@ export const useMessageSocket = (conversationId, callbacks = {}) => {
   // Send read receipt
   const sendReadReceipt = useCallback((messageId) => {
     if (socketRef.current && connectedRef.current) {
-      const storedUser = sessionStorage.getItem('ochi_user') || localStorage.getItem('ochi_user');
       socketRef.current.emit('message:read', {
         conversationId,
         messageId,
-        userId: storedUser ? JSON.parse(storedUser).id : null,
+        userId: readStoredUserId(),
       });
     }
   }, [conversationId]);

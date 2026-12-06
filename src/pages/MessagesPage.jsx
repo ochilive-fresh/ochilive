@@ -5,6 +5,7 @@ import { getProfileSummary, uploadVideoFile } from '../api/dashboardApi';
 import { messageApi } from '../api/messageApi';
 import { useMessageSocket } from '../hooks/useMessageSocket';
 import UserLink from '../components/UserLink';
+import { getStoredSession } from '../utils/session';
 
 const TABS = [
   { id: 'messages', label: 'Inbox', icon: 'messages', count: 0 },
@@ -354,14 +355,8 @@ function MessagesPage() {
   const fileInputRef = useRef(null);
   const textareaRef = useRef(null);
 
-  // Get session user
-  const sessionUser = (() => {
-    try {
-      return JSON.parse(sessionStorage.getItem('ochi_user') || '{}');
-    } catch {
-      return {};
-    }
-  })();
+  // Get session user (localStorage first, sessionStorage fallback)
+  const sessionUser = getStoredSession().user || {};
 
   // WebSocket integration
   const { sendTypingIndicator, sendReaction, sendReadReceipt } = useMessageSocket(
@@ -388,6 +383,15 @@ function MessagesPage() {
             msg._id === data.messageId ? { ...msg, isRead: true, readAt: data.readAt } : msg
           )
         );
+      },
+      onMessageReceived: (incoming) => {
+        if (!incoming) return;
+        const normalized = { ...incoming, _id: incoming._id || incoming.id };
+        if (!normalized._id) return;
+        setMessages((prev) => {
+          if (prev.some((msg) => msg._id === normalized._id)) return prev;
+          return [...prev, { ...normalized, pending: false, failed: false }];
+        });
       },
     }
   );
@@ -560,8 +564,16 @@ function MessagesPage() {
       setChatLoading(true);
       try {
         const data = await messageApi.getMessages(selectedConversation.conversationId);
-        const list = data.data || [];
-        setMessages(list);
+        const list = (data.data || []).map((msg) => ({ ...msg, _id: msg._id || msg.id }));
+        setMessages((current) => {
+          const serverIds = new Set(list.map((msg) => msg._id));
+          const localOnly = current.filter((msg) =>
+            String(msg._id || '').startsWith('pending-')
+            && !serverIds.has(msg._serverId)
+            && !(msg._serverId && list.some((serverMsg) => serverMsg._id === msg._serverId))
+          );
+          return [...list, ...localOnly];
+        });
         stickToBottomRef.current = true;
         setUnreadBelow(0);
 
@@ -624,21 +636,24 @@ function MessagesPage() {
       }
 
       const nextConversationId = response.data?.conversationId || selectedConversation?.conversationId;
-      const nextConversation = nextConversationId
-        ? { conversationId: nextConversationId, otherUser: receiver, isAccepted: true }
-        : { conversationId: null, otherUser: receiver, isAccepted: true };
-
-      setSelectedConversation(nextConversation);
+      // Keep the same conversation object when the id is unchanged so the
+      // message-list effect does not refetch after every send.
+      setSelectedConversation((current) => (
+        nextConversationId && current?.conversationId === nextConversationId
+          ? current
+          : { conversationId: nextConversationId, otherUser: receiver, isAccepted: true }
+      ));
       setDirectMessageTarget(null);
       setSearchParams({});
       sendTypingIndicator(false);
 
-      if (nextConversationId) {
-        const data = await messageApi.getMessages(nextConversationId);
-        setMessages(data.data || []);
-      } else {
-        setMessages((current) => current.filter((msg) => msg._id !== tempId));
-      }
+      // Mark the optimistic bubble as sent in place — no list refetch.
+      const serverMessageId = response?.data?.messageId;
+      setMessages((current) => current.map((msg) => (
+        msg._id === tempId
+          ? { ...msg, pending: false, failed: false, _serverId: serverMessageId || msg._serverId || null }
+          : msg
+      )));
 
       const list = await messageApi.getConversations(activeTab);
       setConversations(list.data || []);
@@ -762,7 +777,7 @@ function MessagesPage() {
       // Update local state
       if (selectedConversation?.conversationId) {
         const data = await messageApi.getMessages(selectedConversation.conversationId);
-        setMessages(data.data || []);
+        setMessages((data.data || []).map((msg) => ({ ...msg, _id: msg._id || msg.id })));
       }
     } catch (error) {
       console.error('Error adding reaction:', error);
@@ -1009,7 +1024,7 @@ function MessagesPage() {
                     onScroll={handleListScroll}
                     className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-5"
                   >
-                    {chatLoading ? (
+                    {chatLoading || !sessionUser?.id ? (
                       <div className="space-y-3 pt-2">
                         {[1, 2, 3].map((i) => (
                           <div key={i} className="ml-auto h-10 w-2/3 animate-pulse rounded-2xl bg-white/[0.05]" />
