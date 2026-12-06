@@ -1,0 +1,213 @@
+import { useCallback, useEffect, useRef } from 'react';
+
+const safePause = (el) => {
+  try { el.pause(); } catch { /* ignore */ }
+};
+
+export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
+  const videosRef = useRef(new Map());
+  const postsRef = useRef(new Map());
+  const playGuardRef = useRef(new Map());
+  const activeIdRef = useRef(null);
+  const observerRef = useRef(null);
+  const getMutedRef = useRef(getMuted);
+  const onActiveChangeRef = useRef(onActiveChange);
+  getMutedRef.current = getMuted;
+  onActiveChangeRef.current = onActiveChange;
+
+  const playElement = useCallback((id) => {
+    const el = videosRef.current.get(String(id));
+    if (!el) return;
+    el.muted = Boolean(getMutedRef.current?.());
+    el.play().then(() => {
+      if (activeIdRef.current !== String(id)) safePause(el);
+    }).catch(() => {
+      if (activeIdRef.current !== String(id)) return;
+      if (!el.muted) {
+        el.muted = true;
+        el.play().catch(() => undefined);
+      }
+    });
+  }, []);
+
+  const setActive = useCallback((id) => {
+    const nextId = id == null ? null : String(id);
+    const prevId = activeIdRef.current;
+    if (nextId === prevId) {
+      if (nextId) playElement(nextId);
+      return;
+    }
+    activeIdRef.current = nextId;
+    videosRef.current.forEach((el, key) => {
+      if (key === nextId) return;
+      safePause(el);
+      try { el.currentTime = 0; } catch { /* ignore */ }
+      el.muted = true;
+      el.preload = 'metadata';
+    });
+    const activeEl = nextId ? videosRef.current.get(nextId) : null;
+    if (activeEl) activeEl.preload = 'auto';
+    if (nextId) playElement(nextId);
+    onActiveChangeRef.current?.(nextId, prevId);
+    if (import.meta.env.DEV) {
+      window.setTimeout(() => {
+        const playing = [...videosRef.current.values()].filter((el) => el && !el.paused && !el.ended).length;
+        console.debug('[feed-playback] active=%s playing=%d', nextId, playing);
+      }, 80);
+    }
+  }, [playElement]);
+
+  const registerVideo = useCallback((id, el) => {
+    const key = String(id);
+    if (videosRef.current.get(key) === el) return;
+    const guard = playGuardRef.current.get(key);
+    if (guard) {
+      const old = videosRef.current.get(key);
+      if (old && old !== el) old.removeEventListener('play', guard.fn);
+    }
+    if (!el) {
+      const existing = videosRef.current.get(key);
+      const g = playGuardRef.current.get(key);
+      if (existing && g) existing.removeEventListener('play', g.fn);
+      playGuardRef.current.delete(key);
+      videosRef.current.delete(key);
+      return;
+    }
+    videosRef.current.set(key, el);
+    el.preload = 'metadata';
+    el.muted = true;
+    const fn = () => {
+      if (activeIdRef.current !== key) safePause(el);
+    };
+    playGuardRef.current.set(key, { fn });
+    el.addEventListener('play', fn);
+  }, []);
+
+  const registerPost = useCallback((id, el) => {
+    const key = String(id);
+    if (postsRef.current.get(key) === el) return;
+    if (!el) {
+      const prev = postsRef.current.get(key);
+      if (prev) observerRef.current?.unobserve(prev);
+      postsRef.current.delete(key);
+      return;
+    }
+    postsRef.current.set(key, el);
+    if (observerRef.current) {
+      observerRef.current.observe(el);
+    } else if (!activeIdRef.current) {
+      window.requestAnimationFrame(() => {
+        if (!activeIdRef.current && postsRef.current.has(key)) setActive(key);
+      });
+    }
+  }, [setActive]);
+
+  useEffect(() => {
+    const root = scrollRootRef?.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      let best = null;
+      entries.forEach((entry) => {
+        const id = entry.target.dataset.feedMediaId;
+        if (!id) return;
+        if (entry.isIntersecting && (!best || entry.intersectionRatio > best.ratio)) {
+          best = { id, ratio: entry.intersectionRatio };
+        }
+        if (!entry.isIntersecting && activeIdRef.current === id) {
+          setActive(null);
+        }
+      });
+      if (best) setActive(best.id);
+    }, { root, rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+    observerRef.current = observer;
+    postsRef.current.forEach((el) => observer.observe(el));
+    return () => {
+      observerRef.current = null;
+      observer.disconnect();
+    };
+  }, [scrollRootRef, setActive]);
+
+  const pauseAllMedia = useCallback(() => {
+    videosRef.current.forEach((el) => safePause(el));
+  }, []);
+
+  const resumeActive = useCallback(() => {
+    if (activeIdRef.current) playElement(activeIdRef.current);
+  }, [playElement]);
+
+  const setAllMuted = useCallback((muted) => {
+    videosRef.current.forEach((el) => { el.muted = muted; });
+  }, []);
+
+  const togglePlayback = useCallback((id) => {
+    const key = String(id);
+    const el = videosRef.current.get(key);
+    if (!el) return;
+    if (el.paused) {
+      if (activeIdRef.current !== key) setActive(key);
+      else playElement(key);
+    } else {
+      safePause(el);
+    }
+  }, [playElement, setActive]);
+
+  const replay = useCallback((id) => {
+    const key = String(id);
+    const el = videosRef.current.get(key);
+    if (!el) return;
+    try { el.currentTime = 0; } catch { /* ignore */ }
+    if (activeIdRef.current === key) playElement(key);
+  }, [playElement]);
+
+  const reload = useCallback((id) => {
+    const key = String(id);
+    const el = videosRef.current.get(key);
+    if (!el) return;
+    el.load();
+    if (activeIdRef.current === key) playElement(key);
+  }, [playElement]);
+
+  const isActive = useCallback((id) => activeIdRef.current === String(id), []);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        pauseAllMedia();
+      } else {
+        resumeActive();
+      }
+    };
+    const onPageHide = () => pauseAllMedia();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    const videos = videosRef.current;
+    const posts = postsRef.current;
+    const guards = playGuardRef.current;
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      videos.forEach((el) => {
+        safePause(el);
+        try { el.removeAttribute('src'); el.load(); } catch { /* ignore */ }
+      });
+      videos.clear();
+      posts.clear();
+      guards.clear();
+      activeIdRef.current = null;
+    };
+  }, [pauseAllMedia, resumeActive]);
+
+  return {
+    activeIdRef,
+    registerVideo,
+    registerPost,
+    setActive,
+    pauseAllMedia,
+    resumeActive,
+    setAllMuted,
+    togglePlayback,
+    replay,
+    reload,
+    isActive,
+  };
+}
