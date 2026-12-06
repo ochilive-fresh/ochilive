@@ -182,9 +182,9 @@ function MessageBubble({
     : `${isFirstInGroup ? 18 : 10}px 18px 18px ${isLastInGroup ? 5 : 10}px`;
 
   return (
-    <div className={`group relative flex w-full ${animate ? 'message-bubble-in' : ''}`}>
+    <div className={`group relative flex w-full ${isOwn ? 'justify-end' : 'justify-start'} ${animate ? 'message-bubble-in' : ''}`}>
       <div
-        className={`relative max-w-[80%] select-text px-3.5 py-2 text-[15px] leading-6 shadow-[0_1px_2px_rgba(0,0,0,0.25)] ${
+        className={`relative w-fit max-w-[80%] select-text px-3.5 py-2 text-[15px] leading-6 shadow-[0_1px_2px_rgba(0,0,0,0.25)] ${
           isOwn ? 'bg-[var(--ochi-accent-strong)] text-white' : 'border border-white/[0.07] bg-[var(--ochi-surface-raised)] text-slate-100'
         } ${msg.pending ? 'opacity-80' : ''} ${msg.failed ? 'cursor-pointer' : ''}`}
         style={{ borderRadius: bubbleRadius }}
@@ -259,7 +259,7 @@ function MessageBubble({
         type="button"
         onClick={(event) => { event.stopPropagation(); onReply?.(msg); }}
         aria-label="Reply to message"
-        className="absolute -right-1 top-1/2 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-[var(--ochi-surface-raised)] text-[11px] text-slate-400 opacity-0 shadow-lg transition hover:text-white focus-visible:opacity-100 group-hover:opacity-100 lg:flex"
+        className={`absolute top-1/2 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-[var(--ochi-surface-raised)] text-[11px] text-slate-400 opacity-0 shadow-lg transition hover:text-white focus-visible:opacity-100 group-hover:opacity-100 lg:flex ${isOwn ? '-left-1' : '-right-1'}`}
       >
         ↩
       </button>
@@ -1039,7 +1039,7 @@ function MessagesPage() {
                         </div>
                       </div>
                     ) : (
-                      <div className="mx-auto flex max-w-3xl flex-col">
+                      <div className="mx-auto flex w-full max-w-3xl flex-col">
                         {messages.map((msg, index) => {
                           const prev = messages[index - 1];
                           const next = messages[index + 1];

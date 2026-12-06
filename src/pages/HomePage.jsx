@@ -1,4 +1,4 @@
-﻿import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+﻿import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import {
@@ -48,11 +48,39 @@ const getFeedLoadErrorMessage = (error, videoId) => {
   return `Couldn't load ${content}. Please try again.`;
 };
 
-const FeedVideoAd = ({ ad, label = 'Sponsored' }) => {
+const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, apiRef }) => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
+  const articleRef = useRef(null);
+  const inViewRef = useRef(false);
   const [videoReady, setVideoReady] = useState(false);
   const external = /^https?:\/\//i.test(ad?.ctaUrl || '');
+
+  const setVideoElement = useCallback((node) => {
+    videoRef.current = node;
+    const api = apiRef?.current;
+    if (!api?.videoRefs || !adKey) return;
+    if (node) api.videoRefs[adKey] = node;
+    else delete api.videoRefs[adKey];
+  }, [adKey, apiRef]);
+
+  const setArticleElement = useCallback((node) => {
+    articleRef.current = node;
+    apiRef?.current?.registerPostEl?.(adKey, node);
+  }, [adKey, apiRef]);
+
+  useEffect(() => {
+    const article = articleRef.current;
+    if (!article || typeof IntersectionObserver === 'undefined') {
+      inViewRef.current = true;
+      return undefined;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      inViewRef.current = entries.some((entry) => entry.isIntersecting);
+    }, { threshold: 0 });
+    observer.observe(article);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (ad?.mediaUrl) return undefined;
@@ -64,6 +92,8 @@ const FeedVideoAd = ({ ad, label = 'Sponsored' }) => {
     let animationFrame = 0;
     const startedAt = performance.now();
     const draw = (timestamp) => {
+      animationFrame = window.requestAnimationFrame(draw);
+      if (!inViewRef.current || document.hidden) return;
       const elapsed = (timestamp - startedAt) % 18000;
       const scene = Math.floor(elapsed / 6000);
       const progress = (elapsed % 6000) / 6000;
@@ -111,7 +141,12 @@ const FeedVideoAd = ({ ad, label = 'Sponsored' }) => {
   }, [ad?.mediaUrl]);
 
   return (
-    <article aria-label={`Sponsored: ${ad?.name || 'Ochi Community'}`} className="overflow-hidden rounded-[24px] border border-white/[0.09] bg-[#101114]">
+    <article
+      ref={setArticleElement}
+      data-feed-post-id={adKey}
+      aria-label={`Sponsored: ${ad?.name || 'Ochi Community'}`}
+      className="overflow-hidden rounded-[24px] border border-white/[0.09] bg-[#101114]"
+    >
       <div className="relative aspect-video max-h-[45vh] overflow-hidden bg-[radial-gradient(ellipse_at_75%_15%,rgba(255,255,255,0.08),transparent_38%),linear-gradient(135deg,#17191f,#08090b)]">
         {!ad?.mediaUrl ? <canvas ref={canvasRef} width="1280" height="720" className="absolute inset-0 h-full w-full" aria-hidden="true" /> : null}
         {!videoReady && !ad?.mediaUrl ? (
@@ -120,15 +155,17 @@ const FeedVideoAd = ({ ad, label = 'Sponsored' }) => {
           </div>
         ) : null}
         <video
-          ref={videoRef}
+          ref={setVideoElement}
           src={ad?.mediaUrl || undefined}
-          autoPlay
           muted
           loop={Boolean(ad?.mediaUrl)}
           playsInline
           controls={Boolean(ad?.mediaUrl)}
           preload="metadata"
           onPlaying={() => setVideoReady(true)}
+          onPlay={(event) => {
+            if (apiRef?.current?.getActiveAdKey?.() !== adKey) event.currentTarget.pause();
+          }}
           className="absolute inset-0 h-full w-full bg-black object-contain"
           aria-label={`${ad?.name || 'Ochi Community'} video advertisement`}
         />
@@ -230,6 +267,9 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, muted, apiRef 
         onError={handleError}
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
+        onPlay={(event) => {
+          if (!api.isActive?.(videoId)) event.currentTarget.pause();
+        }}
         onEnded={() => api.videoEnded?.(videoId)}
         onPointerDown={() => api.startHold?.()}
         onPointerUp={(event) => { api.endHold?.(); api.videoTap?.(event, videoId); }}
@@ -356,6 +396,7 @@ function HomePage() {
   const tapTimers = useRef(new Map());
   const completedWatchIds = useRef(new Set());
   const activeVideoIdRef = useRef(null);
+  const activeAdKeyRef = useRef(null);
   const feedObserverRef = useRef(null);
   const feedVideosRef = useRef([]);
   const feedMutedRef = useRef(false);
@@ -645,6 +686,7 @@ function HomePage() {
   const activatePost = (post) => {
     const id = String(post?.id || '');
     if (!id) return;
+    activeAdKeyRef.current = null;
     if (activeVideoIdRef.current === id) {
       ensureVideoPlaying(videoRefs.current[id], id);
       return;
@@ -668,7 +710,27 @@ function HomePage() {
     startPostTimers(post);
   };
 
-  playbackApiRef.current = { activatePost, deactivatePost };
+  const activateAd = (adKey) => {
+    if (activeVideoIdRef.current) {
+      deactivatePost(activeVideoIdRef.current);
+      activeVideoIdRef.current = null;
+    }
+    activeAdKeyRef.current = adKey;
+    Object.entries(videoRefs.current).forEach(([key, element]) => {
+      if (element?.tagName !== 'VIDEO') return;
+      element.preload = 'metadata';
+      if (key !== adKey) {
+        try { element.pause(); } catch { /* ignore pause errors */ }
+      }
+    });
+    const adElement = videoRefs.current[adKey];
+    if (adElement?.tagName === 'VIDEO') {
+      adElement.muted = true;
+      adElement.play().catch(() => undefined);
+    }
+  };
+
+  playbackApiRef.current = { activatePost, deactivatePost, activateAd };
   feedVideosRef.current = videos;
   feedMutedRef.current = feedMuted;
 
@@ -682,14 +744,27 @@ function HomePage() {
         if (entry.isIntersecting && (!best || entry.intersectionRatio > best.ratio)) {
           best = { id, ratio: entry.intersectionRatio };
         }
-        if (!entry.isIntersecting && activeVideoIdRef.current === id) {
-          activeVideoIdRef.current = null;
-          playbackApiRef.current.deactivatePost?.(id);
+        if (!entry.isIntersecting) {
+          if (activeVideoIdRef.current === id) {
+            activeVideoIdRef.current = null;
+            playbackApiRef.current.deactivatePost?.(id);
+          }
+          if (activeAdKeyRef.current === id) {
+            activeAdKeyRef.current = null;
+            const adElement = videoRefs.current[id];
+            if (adElement?.tagName === 'VIDEO') {
+              try { adElement.pause(); } catch { /* ignore pause errors */ }
+            }
+          }
         }
       });
       if (best) {
-        const post = feedVideosRef.current.find((item) => String(item.id) === best.id);
-        if (post) playbackApiRef.current.activatePost?.(post);
+        if (best.id.startsWith('ad-')) {
+          playbackApiRef.current.activateAd?.(best.id);
+        } else {
+          const post = feedVideosRef.current.find((item) => String(item.id) === best.id);
+          if (post) playbackApiRef.current.activatePost?.(post);
+        }
       }
     }, { root: null, rootMargin: '-45% 0px -45% 0px', threshold: 0 });
     feedObserverRef.current = observer;
@@ -702,8 +777,7 @@ function HomePage() {
   useEffect(() => {
     const observer = feedObserverRef.current;
     if (!observer) return;
-    videos.forEach((video) => {
-      const element = postRefs.current[String(video.id)];
+    Object.values(postRefs.current).forEach((element) => {
       if (element) observer.observe(element);
     });
     if (!autoActivatedRef.current && videos.length && !activeVideoIdRef.current) {
@@ -761,40 +835,16 @@ function HomePage() {
   }, [videos.length, videoId]);
 
   useEffect(() => {
-    let frame = 0;
-    const onScroll = () => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(() => {
-        frame = 0;
-        const mid = window.innerHeight / 2;
-        for (const post of feedVideosRef.current) {
-          const element = postRefs.current[String(post.id)];
-          if (!element) continue;
-          const rect = element.getBoundingClientRect();
-          if (rect.top <= mid && mid <= rect.bottom) {
-            if (activeVideoIdRef.current !== String(post.id)) {
-              playbackApiRef.current.activatePost?.(post);
-            }
-            return;
-          }
-        }
-      });
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
     const interval = window.setInterval(flushSeenPosts, 5000);
     const handleVisibility = () => {
       if (document.hidden) {
         pauseAllVideos();
         flushSeenPosts();
       } else {
+        if (activeAdKeyRef.current) {
+          const adElement = videoRefs.current[activeAdKeyRef.current];
+          if (adElement?.tagName === 'VIDEO') adElement.play().catch(() => undefined);
+        }
         const post = feedVideosRef.current.find((item) => String(item.id) === activeVideoIdRef.current);
         if (post) playbackApiRef.current.activatePost?.(post);
       }
@@ -809,8 +859,20 @@ function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (commentSheetVideoId) {
+      pauseAllVideos();
+      return;
+    }
+    const post = feedVideosRef.current.find((item) => String(item.id) === activeVideoIdRef.current);
+    if (post) playbackApiRef.current.activatePost?.(post);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [commentSheetVideoId]);
+
   useEffect(() => () => {
     pauseAllVideos();
+    activeVideoIdRef.current = null;
+    activeAdKeyRef.current = null;
     [seenTimers, viewTimers].forEach((timers) => {
       timers.current.forEach((timer) => window.clearTimeout(timer));
       timers.current.clear();
@@ -1372,6 +1434,19 @@ function HomePage() {
   feedApiRef.current = {
     videoRefs: videoRefs.current,
     progressBarRefs: progressBarRefs.current,
+    postRefs: postRefs.current,
+    registerPostEl: (id, node) => {
+      const postId = String(id);
+      if (node) {
+        postRefs.current[postId] = node;
+        feedObserverRef.current?.observe(node);
+      } else {
+        const element = postRefs.current[postId];
+        if (element) feedObserverRef.current?.unobserve(element);
+        delete postRefs.current[postId];
+      }
+    },
+    getActiveAdKey: () => activeAdKeyRef.current,
     feedVideosRef,
     feedMutedRef,
     setFeedMuted,
@@ -1673,7 +1748,7 @@ function HomePage() {
                     ad={feedAds[feedAdPlan[videoIndex] % feedAds.length]}
                   />
                 ) : (
-                  <FeedVideoAd ad={feedAd} label="OCHI" />
+                  <FeedVideoAd key={`feed-video-ad-${feedAdPlan[videoIndex]}`} ad={feedAd} label="OCHI" adKey={`ad-slot-${feedAdPlan[videoIndex]}`} apiRef={feedApiRef} />
                 )
               ) : null}
               </div>

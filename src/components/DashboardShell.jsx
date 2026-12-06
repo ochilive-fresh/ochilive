@@ -269,7 +269,7 @@ export default function DashboardShell({
 
       {showBottomNav ? (
       <nav aria-label="Main navigation" className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-transparent pb-[env(safe-area-inset-bottom)] transition-[opacity,visibility] duration-150 ${chromeHidden || chromeless ? 'max-lg:invisible max-lg:opacity-0' : ''} lg:pointer-events-auto lg:inset-y-0 lg:left-0 lg:right-auto lg:w-64 lg:border-r lg:border-white/[0.08] lg:bg-[#0b0c0f]/90 lg:pb-0`}>
-        <div className="mx-auto flex max-w-6xl items-center justify-center gap-3 px-4 pb-4 pt-3 sm:gap-4 lg:flex lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-3 lg:px-5 lg:py-7">
+        <div className="mx-auto flex max-w-6xl items-center justify-center gap-2 px-3 pb-3 pt-2 sm:gap-4 sm:px-4 sm:pb-4 sm:pt-3 lg:flex lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-3 lg:px-5 lg:py-7">
           <Link to="/home" className="mb-7 hidden items-center gap-3 rounded-2xl px-3 py-2 lg:flex" aria-label="Ochi Live home">
             <span className="rounded-[10px] bg-[#c8c8c8] px-3.5 py-1.5 text-lg font-extrabold tracking-[0.5px] text-[#0b0c0f]">Ochi</span>
           </Link>
@@ -281,7 +281,7 @@ export default function DashboardShell({
                 to={item.path}
                 aria-label={item.path === '/notifications' ? 'Inbox and notifications' : item.label}
                 className={({ isActive }) =>
-                  `group pointer-events-auto relative inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-[20px] border border-white/[0.12] bg-white/[0.09] text-white shadow-[0_8px_22px_rgba(0,0,0,0.34)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-white/[0.2] hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] lg:h-auto lg:min-h-12 lg:w-full lg:justify-start lg:gap-3 lg:rounded-xl lg:border-white/[0.07] lg:bg-white/[0.025] lg:px-3 lg:py-2.5 lg:text-sm lg:shadow-none lg:backdrop-blur-none lg:hover:translate-y-0 lg:hover:bg-white/[0.06] ${
+                  `group pointer-events-auto relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-[20px] border border-white/[0.12] bg-white/[0.09] text-white shadow-[0_8px_22px_rgba(0,0,0,0.34)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-white/[0.2] hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] sm:h-16 sm:w-16 lg:h-auto lg:min-h-12 lg:w-full lg:justify-start lg:gap-3 lg:rounded-xl lg:border-white/[0.07] lg:bg-white/[0.025] lg:px-3 lg:py-2.5 lg:text-sm lg:shadow-none lg:backdrop-blur-none lg:hover:translate-y-0 lg:hover:bg-white/[0.06] ${
                     isActive ? 'border-[var(--ochi-accent-40)] bg-white/[0.17] text-white shadow-[0_10px_26px_rgba(0,0,0,0.4)] lg:bg-white/[0.08] lg:font-semibold' : 'lg:text-slate-400'
                   }`
                 }

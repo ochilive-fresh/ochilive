@@ -7,6 +7,9 @@ const getAuthHeader = () => ({
   'Content-Type': 'application/json',
 });
 
+const fetchJson = (url, options = {}) =>
+  fetch(url, { ...options, signal: options.signal || AbortSignal.timeout(30000) });
+
 const parseResponse = async (response) => {
   const text = await response.text();
   if (!text) return {};
@@ -28,7 +31,7 @@ const parseResponse = async (response) => {
 export const messageApi = {
   // Send a message
   sendMessage: async (receiverId, text, mediaUrl = '', mediaType = '', replyTo = '') => {
-    const response = await fetch(`${API_BASE}/send`, {
+    const response = await fetchJson(`${API_BASE}/send`, {
       method: 'POST',
       headers: getAuthHeader(),
       body: JSON.stringify({
@@ -52,7 +55,7 @@ export const messageApi = {
 
   // Get conversations with optional tab filter
   getConversations: async (tab = 'messages') => {
-    const response = await fetch(`${API_BASE}/conversations?tab=${tab}`, {
+    const response = await fetchJson(`${API_BASE}/conversations?tab=${tab}`, {
       headers: getAuthHeader(),
     });
     return response.json();
@@ -60,7 +63,7 @@ export const messageApi = {
 
   // Get messages in a conversation
   getMessages: async (conversationId, limit = 50, skip = 0) => {
-    const response = await fetch(
+    const response = await fetchJson(
       `${API_BASE}/conversation/${conversationId}?limit=${limit}&skip=${skip}`,
       { headers: getAuthHeader() }
     );
@@ -69,7 +72,7 @@ export const messageApi = {
 
   // Accept a message request
   acceptMessageRequest: async (conversationId) => {
-    const response = await fetch(`${API_BASE}/accept/${conversationId}`, {
+    const response = await fetchJson(`${API_BASE}/accept/${conversationId}`, {
       method: 'PUT',
       headers: getAuthHeader(),
     });
@@ -78,7 +81,7 @@ export const messageApi = {
 
   // Delete/Reject a conversation
   deleteConversation: async (conversationId) => {
-    const response = await fetch(`${API_BASE}/conversation/${conversationId}`, {
+    const response = await fetchJson(`${API_BASE}/conversation/${conversationId}`, {
       method: 'DELETE',
       headers: getAuthHeader(),
     });
@@ -87,7 +90,7 @@ export const messageApi = {
 
   // Get unread message count
   getUnreadCount: async () => {
-    const response = await fetch(`${API_BASE}/unread-count`, {
+    const response = await fetchJson(`${API_BASE}/unread-count`, {
       headers: getAuthHeader(),
     });
     return response.json();
@@ -95,7 +98,7 @@ export const messageApi = {
 
   // Block a user
   blockUser: async (targetUserId) => {
-    const response = await fetch(`${API_BASE}/block`, {
+    const response = await fetchJson(`${API_BASE}/block`, {
       method: 'POST',
       headers: getAuthHeader(),
       body: JSON.stringify({ targetUserId }),
@@ -107,7 +110,7 @@ export const messageApi = {
 
   // Add/remove reaction to message
   addReaction: async (messageId, emoji) => {
-    const response = await fetch(`${API_BASE}/reaction`, {
+    const response = await fetchJson(`${API_BASE}/reaction`, {
       method: 'POST',
       headers: getAuthHeader(),
       body: JSON.stringify({ messageId, emoji }),
@@ -117,7 +120,7 @@ export const messageApi = {
 
   // Mark message as read
   markMessageAsRead: async (messageId) => {
-    const response = await fetch(`${API_BASE}/mark-read/${messageId}`, {
+    const response = await fetchJson(`${API_BASE}/mark-read/${messageId}`, {
       method: 'PUT',
       headers: getAuthHeader(),
     });
@@ -126,7 +129,7 @@ export const messageApi = {
 
   // Set typing indicator
   setTypingIndicator: async (conversationId, isTyping) => {
-    const response = await fetch(`${API_BASE}/typing`, {
+    const response = await fetchJson(`${API_BASE}/typing`, {
       method: 'POST',
       headers: getAuthHeader(),
       body: JSON.stringify({ conversationId, isTyping }),
@@ -136,7 +139,7 @@ export const messageApi = {
 
   // Toggle notification mute
   toggleNotificationMute: async (conversationId) => {
-    const response = await fetch(`${API_BASE}/mute/${conversationId}`, {
+    const response = await fetchJson(`${API_BASE}/mute/${conversationId}`, {
       method: 'PUT',
       headers: getAuthHeader(),
     });

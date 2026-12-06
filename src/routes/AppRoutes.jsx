@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import SignUpPage from '../pages/SignUpPage';
 import LoginPage from '../pages/LoginPage';
@@ -15,8 +16,6 @@ import WalletRevenue from '../pages/wallet/WalletRevenue';
 import WalletTransactions from '../pages/wallet/WalletTransactions';
 import WalletWithdrawals from '../pages/wallet/WalletWithdrawals';
 import ProfilePage from '../pages/ProfilePage';
-import UploadPage from '../pages/UploadPage';
-import LiveViewerPage from '../pages/LiveViewerPage';
 import NotificationsPage from '../pages/NotificationsPage';
 import MessagesPage from '../pages/MessagesPage';
 import SettingsPage from '../pages/SettingsPage';
@@ -24,16 +23,26 @@ import RoomsPage from '../pages/RoomsPage';
 import RoomPage from '../pages/RoomPage';
 import ProtectedRoute from './ProtectedRoute';
 import AdminRoute from './AdminRoute';
-import AdminOverviewPage from '../pages/admin/AdminOverviewPage';
-import AdminUsersPage from '../pages/admin/AdminUsersPage';
-import AdminContentPage from '../pages/admin/AdminContentPage';
-import AdminRoomsPage from '../pages/admin/AdminRoomsPage';
-import AdminActivityPage from '../pages/admin/AdminActivityPage';
-import AdminAdsPage from '../pages/admin/AdminAdsPage';
-import AdminRoomManagementPage from '../pages/admin/AdminRoomManagementPage';
+
+const UploadPage = lazy(() => import('../pages/UploadPage'));
+const LiveViewerPage = lazy(() => import('../pages/LiveViewerPage'));
+const AdminOverviewPage = lazy(() => import('../pages/admin/AdminOverviewPage'));
+const AdminUsersPage = lazy(() => import('../pages/admin/AdminUsersPage'));
+const AdminContentPage = lazy(() => import('../pages/admin/AdminContentPage'));
+const AdminRoomsPage = lazy(() => import('../pages/admin/AdminRoomsPage'));
+const AdminActivityPage = lazy(() => import('../pages/admin/AdminActivityPage'));
+const AdminAdsPage = lazy(() => import('../pages/admin/AdminAdsPage'));
+const AdminRoomManagementPage = lazy(() => import('../pages/admin/AdminRoomManagementPage'));
+
+const RouteFallback = () => (
+  <div className="flex min-h-[40dvh] items-center justify-center">
+    <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/15 border-t-[var(--ochi-accent)]" aria-label="Loading" />
+  </div>
+);
 
 function AppRoutes() {
   return (
+    <Suspense fallback={<RouteFallback />}>
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/signup" element={<SignUpPage />} />
@@ -70,6 +79,7 @@ function AppRoutes() {
       <Route path="/admin/activity" element={<AdminRoute><AdminActivityPage /></AdminRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }
 
