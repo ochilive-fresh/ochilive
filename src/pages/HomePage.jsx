@@ -1397,7 +1397,7 @@ function HomePage() {
         }
         .feed-heart-burst { animation: feed-heart-burst .85s cubic-bezier(.2,.8,.2,1) both; }
         .feed-list {
-          max-width: 100%;
+          max-width: none;
         }
         @keyframes like-pop {
           0% { transform: scale(1); }
