@@ -49,7 +49,7 @@ const getFeedLoadErrorMessage = (error, videoId) => {
   return `Couldn't load ${content}. Please try again.`;
 };
 
-const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPost }) => {
+const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPost, mountMedia = true, isActive = false }) => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const articleRef = useRef(null);
@@ -66,6 +66,10 @@ const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPo
     articleRef.current = node;
     if (adKey) registerPost?.(adKey, node);
   }, [adKey, registerPost]);
+
+  const isActiveRef = useRef(false);
+  isActiveRef.current = isActive;
+  const lastDrawRef = useRef(0);
 
   useEffect(() => {
     const article = articleRef.current;
@@ -91,7 +95,9 @@ const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPo
     const startedAt = performance.now();
     const draw = (timestamp) => {
       animationFrame = window.requestAnimationFrame(draw);
-      if (!inViewRef.current || document.hidden) return;
+      if (!inViewRef.current || !isActiveRef.current || document.hidden) return;
+      if (timestamp - lastDrawRef.current < 33) return;
+      lastDrawRef.current = timestamp;
       const elapsed = (timestamp - startedAt) % 18000;
       const scene = Math.floor(elapsed / 6000);
       const progress = (elapsed % 6000) / 6000;
@@ -135,7 +141,7 @@ const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPo
       stream.getTracks().forEach((track) => track.stop());
       video.srcObject = null;
     };
-  }, [ad?.mediaUrl]);
+  }, [ad?.mediaUrl, mountMedia]);
 
   return (
     <article
@@ -151,18 +157,20 @@ const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPo
             <p className="text-xl font-black text-white">{ad?.title || 'A new stage is waiting.'}</p>
           </div>
         ) : null}
-        <video
-          ref={setVideoElement}
-          src={ad?.mediaUrl || undefined}
-          muted
-          loop={Boolean(ad?.mediaUrl)}
-          playsInline
-          controls={Boolean(ad?.mediaUrl)}
-          preload="metadata"
-          onPlaying={() => setVideoReady(true)}
-          className="absolute inset-0 h-full w-full bg-black object-contain"
-          aria-label={`${ad?.name || 'Ochi Community'} video advertisement`}
-        />
+        {mountMedia || ad?.mediaUrl ? (
+          <video
+            ref={setVideoElement}
+            src={ad?.mediaUrl || undefined}
+            muted
+            loop={Boolean(ad?.mediaUrl)}
+            playsInline
+            controls={Boolean(ad?.mediaUrl)}
+            preload="metadata"
+            onPlaying={() => setVideoReady(true)}
+            className="absolute inset-0 h-full w-full bg-black object-contain"
+            aria-label={`${ad?.name || 'Ochi Community'} video advertisement`}
+          />
+        ) : null}
       </div>
       <div className="flex items-center justify-between gap-4 px-4 py-3">
         <div className="min-w-0">
@@ -175,11 +183,29 @@ const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPo
   );
 };
 
-const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry }) {
+const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry, mountMedia = true, isActive = false, onRatio }) {
   const [loadState, setLoadState] = useState('idle');
+  const [mediaRatio, setMediaRatio] = useState(null);
+  const [boxRatio, setBoxRatio] = useState(null);
+  const boxRef = useRef(null);
+  const retryCount = useRef(0);
+  const retryTimer = useRef(null);
   const spinnerTimer = useRef(null);
   const videoIdRef = useRef(videoId);
   videoIdRef.current = videoId;
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      const rect = box.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) setBoxRatio(rect.width / rect.height);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
 
   const clearSpinnerTimer = () => {
     if (spinnerTimer.current) {
@@ -188,7 +214,10 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
     }
   };
 
-  useEffect(() => () => clearSpinnerTimer(), []);
+  useEffect(() => () => {
+    clearSpinnerTimer();
+    if (retryTimer.current) window.clearTimeout(retryTimer.current);
+  }, []);
 
   const setVideoElement = useCallback((node) => {
     registerVideo?.(videoIdRef.current, node);
@@ -199,16 +228,40 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
     clearSpinnerTimer();
     spinnerTimer.current = window.setTimeout(() => {
       setLoadState((current) => (current === 'loading' ? 'buffering' : current));
-    }, 500);
+    }, 700);
+  };
+
+  const handleLoadedMetadata = (event) => {
+    const { videoWidth, videoHeight } = event.currentTarget;
+    if (videoWidth > 0 && videoHeight > 0) {
+      setMediaRatio(videoWidth / videoHeight);
+      onRatio?.(videoIdRef.current, `${videoWidth} / ${videoHeight}`);
+    }
   };
 
   const handleCanPlay = () => {
     clearSpinnerTimer();
+    retryCount.current = 0;
     setLoadState('ready');
   };
 
-  const handleError = () => {
+  const handleError = (event) => {
+    const mediaError = event.currentTarget?.error;
     clearSpinnerTimer();
+    // Code 1 = aborted: caused by scrolling or pausing, not a real failure.
+    if (!mediaError || mediaError.code === 1) return;
+    // Only surface real errors on the post that is actually active.
+    if (!isActive) {
+      setLoadState('idle');
+      return;
+    }
+    if (retryCount.current < 2) {
+      const attempt = retryCount.current + 1;
+      retryCount.current = attempt;
+      setLoadState('loading');
+      retryTimer.current = window.setTimeout(() => onRetry?.(videoIdRef.current), 500 * attempt);
+      return;
+    }
     setLoadState('error');
   };
 
@@ -222,12 +275,52 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
 
   const handleRetry = (event) => {
     event.stopPropagation();
+    retryCount.current = 0;
     setLoadState('loading');
     onRetry?.(videoIdRef.current);
   };
 
+  const fit = (() => {
+    if (!mediaRatio || !boxRatio) return 'contain';
+    return Math.abs(Math.log(mediaRatio / boxRatio)) < 0.2 ? 'cover' : 'contain';
+  })();
+  const fitClass = fit === 'cover' ? 'object-cover' : 'object-contain';
+
+  if (!mountMedia) {
+    return (
+      <img
+        src={poster || src}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        className="absolute inset-0 h-full w-full bg-black object-cover"
+      />
+    );
+  }
+
   return (
-    <>
+    <div ref={boxRef} className="absolute inset-0">
+      {fit === 'contain' && poster ? (
+        <img
+          src={poster}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 h-full w-full scale-125 object-cover"
+          style={{ filter: 'blur(30px) brightness(0.5)' }}
+        />
+      ) : null}
+      {poster ? (
+        <img
+          src={poster}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 h-full w-full bg-black object-cover transition-opacity duration-300"
+        />
+      ) : null}
       <video
         ref={setVideoElement}
         src={src}
@@ -235,8 +328,9 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
         muted
         playsInline
         preload="metadata"
-        className="absolute inset-0 h-full w-full bg-black object-contain"
+        className={`absolute inset-0 h-full w-full bg-black transition-opacity duration-300 ${fitClass} ${loadState === 'ready' ? 'opacity-100' : 'opacity-0'}`}
         onLoadStart={handleLoadStart}
+        onLoadedMetadata={handleLoadedMetadata}
         onCanPlay={handleCanPlay}
         onError={handleError}
         onTimeUpdate={handleTimeUpdate}
@@ -261,7 +355,7 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
           <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-semibold text-white">Tap to retry</span>
         </button>
       ) : null}
-    </>
+    </div>
   );
 });
 
@@ -368,6 +462,11 @@ function HomePage() {
   const pendingSeenIds = useRef(new Set());
   const seenCacheRef = useRef({ key: '', ids: new Set() });
   const [feedMuted, setFeedMuted] = useState(false);
+  const [mediaAspect, setMediaAspect] = useState({});
+  const updateMediaAspect = (id, ratio) => {
+    const key = String(id);
+    setMediaAspect((current) => (current[key] === ratio ? current : { ...current, [key]: ratio }));
+  };
   const [clearView, setClearView] = useState(false);
   const holdTimer = useRef(null);
   const suppressTapUntil = useRef(0);
@@ -609,7 +708,10 @@ function HomePage() {
     }
   };
 
+  const [activeFeedId, setActiveFeedId] = useState(null);
+
   const handlePlaybackActive = (id, prevId) => {
+    setActiveFeedId(id);
     if (prevId) clearPostTimers(prevId);
     if (!id) return;
     const post = feedVideosRef.current.find((item) => String(item.id) === String(id));
@@ -1243,6 +1345,36 @@ function HomePage() {
     return plan;
   }, [videos, videoId, activeTab]);
 
+  const feedOrderKeys = useMemo(() => {
+    const keys = [];
+    videos.forEach((video, index) => {
+      keys.push(`post:${video.id}`);
+      if (!videoId && feedAdPlan[index] !== undefined) keys.push(`ad-slot:${feedAdPlan[index]}`);
+    });
+    return keys;
+  }, [videos, feedAdPlan, videoId]);
+
+  const activeFeedKey = activeFeedId == null
+    ? null
+    : (String(activeFeedId).startsWith('ad-slot-') ? `ad-slot:${String(activeFeedId).slice(8)}` : `post:${activeFeedId}`);
+
+  const allowedFeedKeys = useMemo(() => {
+    const allowed = new Set();
+    const videoByKey = new Map();
+    videos.forEach((video) => videoByKey.set(`post:${video.id}`, video));
+    const isMediaKey = (key) => key.startsWith('ad-slot:') || isVideoType(videoByKey.get(key));
+    const activeIndex = activeFeedKey == null ? -1 : feedOrderKeys.indexOf(activeFeedKey);
+    const start = activeIndex >= 0 ? activeIndex : 0;
+    const upcoming = feedOrderKeys
+      .map((key, index) => ({ key, index }))
+      .filter(({ key, index }) => index >= start && isMediaKey(key))
+      .map(({ key }) => key);
+    if (upcoming[0]) allowed.add(upcoming[0]);
+    if (upcoming[1]) allowed.add(upcoming[1]);
+    return allowed;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedOrderKeys, activeFeedKey, videos]);
+
   const overlayFadeClass = clearView
     ? 'pointer-events-none opacity-0 transition-opacity duration-150'
     : 'transition-opacity duration-150';
@@ -1264,24 +1396,8 @@ function HomePage() {
           100% { opacity: 0; transform: scale(1.35) rotate(8deg); }
         }
         .feed-heart-burst { animation: feed-heart-burst .85s cubic-bezier(.2,.8,.2,1) both; }
-        .feed-scroll {
-          --ochi-feed-top: 3.5rem;
-          height: calc(100vh - var(--ochi-feed-top));
-          height: calc(100dvh - var(--ochi-feed-top));
-          overflow-y: auto;
-          overscroll-behavior: contain;
-          scroll-snap-type: y proximity;
-          -webkit-overflow-scrolling: touch;
-          scrollbar-width: none;
-        }
-        .feed-scroll::-webkit-scrollbar { display: none; }
-        @media (min-width: 640px) { .feed-scroll { --ochi-feed-top: 4rem; } }
-        @media (min-width: 1024px) { .feed-scroll { --ochi-feed-top: 5rem; } }
-        .feed-post {
-          height: calc(100vh - var(--ochi-feed-top));
-          height: calc(100dvh - var(--ochi-feed-top));
-          scroll-snap-align: start;
-          scroll-snap-stop: always;
+        .feed-list {
+          max-width: 100%;
         }
         @keyframes like-pop {
           0% { transform: scale(1); }
@@ -1302,7 +1418,7 @@ function HomePage() {
         </div>
       ) : null}
 
-      <div ref={feedScrollRef} className="feed-scroll -mx-4 sm:mx-0 sm:pr-1">
+      <div className="feed-list -mx-4 sm:mx-0">
       <div key={activeTab}>
       {loading && !videos.length ? (
         <div className="mt-4 flex min-h-72 items-center justify-center rounded-[28px] border border-white/[0.07] bg-[var(--ochi-surface)]/70">
@@ -1340,8 +1456,9 @@ function HomePage() {
                 }}
               >
                 <div
-                  className="relative min-h-0 w-full flex-1 select-none overflow-hidden bg-black sm:rounded-t-[29px]"
+                  className="relative w-full select-none overflow-hidden bg-black"
                   style={{
+                    aspectRatio: mediaAspect[String(video.id)] || '4 / 5',
                     WebkitTouchCallout: 'none',
                     WebkitUserSelect: 'none',
                   }}
@@ -1365,24 +1482,45 @@ function HomePage() {
                     onHoldStart={feedVideoHoldStart}
                     onHoldEnd={feedVideoHoldEnd}
                     onRetry={playback.reload}
+                    mountMedia={allowedFeedKeys.has(`post:${video.id}`)}
+                    isActive={activeFeedKey === `post:${video.id}`}
+                    onRatio={updateMediaAspect}
                   />
                 ) : (
-                  <img
-                    src={getPreviewImage(video)}
-                    alt={video.title}
-                    className="absolute inset-0 h-full w-full bg-black object-contain"
-                    onClick={(event) => {
-                      if (video.type === 'live') handleOpenLive(video);
-                      else handlePhotoTap(event, video);
-                    }}
-                    onPointerDown={startHold}
-                    onPointerUp={endHold}
-                    onPointerCancel={endHold}
-                    onPointerLeave={endHold}
-                  />
+                  <>
+                    <img
+                      src={getPreviewImage(video)}
+                      alt=""
+                      aria-hidden="true"
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 h-full w-full scale-110 object-cover opacity-30"
+                    />
+                    <img
+                      src={getPreviewImage(video)}
+                      alt={video.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 h-full w-full bg-black object-contain"
+                      onClick={(event) => {
+                        if (video.type === 'live') handleOpenLive(video);
+                        else handlePhotoTap(event, video);
+                      }}
+                      onPointerDown={startHold}
+                      onPointerUp={endHold}
+                      onPointerCancel={endHold}
+                      onPointerLeave={endHold}
+                      onLoad={(event) => {
+                        const img = event.currentTarget;
+                        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                          updateMediaAspect(video.id, `${img.naturalWidth} / ${img.naturalHeight}`);
+                        }
+                      }}
+                    />
+                  </>
                 )}
 
-                <div className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/20 ${overlayFadeClass}`} />
+                <div className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent ${overlayFadeClass}`} />
 
                 {(isVideoType(video) || (!video.isRoomPost && getStoredSession().user?.id === video.creatorId)) ? (
                   <div className={`absolute right-3 top-3 z-30 flex items-center gap-2 sm:right-4 sm:top-4 ${overlayFadeClass}`}>
@@ -1490,6 +1628,7 @@ function HomePage() {
                   showSave={!video.isRoomPost}
                 />
                 </div>
+
                 </div>
 
                 <div className="border-b border-white/[0.08]" />
@@ -1517,7 +1656,7 @@ function HomePage() {
               </article>
               {!videoId && feedAdPlan[videoIndex] !== undefined ? (
                 feedAds.length ? (
-                  <div className="feed-post flex items-center justify-center bg-black p-4 sm:p-8">
+                  <div className="feed-post flex items-center justify-center bg-black p-4 sm:p-8" style={{ aspectRatio: '4 / 5' }}>
                     <AdCard
                       key={`feed-ad-${feedAdPlan[videoIndex]}-${feedAds[feedAdPlan[videoIndex] % feedAds.length].id}`}
                       variant="feed"
@@ -1525,8 +1664,8 @@ function HomePage() {
                     />
                   </div>
                 ) : (
-                  <div className="feed-post bg-black p-2 sm:p-4">
-                    <FeedVideoAd key={`feed-video-ad-${feedAdPlan[videoIndex]}`} ad={feedAd} label="OCHI" adKey={`ad-slot-${feedAdPlan[videoIndex]}`} registerVideo={playback.registerVideo} registerPost={playback.registerPost} />
+                  <div className="feed-post bg-black p-2 sm:p-4" style={{ aspectRatio: '4 / 5' }}>
+                    <FeedVideoAd key={`feed-video-ad-${feedAdPlan[videoIndex]}`} ad={feedAd} label="OCHI" adKey={`ad-slot-${feedAdPlan[videoIndex]}`} registerVideo={playback.registerVideo} registerPost={playback.registerPost} mountMedia={allowedFeedKeys.has(`ad-slot:${feedAdPlan[videoIndex]}`)} isActive={activeFeedKey === `ad-slot:${feedAdPlan[videoIndex]}`} />
                   </div>
                 )
               ) : null}

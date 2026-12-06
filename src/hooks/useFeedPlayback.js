@@ -10,6 +10,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
   const playGuardRef = useRef(new Map());
   const activeIdRef = useRef(null);
   const observerRef = useRef(null);
+  const playTimerRef = useRef(null);
   const getMutedRef = useRef(getMuted);
   const onActiveChangeRef = useRef(onActiveChange);
   getMutedRef.current = getMuted;
@@ -30,11 +31,24 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
     });
   }, []);
 
+  const schedulePlay = useCallback((id) => {
+    if (playTimerRef.current) {
+      window.clearTimeout(playTimerRef.current);
+      playTimerRef.current = null;
+    }
+    if (!id) return;
+    playTimerRef.current = window.setTimeout(() => {
+      playTimerRef.current = null;
+      if (activeIdRef.current === String(id)) playElement(id);
+    }, 150);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const setActive = useCallback((id) => {
     const nextId = id == null ? null : String(id);
     const prevId = activeIdRef.current;
     if (nextId === prevId) {
-      if (nextId) playElement(nextId);
+      if (nextId) schedulePlay(nextId);
       return;
     }
     activeIdRef.current = nextId;
@@ -47,15 +61,15 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
     });
     const activeEl = nextId ? videosRef.current.get(nextId) : null;
     if (activeEl) activeEl.preload = 'auto';
-    if (nextId) playElement(nextId);
+    schedulePlay(nextId);
     onActiveChangeRef.current?.(nextId, prevId);
     if (import.meta.env.DEV) {
       window.setTimeout(() => {
         const playing = [...videosRef.current.values()].filter((el) => el && !el.paused && !el.ended).length;
-        console.debug('[feed-playback] active=%s playing=%d', nextId, playing);
-      }, 80);
+        console.debug('[feed-playback] active=%s playing=%d mounted=%d', nextId, playing, videosRef.current.size);
+      }, 400);
     }
-  }, [playElement]);
+  }, [schedulePlay]);
 
   const registerVideo = useCallback((id, el) => {
     const key = String(id);
@@ -81,7 +95,10 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
     };
     playGuardRef.current.set(key, { fn });
     el.addEventListener('play', fn);
-  }, []);
+    // Videos mount lazily (active + next post only). If this element belongs to
+    // the already-active post, start playback now — setActive ran before mount.
+    if (activeIdRef.current === key) playElement(key);
+  }, [playElement]);
 
   const registerPost = useCallback((id, el) => {
     const key = String(id);
@@ -103,8 +120,9 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
   }, [setActive]);
 
   useEffect(() => {
-    const root = scrollRootRef?.current;
-    if (!root || typeof IntersectionObserver === 'undefined') return undefined;
+    // root === null means the viewport is the scroll container (window scroll).
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const root = scrollRootRef?.current ?? null;
     const observer = new IntersectionObserver((entries) => {
       let best = null;
       entries.forEach((entry) => {
@@ -194,6 +212,10 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
       posts.clear();
       guards.clear();
       activeIdRef.current = null;
+      if (playTimerRef.current) {
+        window.clearTimeout(playTimerRef.current);
+        playTimerRef.current = null;
+      }
     };
   }, [pauseAllMedia, resumeActive]);
 

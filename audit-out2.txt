@@ -1,0 +1,398 @@
+=== INITIAL ===
+{
+ "url": "http://localhost:5173/home",
+ "viewport": {
+  "w": 390,
+  "h": 844
+ },
+ "scroller": {
+  "x": 0,
+  "y": 76,
+  "w": 390,
+  "h": 788,
+  "scrollHeight": 54404,
+  "clientHeight": 788,
+  "scrollSnap": "y",
+  "overflowY": "auto"
+ },
+ "postCount": 69,
+ "videoCount": 1,
+ "postBox": {
+  "x": 0,
+  "y": 76,
+  "w": 390,
+  "h": 788
+ },
+ "mediaBox": {
+  "x": 0,
+  "y": 76,
+  "w": 390,
+  "h": 788
+ },
+ "captionBox": null,
+ "videoBox": {
+  "x": 0,
+  "y": 76,
+  "w": 390,
+  "h": 788
+ },
+ "videoProps": {
+  "preload": "auto",
+  "muted": false,
+  "playsInline": true,
+  "crossOrigin": null,
+  "objectFit": "contain"
+ },
+ "docScrollHeight": 944,
+ "winScrollY": 0
+}
+=== SCROLL STEPS ===
+[
+ {
+  "i": 0,
+  "fast": true,
+  "scrollTop": 841,
+  "videoCount": 1,
+  "playing": 0,
+  "pausedCount": 1
+ },
+ {
+  "i": 1,
+  "fast": false,
+  "scrollTop": 788,
+  "videoCount": 1,
+  "playing": 0,
+  "pausedCount": 1
+ },
+ {
+  "i": 2,
+  "fast": false,
+  "scrollTop": 788,
+  "videoCount": 1,
+  "playing": 0,
+  "pausedCount": 1
+ },
+ {
+  "i": 3,
+  "fast": true,
+  "scrollTop": 2364,
+  "videoCount": 1,
+  "playing": 1,
+  "pausedCount": 0
+ },
+ {
+  "i": 4,
+  "fast": false,
+  "scrollTop": 2364,
+  "videoCount": 1,
+  "playing": 1,
+  "pausedCount": 0
+ },
+ {
+  "i": 5,
+  "fast": false,
+  "scrollTop": 2364,
+  "videoCount": 1,
+  "playing": 0,
+  "pausedCount": 1
+ },
+ {
+  "i": 6,
+  "fast": true,
+  "scrollTop": 3205,
+  "videoCount": 1,
+  "playing": 0,
+  "pausedCount": 1
+ },
+ {
+  "i": 7,
+  "fast": false,
+  "scrollTop": null,
+  "videoCount": 0,
+  "playing": 0,
+  "pausedCount": 0
+ },
+ {
+  "i": 8,
+  "fast": false,
+  "scrollTop": null,
+  "videoCount": 0,
+  "playing": 0,
+  "pausedCount": 0
+ },
+ {
+  "i": 9,
+  "fast": true,
+  "scrollTop": null,
+  "videoCount": 0,
+  "playing": 0,
+  "pausedCount": 0
+ },
+ {
+  "i": 10,
+  "fast": false,
+  "scrollTop": null,
+  "videoCount": 0,
+  "playing": 0,
+  "pausedCount": 0
+ },
+ {
+  "i": 11,
+  "fast": false,
+  "scrollTop": null,
+  "videoCount": 0,
+  "playing": 0,
+  "pausedCount": 0
+ }
+]
+=== VIDEO EVENT LOG ===
+[
+ {
+  "t": 11317,
+  "type": "loadstart",
+  "post": "video_1796543452903_pgktdk",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_4163e0af-c281-4301-aeb0-08f01424fd",
+  "code": null,
+  "msg": null,
+  "net": 2,
+  "rs": 0,
+  "vw": 0,
+  "vh": 0,
+  "dur": null
+ },
+ {
+  "t": 11900,
+  "type": "play",
+  "post": "video_1796543452903_pgktdk",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_4163e0af-c281-4301-aeb0-08f01424fd",
+  "code": null,
+  "msg": null,
+  "net": 2,
+  "rs": 0,
+  "vw": 0,
+  "vh": 0,
+  "dur": null
+ },
+ {
+  "t": 11901,
+  "type": "waiting",
+  "post": "video_1796543452903_pgktdk",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_4163e0af-c281-4301-aeb0-08f01424fd",
+  "code": null,
+  "msg": null,
+  "net": 2,
+  "rs": 0,
+  "vw": 0,
+  "vh": 0,
+  "dur": null
+ },
+ {
+  "t": 14903,
+  "type": "pause",
+  "post": "video_1796543452903_pgktdk",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_4163e0af-c281-4301-aeb0-08f01424fd",
+  "code": null,
+  "msg": null,
+  "net": 2,
+  "rs": 0,
+  "vw": 0,
+  "vh": 0,
+  "dur": null
+ },
+ {
+  "t": 15461,
+  "type": "loadstart",
+  "post": "video_1796515070449_xrg1a8",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 2,
+  "rs": 0,
+  "vw": 0,
+  "vh": 0,
+  "dur": null
+ },
+ {
+  "t": 15851,
+  "type": "loadedmetadata",
+  "post": "video_1796515070449_xrg1a8",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 1,
+  "rs": 4,
+  "vw": 720,
+  "vh": 1280,
+  "dur": 39
+ },
+ {
+  "t": 15857,
+  "type": "loadeddata",
+  "post": "video_1796515070449_xrg1a8",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 1,
+  "rs": 4,
+  "vw": 720,
+  "vh": 1280,
+  "dur": 39
+ },
+ {
+  "t": 15859,
+  "type": "canplay",
+  "post": "video_1796515070449_xrg1a8",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 1,
+  "rs": 4,
+  "vw": 720,
+  "vh": 1280,
+  "dur": 39
+ },
+ {
+  "t": 15860,
+  "type": "canplaythrough",
+  "post": "video_1796515070449_xrg1a8",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 1,
+  "rs": 4,
+  "vw": 720,
+  "vh": 1280,
+  "dur": 39
+ },
+ {
+  "t": 18101,
+  "type": "loadstart",
+  "post": "video_1796514999634_n3vrmo",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 2,
+  "rs": 0,
+  "vw": 0,
+  "vh": 0,
+  "dur": null
+ },
+ {
+  "t": 18102,
+  "type": "play",
+  "post": "video_1796514999634_n3vrmo",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 2,
+  "rs": 0,
+  "vw": 0,
+  "vh": 0,
+  "dur": null
+ },
+ {
+  "t": 18102,
+  "type": "waiting",
+  "post": "video_1796514999634_n3vrmo",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 2,
+  "rs": 0,
+  "vw": 0,
+  "vh": 0,
+  "dur": null
+ },
+ {
+  "t": 18489,
+  "type": "loadedmetadata",
+  "post": "video_1796514999634_n3vrmo",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 1,
+  "rs": 1,
+  "vw": 720,
+  "vh": 1280,
+  "dur": 62
+ },
+ {
+  "t": 18625,
+  "type": "loadeddata",
+  "post": "video_1796514999634_n3vrmo",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 1,
+  "rs": 4,
+  "vw": 720,
+  "vh": 1280,
+  "dur": 62
+ },
+ {
+  "t": 18625,
+  "type": "canplay",
+  "post": "video_1796514999634_n3vrmo",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 1,
+  "rs": 4,
+  "vw": 720,
+  "vh": 1280,
+  "dur": 62
+ },
+ {
+  "t": 18625,
+  "type": "playing",
+  "post": "video_1796514999634_n3vrmo",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 1,
+  "rs": 4,
+  "vw": 720,
+  "vh": 1280,
+  "dur": 62
+ },
+ {
+  "t": 18626,
+  "type": "canplaythrough",
+  "post": "video_1796514999634_n3vrmo",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 1,
+  "rs": 4,
+  "vw": 720,
+  "vh": 1280,
+  "dur": 62
+ },
+ {
+  "t": 22007,
+  "type": "pause",
+  "post": "video_1796514999634_n3vrmo",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 1,
+  "rs": 4,
+  "vw": 720,
+  "vh": 1280,
+  "dur": 62
+ },
+ {
+  "t": 23201,
+  "type": "loadstart",
+  "post": "video_1796514917293_hscmva",
+  "src": "https://res.cloudinary.com/fjxuel3e/video/upload/c_limit,w_720/q_auto:eco/f_auto/v1/ochi-live/videos/user_71237099-ad74-4eb4-943c-bbcaec754f",
+  "code": null,
+  "msg": null,
+  "net": 2,
+  "rs": 0,
+  "vw": 0,
+  "vh": 0,
+  "dur": null
+ }
+]
+final counts: {"videoCount":0,"playing":0}
