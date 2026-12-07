@@ -51,9 +51,6 @@ const GalleryIcon = (p) => (
 
 const CloseIcon = (p) => <Icon {...p} path={<path d="M6 6l12 12M18 6L6 18" />} />;
 const CheckIcon = (p) => <Icon {...p} path={<path d="M5 12.5l4.5 4.5L19 7.5" />} />;
-const SendIcon = (p) => (
-  <Icon {...p} path={<><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7Z" /></>} />
-);
 const RetakeIcon = (p) => (
   <Icon
     {...p}
@@ -178,7 +175,7 @@ function UploadPage() {
   const draftHydratedRef = useRef(false);
 
   const [activeTab, setActiveTab] = useState('video');
-  const [screen, setScreen] = useState('gallery');
+  const [screen, setScreen] = useState(searchParams.get('mode') === 'live' ? 'live' : 'camera');
   const [stream, setStream] = useState(null);
   const [cameraFacing, setCameraFacing] = useState('user');
   const [cameraLoading, setCameraLoading] = useState(false);
@@ -239,7 +236,7 @@ function UploadPage() {
         setAllowComments(draft.allowComments !== false);
         setPreviewUrl('');
         setPreviewType('video');
-        setScreen('gallery');
+        setScreen('camera');
         if (draft.caption) setStatus('Draft details restored. No file is preselected.');
         if (fileInputRef.current) fileInputRef.current.value = '';
       })
@@ -839,14 +836,6 @@ function UploadPage() {
   const mmss = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`;
   const stepIndex = screen === 'preview' ? 2 : 1;
   const canPost = Boolean(previewUrl) && !uploading;
-  const canPostComposer = (Boolean(previewUrl) || caption.trim().length > 0) && !uploading;
-
-  const removeSelectedMedia = () => {
-    setPreviewUrl('');
-    mediaFileRef.current = null;
-    if (fileInputRef.current) fileInputRef.current.value = '';
-    setScreen('gallery');
-  };
 
   return (
     <DashboardShell title={comedian ? 'Comedian Studio' : 'Create'} subtitle={comedian ? 'Set up your next performance on Ochi Live.' : 'Capture or upload a moment, then review it before sharing.'}>
@@ -1461,28 +1450,18 @@ function UploadPage() {
         </main>
       </div>
       ) : (
-      <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[var(--ochi-bg)] text-[var(--ochi-text)]">
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-white/5">
+      <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-black text-white">
+        {/* progress rail */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-0.5 bg-white/10">
           <div
             className={`h-full bg-[var(--ochi-accent)] transition-[width] duration-300 ease-out ${uploading ? 'up-bar-stripes' : ''}`}
             style={{ width: `${uploading ? progress : 0}%` }}
           />
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            stopCamera();
-            navigate(-1);
-          }}
-          aria-label="Close upload"
-          className="absolute left-3 top-3 z-30 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.035] text-slate-200 backdrop-blur transition hover:bg-white/[0.08] hover:text-white"
-        >
-          <CloseIcon />
-        </button>
-
+        {/* media stage */}
         <div
-          className="flex min-h-0 flex-1 items-center justify-center px-4 pb-2 pt-14"
+          className="relative min-h-0 flex-1"
           onDragOver={(e) => {
             e.preventDefault();
             setDragging(true);
@@ -1490,72 +1469,205 @@ function UploadPage() {
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
         >
-          {previewUrl ? (
-            <div className="relative flex h-full w-full items-center justify-center">
-              {previewType === 'video' ? (
-                <video ref={previewVideoRef} src={previewUrl} controls playsInline className="max-h-full max-w-full object-contain" />
-              ) : (
-                <img src={previewUrl} alt="Preview" className="max-h-full max-w-full object-contain" />
-              )}
-              <button
-                type="button"
-                onClick={removeSelectedMedia}
-                aria-label="Remove media"
-                className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur transition hover:bg-black/85"
-              >
-                <CloseIcon className="h-4 w-4" />
-              </button>
+          {screen === 'camera' ? (
+            <video
+              key="cam"
+              ref={videoRef}
+              className={`absolute inset-0 h-full w-full object-cover ${cameraFacing === 'user' ? '-scale-x-100' : ''}`}
+              muted
+              playsInline
+              autoPlay
+            />
+          ) : previewUrl ? (
+            previewType === 'video' ? (
+              <video ref={previewVideoRef} src={previewUrl} controls playsInline className="absolute inset-0 h-full w-full bg-black object-contain" />
+            ) : (
+              <img src={previewUrl} alt="Preview" className="absolute inset-0 h-full w-full bg-black object-contain" />
+            )
+          ) : null}
+
+          {/* close */}
+          <button
+            type="button"
+            onClick={() => {
+              stopCamera();
+              navigate(-1);
+            }}
+            aria-label="Close camera"
+            className="absolute left-3 top-3 z-30 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/70"
+          >
+            <CloseIcon />
+          </button>
+
+          {/* photo / video mode toggle */}
+          {screen === 'camera' ? (
+            <div className="absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-black/45 p-1 backdrop-blur">
+              {['photo', 'video'].map((mode) => {
+                const active = activeTab === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => handleOption(mode)}
+                    className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize transition ${active ? 'bg-white text-black' : 'text-white/80 hover:text-white'}`}
+                  >
+                    {mode === 'photo' ? 'Photo' : 'Video'}
+                  </button>
+                );
+              })}
             </div>
           ) : null}
-        </div>
 
-        {status && (uploading || /couldn|unable|fail|error|select|capture/i.test(status)) ? (
-          <p className="shrink-0 px-4 pb-1 text-center text-[11px] font-medium text-slate-400" role="status">{status}</p>
-        ) : null}
-
-        <div className="shrink-0 px-4 pb-[calc(.75rem+env(safe-area-inset-bottom))] pt-1">
-          <div className="mx-auto flex max-w-[720px] items-end gap-2.5">
-            <button
-              type="button"
-              onClick={openFilePicker}
-              aria-label="Add photo or video"
-              className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-[#3a3a3a] text-white transition hover:bg-[#454545] active:scale-95"
-            >
-              <GalleryIcon className="h-5 w-5" />
-            </button>
-
-            <div className="min-w-0 flex-1 rounded-[26px] bg-[#3a3a3a] px-4 transition-colors focus-within:bg-[#404040]">
-              <textarea
-                ref={captionRef}
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey) {
-                    event.preventDefault();
-                    if (canPostComposer) handlePublish();
-                  }
-                }}
-                maxLength={200}
-                rows={1}
-                placeholder="Write something..."
-                className="block min-h-[50px] max-h-28 w-full resize-none overflow-y-auto bg-transparent py-3 text-[15px] font-medium leading-6 text-white outline-none placeholder:text-slate-400"
-              />
+          {/* recording pill */}
+          {screen === 'camera' && recording ? (
+            <div className="absolute left-1/2 top-16 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/55 px-3.5 py-1.5 text-xs font-bold tabular-nums text-white backdrop-blur">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
+              {mmss}
             </div>
+          ) : null}
 
-            <button
-              type="button"
-              onClick={handlePublish}
-              disabled={!canPostComposer}
-              aria-label={uploading ? 'Posting' : 'Post'}
-              className={`flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full transition active:scale-95 ${canPostComposer ? 'bg-white text-black' : 'bg-[#3a3a3a] text-slate-500'} disabled:cursor-not-allowed`}
-            >
-              {uploading ? (
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
-              ) : (
-                <SendIcon className="h-5 w-5" />
-              )}
-            </button>
-          </div>
+          {/* camera unavailable / permission states */}
+          {screen === 'camera' && !stream && !cameraLoading ? (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/85 px-6 text-center">
+              <div className="max-w-xs">
+                <p className="text-base font-bold text-white">Camera unavailable</p>
+                <p className="mt-2 text-sm leading-6 text-white/70">{cameraError || 'Allow camera access to take photos and videos.'}</p>
+                <div className="mt-5 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openCamera(activeTab, cameraFacing)}
+                    className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black transition hover:bg-white/90"
+                  >
+                    Try camera again
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openFilePicker}
+                    className="rounded-full border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
+                  >
+                    Choose from gallery
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+          {screen === 'camera' && cameraLoading ? (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/60">
+              <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/25 border-t-white" />
+            </div>
+          ) : null}
+
+          {/* camera controls */}
+          {screen === 'camera' ? (
+            <div className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-10">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={openFilePicker}
+                  aria-label="Choose from gallery"
+                  className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-white/25 bg-black/50 text-white backdrop-blur transition hover:bg-black/70 active:scale-95"
+                >
+                  {previewUrl ? (
+                    <img src={previewUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <GalleryIcon className="h-5 w-5" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  aria-label={activeTab === 'photo' ? 'Take photo' : recording ? 'Stop recording' : 'Start recording'}
+                  onClick={activeTab === 'photo' ? takePhoto : recording ? stopRecording : startRecording}
+                  disabled={!stream || cameraLoading}
+                  className="group relative flex h-[72px] w-[72px] items-center justify-center rounded-full border-[3px] border-white shadow-[0_8px_30px_rgba(0,0,0,0.5)] transition active:scale-95 disabled:opacity-40"
+                >
+                  {recording && <span className="up-ring absolute inset-0 rounded-full border-2 border-white/70" />}
+                  <span className="absolute inset-[5px] rounded-full bg-white transition-transform duration-150 group-active:scale-95" />
+                  <span
+                    className={`relative transition-all duration-300 ${
+                      recording ? 'h-6 w-6 rounded-[8px] bg-red-500' : 'h-11 w-11 rounded-full bg-white'
+                    }`}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={switchCamera}
+                  disabled={recording || cameraLoading || !stream}
+                  aria-label={`Switch to ${cameraFacing === 'user' ? 'back' : 'front'} camera`}
+                  className="flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-black/50 text-white backdrop-blur transition hover:bg-black/70 active:scale-95 disabled:opacity-40"
+                >
+                  <RetakeIcon className="h-5 w-5" />
+                </button>
+              </div>
+              {status && !uploading ? (
+                <p className="mt-3 text-center text-[11px] font-medium text-white/60" role="status">{status}</p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* preview controls */}
+          {screen === 'preview' && previewUrl ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewUrl('');
+                  mediaFileRef.current = null;
+                  if (fileInputRef.current) fileInputRef.current.value = '';
+                  setScreen('camera');
+                }}
+                aria-label="Retake or choose different media"
+                className="absolute left-3 top-3 z-30 inline-flex h-10 items-center gap-2 rounded-full bg-black/55 px-4 text-sm font-bold text-white backdrop-blur transition hover:bg-black/75"
+              >
+                <RetakeIcon className="h-4 w-4" />
+                Retake
+              </button>
+
+              <div className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-12">
+                <div className="rounded-[24px] border border-white/10 bg-[#1c1c1e]/95 p-3 shadow-2xl backdrop-blur-xl">
+                  <textarea
+                    ref={captionRef}
+                    value={caption}
+                    onChange={(e) => setCaption(e.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault();
+                        if (canPost) handlePublish();
+                      }
+                    }}
+                    maxLength={200}
+                    rows={1}
+                    placeholder="Write a caption..."
+                    className="block min-h-[48px] max-h-28 w-full resize-none bg-transparent px-1 py-2 text-[15px] font-medium leading-6 text-white outline-none placeholder:text-white/40"
+                  />
+                  <div className="mt-1 flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={openFilePicker}
+                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-white/70 transition hover:text-white"
+                    >
+                      <GalleryIcon className="h-4 w-4" />
+                      Gallery
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handlePublish}
+                      disabled={!canPost}
+                      aria-label={uploading ? 'Posting' : 'Post'}
+                      className={`flex h-11 items-center gap-2 rounded-full px-6 text-sm font-extrabold transition active:scale-95 ${canPost ? 'bg-white text-black' : 'bg-white/15 text-white/50'} disabled:cursor-not-allowed`}
+                    >
+                      {uploading ? (
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+                      ) : null}
+                      {uploading ? 'Posting…' : 'Post'}
+                    </button>
+                  </div>
+                  {status ? <p className="mt-2 text-center text-[11px] font-medium text-white/50" role="status">{status}</p> : null}
+                </div>
+              </div>
+            </>
+          ) : null}
         </div>
       </div>
       )}

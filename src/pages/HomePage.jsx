@@ -461,6 +461,8 @@ function HomePage() {
   const seenTimers = useRef(new Map());
   const pendingSeenIds = useRef(new Set());
   const seenCacheRef = useRef({ key: '', ids: new Set() });
+  const feedTabRef = useRef(activeTab);
+  feedTabRef.current = activeTab;
   const [feedMuted, setFeedMuted] = useState(false);
   const [mediaAspect, setMediaAspect] = useState({});
   const updateMediaAspect = (id, ratio) => {
@@ -625,18 +627,33 @@ function HomePage() {
         })) : [];
         setVideos(orderFeedPosts(mapped));
         setError('');
-        if (activeTab === 'for_you' && !videoId) {
+        if (activeTab === 'for_you' && !videoId && !publishedPostId) {
           try {
-            const savedScroll = sessionStorage.getItem('ochi-feed-scroll-restore');
-            if (savedScroll !== null) {
+            const raw = sessionStorage.getItem('ochi-feed-position') || sessionStorage.getItem('ochi-feed-scroll-restore');
+            if (raw) {
+              sessionStorage.removeItem('ochi-feed-position');
               sessionStorage.removeItem('ochi-feed-scroll-restore');
-              const scrollY = Number(savedScroll);
-              if (Number.isFinite(scrollY) && scrollY > 0) {
-                window.setTimeout(() => {
-                  const scroller = feedScrollRef.current;
-                  if (scroller) scroller.scrollTop = scrollY;
-                  else window.scrollTo({ top: scrollY });
-                }, 80);
+              let state = null;
+              try { state = JSON.parse(raw); } catch { state = { y: Number(raw) }; }
+              const targetTab = state && typeof state === 'object' ? state.tab : null;
+              const targetId = state && typeof state === 'object' && state.id ? String(state.id) : '';
+              const fallbackY = Number(state && typeof state === 'object' ? state.y : raw);
+              if (!targetTab || targetTab === activeTab) {
+                const apply = () => {
+                  if (targetId) {
+                    const el = document.getElementById(`feed-post-${targetId}`);
+                    if (el) {
+                      const rect = el.getBoundingClientRect();
+                      const top = rect.top + window.scrollY;
+                      window.scrollTo({ top: Math.max(0, top - (window.innerHeight - rect.height) / 2), behavior: 'auto' });
+                      return;
+                    }
+                  }
+                  if (Number.isFinite(fallbackY) && fallbackY > 0) {
+                    window.scrollTo({ top: fallbackY, behavior: 'auto' });
+                  }
+                };
+                [80, 500, 1500].forEach((delay) => window.setTimeout(apply, delay));
               }
             }
           } catch { /* storage unavailable */ }
@@ -724,9 +741,47 @@ function HomePage() {
     onActiveChange: handlePlaybackActive,
   });
   const { pauseAllMedia, resumeActive } = playback;
+  const { activeIdRef: playbackActiveIdRef } = playback;
 
   feedVideosRef.current = videos;
   feedMutedRef.current = feedMuted;
+
+  // Persist feed position so a reload within the same tab session (Safari
+  // discarding the page, refresh, crash) restores the exact post. sessionStorage
+  // dies with the tab, so a fully closed tab always starts fresh.
+  useEffect(() => {
+    const save = () => {
+      try {
+        sessionStorage.setItem('ochi-feed-position', JSON.stringify({
+          y: Math.round(window.scrollY),
+          id: playbackActiveIdRef.current,
+          tab: feedTabRef.current,
+          t: Date.now(),
+        }));
+      } catch { /* storage unavailable */ }
+    };
+    let scrollTimer = null;
+    const onScroll = () => {
+      if (scrollTimer) return;
+      scrollTimer = window.setTimeout(() => {
+        scrollTimer = null;
+        save();
+      }, 400);
+    };
+    const onHide = () => save();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onHide);
+    window.addEventListener('beforeunload', onHide);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('beforeunload', onHide);
+      if (scrollTimer) window.clearTimeout(scrollTimer);
+      save();
+    };
+  }, [playbackActiveIdRef]);
 
   const loadMoreFeed = async () => {
     if (videoId || !hasMoreFeedRef.current || loadingMoreRef.current) return;
@@ -780,10 +835,12 @@ function HomePage() {
     };
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('pagehide', flushSeenPosts);
+    window.addEventListener('beforeunload', flushSeenPosts);
     return () => {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', flushSeenPosts);
+      window.removeEventListener('beforeunload', flushSeenPosts);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
