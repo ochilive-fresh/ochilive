@@ -114,7 +114,7 @@ function ConversationList() {
   }, [conversations, query]);
 
   return (
-    <DashboardShell title="Messages" subtitle="" showSearch={false}>
+    <DashboardShell title="Messages" subtitle="" showSearch={false} showBack backFallback="/home">
       <div className="mx-auto w-full max-w-[720px]">
         <label className="mb-3 flex items-center gap-2.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-4 py-2.5">
           <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" strokeWidth="1.8" /><path d="m15.5 15.5 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
