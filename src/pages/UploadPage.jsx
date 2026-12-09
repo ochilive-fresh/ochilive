@@ -417,7 +417,9 @@ function UploadPage() {
 
   const openCamera = async (mode, facing = cameraFacing) => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Camera access is unavailable in this browser or because the page is not using HTTPS.');
+      setCameraError(window.isSecureContext === false
+        ? 'Camera needs a secure (HTTPS) connection. This page is being opened over plain HTTP — open it via localhost on this device, use an HTTPS tunnel, or use the gallery button to pick a video instead.'
+        : 'Camera access is unavailable in this browser. Allow camera permission or use the gallery button to pick a video instead.');
       setStatus('Camera unavailable.');
       return;
     }

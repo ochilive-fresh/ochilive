@@ -173,8 +173,11 @@ export default function RoomsPage() {
         {error ? <p role="alert" className="mb-4 rounded-2xl border border-[var(--ochi-accent-30)] bg-[var(--ochi-accent-10)] px-4 py-3 text-sm text-[var(--ochi-accent-light)]">{error}</p> : null}
 
         <header className="flex flex-col items-center pt-2 text-center">
-          <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl">Ochi contests</h1>
-          <p className="mt-2 text-base font-medium text-slate-400 sm:text-lg">Compete for likes and win cash prizes</p>
+          <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl">
+            <span className="block">Ochi</span>
+            <span className="block">Contest 🏆</span>
+          </h1>
+          <p className="mt-2 text-base font-medium text-slate-400 sm:text-lg">Compete for likes and win cash prizes 💸</p>
         </header>
 
         {showWinnersSection ? (
@@ -183,7 +186,7 @@ export default function RoomsPage() {
             <div
               ref={winnersScrollRef}
               onScroll={handleWinnersScroll}
-              className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[7.5%] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {winnersLoading
                 ? activeRooms.map((room) => (
