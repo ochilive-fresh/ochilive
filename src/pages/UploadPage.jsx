@@ -637,10 +637,11 @@ function UploadPage() {
 
   const getRecordingMimeType = () => {
     const candidates = [
+      'video/mp4',
+      'video/mp4;codecs=avc1.42E01E',
       'video/webm;codecs=vp9',
       'video/webm;codecs=vp8',
       'video/webm',
-      'video/mp4',
       'video/ogg',
     ];
     for (const candidate of candidates) {
@@ -666,10 +667,17 @@ function UploadPage() {
       if (event.data.size) chunks.push(event.data);
     };
     recorder.onstop = () => {
-      const recordedType = recorder.mimeType || mimeType || 'video/webm';
-      const blob = new Blob(chunks, { type: recordedType });
+      const recordedType = (recorder.mimeType || mimeType || 'video/webm').split(';')[0].trim().toLowerCase();
+      const blob = new Blob(chunks, { type: recordedType || 'video/webm' });
+      if (!blob.size) {
+        setStatus('Recording was empty. Please try again.');
+        stopCamera();
+        return;
+      }
+      const ext = recordedType.includes('mp4') || recordedType.includes('quicktime') ? 'mp4' : 'webm';
+      const file = new File([blob], `recording-${Date.now()}.${ext}`, { type: blob.type || `video/${ext}` });
       const url = URL.createObjectURL(blob);
-      mediaFileRef.current = null;
+      mediaFileRef.current = file;
       setPreviewUrl(url);
       setPreviewType('video');
       setScreen('preview');
@@ -743,6 +751,25 @@ function UploadPage() {
     }
   };
 
+  const uploadMediaWithRetry = async (form, onProgress) => {
+    try {
+      return await uploadVideoFile(form, onProgress);
+    } catch (firstError) {
+      console.warn('[upload] media upload failed, retrying once', {
+        file: mediaFileRef.current ? {
+          name: mediaFileRef.current.name,
+          type: mediaFileRef.current.type,
+          size: mediaFileRef.current.size,
+        } : { previewType, previewSize: previewUrl?.length },
+        error: firstError?.message,
+        status: firstError?.response?.status,
+        response: firstError?.response?.data,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      return uploadVideoFile(form, onProgress);
+    }
+  };
+
   const handlePublish = async () => {
     if (publishInFlightRef.current || uploading) return;
     if (!previewUrl) {
@@ -765,7 +792,7 @@ function UploadPage() {
           const form = new FormData();
           form.append('file', mediaFileRef.current);
           setStatus('Uploading media...');
-          const uploadResp = await uploadVideoFile(form, (event) => {
+          const uploadResp = await uploadMediaWithRetry(form, (event) => {
             if (event.total) setProgress(Math.round((event.loaded / event.total) * 100));
           });
           mediaUrlToSend = uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
@@ -777,7 +804,7 @@ function UploadPage() {
           const form = new FormData();
           form.append('file', file);
           setStatus('Uploading media...');
-          const uploadResp = await uploadVideoFile(form, (event) => {
+          const uploadResp = await uploadMediaWithRetry(form, (event) => {
             if (event.total) setProgress(Math.round((event.loaded / event.total) * 100));
           });
           mediaUrlToSend = uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
@@ -803,11 +830,22 @@ function UploadPage() {
       clearUploadDraft(draftUserId).catch((error) => {
         setStatus(`Posted successfully, but this device could not clear the saved draft: ${error?.message || 'storage error'}`);
       });
-      setScreen('gallery');
+      setScreen('camera');
       setActiveTab('video');
       const publishedPostId = publishResponse.upload?.id || publishResponse.upload?._id;
       navigate('/home', { state: publishedPostId ? { publishedPostId: String(publishedPostId) } : undefined });
-    } catch {
+    } catch (error) {
+      console.error('[upload] publish failed', {
+        file: mediaFileRef.current ? {
+          name: mediaFileRef.current.name,
+          type: mediaFileRef.current.type,
+          size: mediaFileRef.current.size,
+        } : null,
+        previewType,
+        error: error?.message,
+        status: error?.response?.status,
+        response: error?.response?.data,
+      });
       setStatus("Couldn't upload. Tap to retry.");
     } finally {
       publishInFlightRef.current = false;

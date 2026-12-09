@@ -59,6 +59,7 @@ function AppRoutes() {
       <Route path="/discover/more-popular-clips" element={<MorePopularClipsPage />} />
       <Route path="/activity" element={<ActivityPage />} />
       <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+      <Route path="/messages/:conversationId" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
       <Route path="/wallet" element={<ProtectedRoute><WalletShell /></ProtectedRoute>} />
       <Route path="/wallet/overview" element={<ProtectedRoute><WalletOverview /></ProtectedRoute>} />
       <Route path="/wallet/revenue" element={<ProtectedRoute><WalletRevenue /></ProtectedRoute>} />

@@ -158,12 +158,16 @@ export default function RoomPage() {
   const handleMedia = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (isJokes && file.type.startsWith('video/')) {
+    const mime = String(file.type || '').split(';')[0].trim().toLowerCase()
+      || ({ mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4v: 'video/mp4', '3gp': 'video/3gpp' }[String(file.name || '').split('.').pop()?.toLowerCase()] || '');
+    if (isJokes && mime.startsWith('video/')) {
       setError('Jokes rooms do not allow videos.');
       event.target.value = '';
       return;
     }
-    setMedia({ file, preview: URL.createObjectURL(file), mediaType: file.type.startsWith('video/') ? 'video' : 'photo' });
+    const mediaType = mime.startsWith('video/') ? 'video' : 'photo';
+    const typedFile = file.type ? file : new File([file], file.name, { type: mime || file.type });
+    setMedia({ file: typedFile, preview: URL.createObjectURL(file), mediaType });
   };
 
   const submitPost = async () => {
@@ -189,10 +193,16 @@ export default function RoomPage() {
         mediaUrl = uploaded.mediaUrl || uploaded.url;
         thumbnailUrl = uploaded.thumbnailUrl || mediaUrl;
       }
-      await createRoomPost(roomKey, { text, mediaUrl, thumbnailUrl, mediaType });
+      const created = await createRoomPost(roomKey, { text, mediaUrl, thumbnailUrl, mediaType });
       setText('');
       setMedia(null);
       await load();
+      const newPostId = created?.post?.id;
+      if (newPostId) {
+        window.setTimeout(() => {
+          document.getElementById(`room-post-${newPostId}`)?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }, 60);
+      }
     } catch (requestError) {
       setError(requestError?.response?.data?.message || 'Unable to publish to this room.');
     } finally {

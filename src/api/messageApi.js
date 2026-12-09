@@ -61,6 +61,14 @@ export const messageApi = {
     return response.json();
   },
 
+  // Get or create a direct conversation with a user
+  getOrCreateConversation: async (userId) => {
+    const response = await fetchJson(`${API_BASE}/with/${encodeURIComponent(userId)}`, {
+      headers: getAuthHeader(),
+    });
+    return response.json();
+  },
+
   // Get messages in a conversation
   getMessages: async (conversationId, limit = 50, skip = 0) => {
     const response = await fetchJson(

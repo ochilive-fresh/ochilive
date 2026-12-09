@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from '../api/dashboardApi';
-import messageApi from '../api/messageApi';
 import useSocket from '../hooks/useSocket';
 import UserLink from '../components/UserLink';
 
@@ -73,14 +72,11 @@ const BellIcon = () => (
 
 function NotificationsPage() {
   const navigate = useNavigate();
-  const location = useLocation();
   const socket = useSocket();
-  const [tab, setTab] = useState(() => (location.state?.tab === 'alerts' || new URLSearchParams(location.search).get('tab') === 'alerts' ? 'alerts' : 'messages'));
+  const [tab, setTab] = useState('alerts');
   const [notifications, setNotifications] = useState([]);
-  const [conversations, setConversations] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [conversationsLoading, setConversationsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -95,22 +91,6 @@ function NotificationsPage() {
       })
       .catch((error) => setLoadError(error?.response?.data?.message || 'We could not load notifications. Please try again.'))
       .finally(() => setLoading(false));
-  }, [refreshKey]);
-
-  useEffect(() => {
-    let ignore = false;
-    setConversationsLoading(true);
-    messageApi.getConversations('messages')
-      .then((data) => {
-        if (!ignore) setConversations(Array.isArray(data?.data) ? data.data : []);
-      })
-      .catch(() => {
-        if (!ignore) setConversations([]);
-      })
-      .finally(() => {
-        if (!ignore) setConversationsLoading(false);
-      });
-    return () => { ignore = true; };
   }, [refreshKey]);
 
   useEffect(() => {
@@ -180,16 +160,6 @@ function NotificationsPage() {
     navigate(profileTo || '/home');
   };
 
-  const openConversation = (conversation) => {
-    const otherUser = conversation.otherUser || {};
-    const target = otherUser.id || otherUser.username;
-    if (!target) {
-      navigate('/messages');
-      return;
-    }
-    navigate(`/messages?user=${encodeURIComponent(target)}&username=${encodeURIComponent(otherUser.username || '')}`);
-  };
-
   const markAllRead = async () => {
     setActionError('');
     try {
@@ -201,9 +171,8 @@ function NotificationsPage() {
     }
   };
 
-  const hasUnreadMessages = conversations.some((conversation) => conversation.isUnread);
   const tabs = [
-    { key: 'messages', label: 'Messages', icon: ChatIcon, unread: hasUnreadMessages },
+    { key: 'messages', label: 'Messages', icon: ChatIcon, unread: false },
     { key: 'alerts', label: 'Alerts', icon: BellIcon, unread: unreadCount > 0 },
   ];
 
@@ -226,7 +195,7 @@ function NotificationsPage() {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setTab(item.key)}
+                onClick={() => { if (item.key === 'messages') { navigate('/messages'); return; } setTab(item.key); }}
                 className={`relative flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-4 py-4 transition-all duration-200 sm:min-h-[76px] ${
                   active
                     ? 'border-[var(--ochi-accent-40)] bg-[var(--ochi-surface-raised)] shadow-[0_8px_24px_rgba(0,69,213,0.25)]'
@@ -247,46 +216,7 @@ function NotificationsPage() {
         {actionError ? <p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">{actionError}</p> : null}
 
         <div className="transition-opacity duration-200 ease-out" key={tab}>
-          {tab === 'messages' ? (
-            conversationsLoading ? (
-              <div className="space-y-2">
-                {[1, 2, 3].map((item) => <div key={item} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-[var(--ochi-surface)] px-4 py-4"><div className="h-12 w-12 animate-pulse rounded-full bg-slate-800" /><div className="flex-1 space-y-2"><div className="h-3 w-3/5 animate-pulse bg-slate-800" /><div className="h-2 w-2/5 animate-pulse bg-slate-900" /></div></div>)}
-              </div>
-            ) : !conversations.length ? (
-              <div className="rounded-2xl border border-dashed border-white/[0.09] px-4 py-14 text-center">
-                <p className="text-base font-bold text-white">No messages yet</p>
-                <p className="mt-1 text-sm text-slate-500">Start a conversation from a creator's profile.</p>
-              </div>
-            ) : (
-              <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[var(--ochi-surface)]">
-                {conversations.map((conversation, index) => {
-                  const otherUser = conversation.otherUser || {};
-                  return (
-                    <button
-                      key={conversation.conversationId || index}
-                      type="button"
-                      onClick={() => openConversation(conversation)}
-                      className={`flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-white/[0.04] ${index > 0 ? 'border-t border-white/[0.06]' : ''} ${conversation.isUnread ? 'bg-white/[0.03]' : ''}`}
-                    >
-                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-slate-800 ring-1 ring-white/10">
-                        {otherUser.profilePictureUrl
-                          ? <img src={otherUser.profilePictureUrl} alt={otherUser.name || otherUser.username || ''} className="h-full w-full object-cover" />
-                          : <span className="flex h-full w-full items-center justify-center text-sm font-bold text-white">{(otherUser.username || otherUser.name || 'U').slice(0, 1).toUpperCase()}</span>}
-                        {conversation.isUnread ? <span className="absolute right-0 top-0 h-3 w-3 rounded-full bg-white ring-2 ring-[var(--ochi-surface)]" aria-label="Unread message" /> : null}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className={`truncate text-[15px] ${conversation.isUnread ? 'font-bold text-white' : 'font-semibold text-slate-200'}`}>{otherUser.name || otherUser.username || 'Unknown user'}</p>
-                          <span className="shrink-0 text-[11px] text-slate-500">{conversation.time || ''}</span>
-                        </div>
-                        <p className={`mt-0.5 truncate text-[13px] ${conversation.isUnread ? 'font-medium text-slate-300' : 'text-slate-500'}`}>{conversation.lastMessage || `@${otherUser.username || 'user'}`}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )
-          ) : loading ? (
+          {loading ? (
             <div className="space-y-2">
               {[1, 2, 3].map((item) => <div key={item} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-[var(--ochi-surface)] px-4 py-4"><div className="h-12 w-12 animate-pulse rounded-full bg-slate-800" /><div className="flex-1 space-y-2"><div className="h-3 w-3/5 animate-pulse bg-slate-800" /><div className="h-2 w-2/5 animate-pulse bg-slate-900" /></div><div className="h-3 w-6 animate-pulse bg-slate-900" /></div>)}
             </div>

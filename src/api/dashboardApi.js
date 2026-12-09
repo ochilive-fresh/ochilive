@@ -116,6 +116,7 @@ export const uploadVideoFile = async (form, onUploadProgress) => {
   const { data } = await videoApi.post('/videos/upload-file', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
     onUploadProgress,
+    timeout: 0,
   });
   return data;
 };
