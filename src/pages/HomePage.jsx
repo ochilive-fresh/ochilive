@@ -419,9 +419,6 @@ function HomePage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState('for_you');
-  const segmentNavRef = useRef(null);
-  const segmentButtonRefs = useRef({});
-  const [segmentBox, setSegmentBox] = useState({ left: 0, width: 0 });
 
   // If the Live tab is hidden, never let the feed stay on it.
   useEffect(() => {
@@ -912,23 +909,7 @@ function HomePage() {
   };
 
   useLayoutEffect(() => {
-    const measure = () => {
-      const nav = segmentNavRef.current;
-      const button = segmentButtonRefs.current[activeTab];
-      if (!nav || !button) return;
-      const navRect = nav.getBoundingClientRect();
-      const buttonRect = button.getBoundingClientRect();
-      setSegmentBox({
-        left: buttonRect.left - navRect.left - nav.clientLeft,
-        width: buttonRect.width,
-      });
-    };
-    measure();
-    const nav = segmentNavRef.current;
-    if (!nav || typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(nav);
-    return () => observer.disconnect();
+    return undefined;
   }, [activeTab, videoId]);
 
   const handleOpenLive = (video) => {
@@ -1354,26 +1335,19 @@ function HomePage() {
 
   const homeHeaderAction = !videoId ? (
     <nav
-      ref={segmentNavRef}
       aria-label="Feed navigation"
-      className="relative flex items-center rounded-full border border-white/[0.08] bg-white/[0.04] p-1"
+      className="flex items-center gap-1.5"
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1 bottom-1 rounded-full bg-[var(--ochi-accent-15)] transition-[left,width] duration-200 ease-out"
-        style={{ left: segmentBox.left, width: segmentBox.width }}
-      />
       {segmentItems.map((item) => {
-        const isActive = item.key === activeTab;
+        const isActive = item.key !== 'post' && item.key === activeTab;
         return (
           <button
             key={item.key}
-            ref={(element) => { segmentButtonRefs.current[item.key] = element; }}
             type="button"
             onClick={() => handleSegmentSelect(item.key)}
             aria-current={isActive ? 'page' : undefined}
-            className={`relative z-10 inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold leading-5 transition-colors duration-150 ${
-              isActive ? 'text-white' : 'text-slate-400 hover:text-white'
+            className={`inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] px-3.5 py-2 text-[17px] font-semibold leading-5 transition-colors duration-150 ${
+              isActive ? 'bg-[#16233d] text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
             {item.label}

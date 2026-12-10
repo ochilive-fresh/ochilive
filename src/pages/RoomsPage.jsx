@@ -168,9 +168,16 @@ export default function RoomsPage() {
   };
 
   return (
-    <DashboardShell title="Rooms" subtitle="Weekly challenges, ranked posts, and community conversations" showSearch={false} showBack backTo="/home">
-      <div className="mx-auto w-full max-w-[720px] pb-8">
+    <DashboardShell title="" subtitle="" showSearch={false} showBack={false} chromeless>
+      <div className="mx-auto w-full max-w-[720px] px-3 pb-8 sm:px-6 lg:px-0">
         {error ? <p role="alert" className="mb-4 rounded-2xl border border-[var(--ochi-accent-30)] bg-[var(--ochi-accent-10)] px-4 py-3 text-sm text-[var(--ochi-accent-light)]">{error}</p> : null}
+
+        <div className="flex items-center gap-2 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+          <button type="button" onClick={() => navigate('/home')} aria-label="Back" className="flex h-10 w-10 items-center justify-center rounded-full text-slate-200 transition hover:bg-white/[0.06]">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-5 w-5"><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+          <h1 className="text-lg font-black text-white">Rooms</h1>
+        </div>
 
         <header className="flex flex-col items-center pt-2 text-center">
           <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl">
@@ -186,23 +193,30 @@ export default function RoomsPage() {
             <div
               ref={winnersScrollRef}
               onScroll={handleWinnersScroll}
-              className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[7.5%] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[calc((100%_-_min(88%,440px))/2)] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {winnersLoading
                 ? activeRooms.map((room) => (
-                  <div key={room.key} className="h-20 w-[85%] shrink-0 snap-start animate-pulse rounded-2xl border border-white/[0.08] bg-[#1b1c1f]" aria-hidden="true" />
+                  <div key={room.key} className="h-20 w-[88%] max-w-[440px] shrink-0 snap-center animate-pulse rounded-2xl border border-white/[0.08] bg-[#1b1c1f]" aria-hidden="true" />
                 ))
                 : winnersEntries.map(({ room, winner }) => (
-                  <div key={room.key} className="w-[85%] shrink-0 snap-start">
+                  <div key={room.key} className="w-[88%] max-w-[440px] shrink-0 snap-center [scroll-snap-stop:always]">
                     <LatestWinnerCard winner={winner} roomKey={room.key} roomLabel={room.label} />
                   </div>
                 ))}
             </div>
             {!winnersLoading && winnersEntries.length > 1 ? (
-              <div className="mt-2 flex items-center justify-center gap-1.5" aria-hidden="true">
+              <div className="mt-2 flex items-center justify-center gap-1.5">
                 {winnersEntries.map((entry, index) => (
-                  <span
+                  <button
                     key={entry.room.key}
+                    type="button"
+                    aria-label={`Go to ${entry.room.label} winner`}
+                    onClick={() => {
+                      const el = winnersScrollRef.current;
+                      const card = el?.children[index];
+                      card?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                    }}
                     className={`h-1.5 rounded-full transition-all ${index === activeWinner ? 'w-4 bg-[var(--ochi-accent-light)]' : 'w-1.5 bg-white/20'}`}
                   />
                 ))}

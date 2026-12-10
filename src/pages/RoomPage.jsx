@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import RoomComposer from '../components/RoomComposer';
@@ -31,6 +31,10 @@ export default function RoomPage() {
     try { return window.localStorage.getItem(`ochi_room_story_seen_${roomKey}`) || ''; } catch { return ''; }
   });
   const session = getStoredSession();
+  const resumeKey = `room-resume:${session.user?.id || 'guest'}:${roomKey}`;
+  const restoredRef = useRef(false);
+  const resumeSaveRef = useRef({ id: '', offset: 0 });
+  const resumeTimerRef = useRef(null);
   const isJokes = roomKey === 'jokes';
   const roomLabel = isJokes ? 'Jokes' : 'Dark Humor';
   const posts = roomData?.posts || [];
@@ -92,6 +96,65 @@ export default function RoomPage() {
     return () => window.clearTimeout(clearTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, loading, posts.length]);
+
+  // ---- Scroll position resume (per user + per room) ----
+  const flushResume = () => {
+    if (resumeTimerRef.current) { window.clearTimeout(resumeTimerRef.current); resumeTimerRef.current = null; }
+    const { id, offset } = resumeSaveRef.current;
+    if (!id) return;
+    try { window.localStorage.setItem(resumeKey, JSON.stringify({ id, offset, ts: Date.now() })); } catch { /* storage unavailable */ }
+  };
+
+  // Track the post covering the vertical middle of the viewport.
+  useEffect(() => {
+    if (loading || !posts.length) return undefined;
+    const articles = [...document.querySelectorAll('article[id^="room-post-"]')];
+    if (!articles.length || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      const hit = entries.find((entry) => entry.isIntersecting);
+      if (!hit) return;
+      const id = String(hit.target.id || '').replace('room-post-', '');
+      if (!id) return;
+      resumeSaveRef.current = { id, offset: hit.boundingClientRect.top };
+      if (!resumeTimerRef.current) {
+        resumeTimerRef.current = window.setTimeout(flushResume, 500);
+      }
+    }, { root: null, rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+    articles.forEach((article) => observer.observe(article));
+    const onHide = () => { if (document.hidden) flushResume(); };
+    const onPageHide = () => flushResume();
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', onPageHide);
+      flushResume();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, posts.length, roomKey]);
+
+  // Restore once, before paint, when there is no direct ?post= link.
+  useLayoutEffect(() => {
+    if (restoredRef.current || loading || !posts.length || searchParams.get('post')) return;
+    restoredRef.current = true;
+    let saved = null;
+    try { saved = JSON.parse(window.localStorage.getItem(resumeKey) || 'null'); } catch { saved = null; }
+    if (!saved?.id || !saved.ts || Date.now() - saved.ts > 7 * 24 * 60 * 60 * 1000) return;
+    const apply = () => {
+      const el = document.getElementById(`room-post-${saved.id}`);
+      if (!el) return false;
+      const top = el.getBoundingClientRect().top + window.scrollY - (Number(saved.offset) || 0);
+      window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+      return true;
+    };
+    if (!apply()) {
+      const raf = requestAnimationFrame(() => { if (!apply()) requestAnimationFrame(apply); });
+      return () => cancelAnimationFrame(raf);
+    }
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, posts.length, roomKey]);
 
   const storySignature = topPosts.map((post) => post.id).join('|');
   const storyAvailable = topPosts.length > 0;
@@ -199,6 +262,7 @@ export default function RoomPage() {
       await load();
       const newPostId = created?.post?.id;
       if (newPostId) {
+        try { window.localStorage.removeItem(resumeKey); } catch { /* storage unavailable */ }
         window.setTimeout(() => {
           document.getElementById(`room-post-${newPostId}`)?.scrollIntoView({ behavior: 'smooth', block: 'end' });
         }, 60);

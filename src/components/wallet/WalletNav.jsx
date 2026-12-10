@@ -46,7 +46,11 @@ export default function WalletNav({ routes, summary }) {
               }
             >
               <div className="flex items-start gap-3">
-                <ion-icon name={meta.icon} className="text-amber-300 text-2xl sm:text-xl" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 shrink-0 text-amber-300 sm:h-5 sm:w-5" aria-hidden="true">
+                  <rect x="2.5" y="6" width="19" height="13" rx="2.5" />
+                  <path d="M2.5 10h19" />
+                  <path d="M6 15h4" />
+                </svg>
                 <div className="min-w-0">
                   <p className="uppercase tracking-[0.24em] text-slate-500">{route.label}</p>
                   <p className="mt-1 text-base sm:text-lg font-semibold text-white">{textValue}</p>
