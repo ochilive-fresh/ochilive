@@ -488,8 +488,8 @@ function HomePage() {
     let active = true;
     getWelcomeStatus()
       .then((status) => { if (active) setShowWelcome(!status.seen); })
-      .catch((requestError) => {
-        if (active) showMessage(requestError?.response?.data?.message || 'Unable to check your welcome status.');
+      .catch(() => {
+        // Welcome-status check is background; fail silently.
       });
     return () => { active = false; };
   }, [feedAdUserId]);
@@ -578,12 +578,38 @@ function HomePage() {
     if (getStoredSession().token) pendingSeenIds.current.add(postId);
   };
 
+  const getPendingSeenKey = () => `ochi-pending-seen:${getStoredSession().user?.id || getStoredSession().user?.username || 'guest'}`;
+
+  const persistPendingSeenIds = () => {
+    try {
+      if (pendingSeenIds.current.size) {
+        localStorage.setItem(getPendingSeenKey(), JSON.stringify([...pendingSeenIds.current]));
+      } else {
+        localStorage.removeItem(getPendingSeenKey());
+      }
+    } catch {
+      // Pending queue persistence is best-effort.
+    }
+  };
+
+  const restorePendingSeenIds = () => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(getPendingSeenKey()) || '[]');
+      if (Array.isArray(stored)) stored.forEach((id) => pendingSeenIds.current.add(String(id)));
+    } catch {
+      // Ignore corrupt pending queue.
+    }
+  };
+
   const flushSeenPosts = () => {
     if (!getStoredSession().token || !pendingSeenIds.current.size) return;
     const ids = [...pendingSeenIds.current];
     pendingSeenIds.current.clear();
+    persistPendingSeenIds();
     recordSeenPosts(ids).catch(() => {
       ids.forEach((id) => pendingSeenIds.current.add(id));
+      persistPendingSeenIds();
+      if (import.meta.env?.DEV) console.debug('[seen-posts] flush failed, will retry', ids.length);
     });
   };
 
@@ -826,6 +852,7 @@ function HomePage() {
   }, [videos.length, videoId]);
 
   useEffect(() => {
+    restorePendingSeenIds();
     const interval = window.setInterval(flushSeenPosts, 5000);
     const handleVisibility = () => {
       if (document.hidden) flushSeenPosts();
@@ -1268,16 +1295,7 @@ function HomePage() {
       const updated = await incrementView(id);
       setVideoState(id, (video) => ({ ...video, ...updated }));
     } catch {
-      showMessage('Unable to update view count. Please try again.');
-      return;
-    }
-
-    if (getStoredSession().token) {
-      try {
-        await markVideoWatched(id);
-      } catch {
-        showMessage('Unable to save this view to your watch history.');
-      }
+      // View counts are best-effort background tracking; never bother the user.
     }
   };
 
@@ -1286,7 +1304,7 @@ function HomePage() {
     if (getStoredSession().token && !completedWatchIds.current.has(id)) {
       completedWatchIds.current.add(id);
       markVideoWatched(id, true).catch(() => {
-        showMessage('Unable to save completion to your watch history.');
+        if (import.meta.env?.DEV) console.debug('[watch-history] completion write failed', id);
       });
     }
     playback.replay(id);

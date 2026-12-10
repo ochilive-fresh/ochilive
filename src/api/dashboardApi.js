@@ -29,6 +29,20 @@ const authInterceptor = (config) => {
 api.interceptors.request.use(authInterceptor);
 videoApi.interceptors.request.use(authInterceptor);
 
+const retryOnceOnNetworkError = (instance) => (error) => {
+  const config = error?.config;
+  const method = String(config?.method || 'get').toLowerCase();
+  const retryable = !error?.response || error.code === 'ECONNABORTED' || error.code === 'ERR_NETWORK';
+  if (!config || config.__retried || !retryable || (method !== 'get' && method !== 'head')) {
+    return Promise.reject(error);
+  }
+  config.__retried = true;
+  return instance.request(config);
+};
+
+api.interceptors.response.use((response) => response, retryOnceOnNetworkError(api));
+videoApi.interceptors.response.use((response) => response, retryOnceOnNetworkError(videoApi));
+
 const handleAuthFailure = (error) => {
   if (error?.response?.status === 401 && error?.response?.data?.code === 'SESSION_ACCOUNT_NOT_FOUND') {
     clearSession();
