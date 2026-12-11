@@ -7,6 +7,7 @@ import UserLink from '../components/UserLink';
 import { getRooms, getRoomTopPosts, likeRoomPost, getRoomWinner } from '../api/dashboardApi';
 import { getStoredSession } from '../utils/session';
 import LatestWinnerCard from '../components/LatestWinnerCard';
+import RoomInfoButton from '../components/RoomInfoButton';
 
 const PRIZE_COLOR = '#22c55e';
 const storySeenKey = (roomKey) => `ochi_room_story_seen_${roomKey}`;
@@ -238,7 +239,10 @@ export default function RoomsPage() {
             >
               <span className="flex w-full items-center justify-between text-xs font-semibold">
                 <span className="text-slate-400">{timeLeft || '—'}</span>
-                <span className="text-base font-black" style={{ color: PRIZE_COLOR }}>${prize}</span>
+                <span className="flex items-center gap-0.5">
+                  <RoomInfoButton roomKey={room.key} roomLabel={room.label} className="-my-2 -mr-2" />
+                  <span className="text-base font-black" style={{ color: PRIZE_COLOR }}>${prize}</span>
+                </span>
               </span>
               <span className="mt-5 flex h-[74px] w-[74px] items-center justify-center">
                 <RoomStoryRing

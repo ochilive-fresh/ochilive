@@ -237,6 +237,7 @@ function ProfilePage() {
     <DashboardShell
       title="Profile"
       subtitle="Your presence on Ochi Live"
+      flatHeader
     >
       {loading ? (
         <div className="mx-auto w-full space-y-4">

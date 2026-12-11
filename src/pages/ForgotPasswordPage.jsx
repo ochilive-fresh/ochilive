@@ -20,7 +20,7 @@ function ForgotPasswordPage() {
     try {
       const response = await axios.post(buildApiUrl('/auth/forgot-password'), form);
       setMessage(response.data.message);
-      navigate('/reset-password', { state: { email: form.email.trim().toLowerCase(), username: form.username.trim().toLowerCase() } });
+      navigate('/reset-password', { state: { email: form.email.trim().toLowerCase(), username: form.username.trim() } });
     } catch (error) {
       setMessage(error?.response?.data?.message || 'Unable to process your request right now.');
     } finally {
@@ -44,7 +44,7 @@ function ForgotPasswordPage() {
             </label>
             <label className="block text-sm font-medium text-slate-300">
               Username
-              <input value={form.username} onChange={(event) => setForm((previous) => ({ ...previous, username: event.target.value.toLowerCase().replace(/\s/g, '') }))} placeholder="your_creator_name" pattern="[a-z0-9_]{3,24}" className="mt-2 w-full rounded-lg border border-slate-800 bg-slate-950/80 px-4 py-3.5 text-sm text-white outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-500/20" required />
+              <input value={form.username} onChange={(event) => setForm((previous) => ({ ...previous, username: event.target.value.replace(/\s/g, '') }))} placeholder="your_creator_name" pattern="[A-Za-z0-9_.]{3,24}" className="mt-2 w-full rounded-lg border border-slate-800 bg-slate-950/80 px-4 py-3.5 text-sm text-white outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-500/20" required />
             </label>
             {message ? <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{message}</p> : null}
             <button type="submit" disabled={loading} className="w-full rounded-full bg-[var(--ochi-accent)] px-5 py-3.5 text-sm font-semibold text-[var(--ochi-bg)] transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-70">

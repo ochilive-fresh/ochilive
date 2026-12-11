@@ -20,6 +20,7 @@
   --ochi-text: #f4f3ef;
   --ochi-line: rgba(255, 255, 255, 0.075);
   --ochi-lime: #0045d5;
+  --topbar-font-size: 0.875rem;
   --ochi-radius-card: 1.25rem;
   --ochi-shadow-card: 0 18px 48px rgba(0, 0, 0, 0.24);
 }
@@ -324,4 +325,9 @@ textarea {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.topbar-text {
+  font-size: var(--topbar-font-size);
+  font-weight: 800;
 }

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from '../api/dashboardApi';
+import { messageApi } from '../api/messageApi';
+import { ConversationList } from './MessagesPage';
 import useSocket from '../hooks/useSocket';
 import UserLink from '../components/UserLink';
 
@@ -72,10 +74,15 @@ const BellIcon = () => (
 
 function NotificationsPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const socket = useSocket();
-  const [tab, setTab] = useState('alerts');
+  const tabParam = searchParams.get('tab');
+  const tab = tabParam === 'alerts' ? 'alerts' : 'messages';
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set([tab]));
+  const tabScrollRef = useRef({});
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [messageUnread, setMessageUnread] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -121,6 +128,33 @@ function NotificationsPage() {
       socket.off('connect', handleReconnect);
     };
   }, [socket]);
+
+  useEffect(() => {
+    setVisitedTabs((current) => (current.has(tab) ? current : new Set(current).add(tab)));
+  }, [tab]);
+
+  // Unread message count for the Messages tab dot.
+  useEffect(() => {
+    let ignore = false;
+    const refresh = () => messageApi.getUnreadCount()
+      .then((data) => { if (!ignore) setMessageUnread(Number(data?.unreadCount || 0)); })
+      .catch(() => {});
+    refresh();
+    const timer = window.setInterval(refresh, 30000);
+    return () => { ignore = true; window.clearInterval(timer); };
+  }, []);
+
+  const selectTab = (key) => {
+    tabScrollRef.current[tab] = window.scrollY;
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set('tab', key);
+      return next;
+    }, { replace: true });
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: tabScrollRef.current[key] || 0, behavior: 'auto' });
+    });
+  };
 
   const markRead = async (note) => {
     if (!note.unread) return;
@@ -172,7 +206,7 @@ function NotificationsPage() {
   };
 
   const tabs = [
-    { key: 'messages', label: 'Messages', icon: ChatIcon, unread: false },
+    { key: 'messages', label: 'Messages', icon: ChatIcon, unread: messageUnread > 0 },
     { key: 'alerts', label: 'Alerts', icon: BellIcon, unread: unreadCount > 0 },
   ];
 
@@ -195,7 +229,7 @@ function NotificationsPage() {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => { if (item.key === 'messages') { navigate('/messages'); return; } setTab(item.key); }}
+                onClick={() => selectTab(item.key)}
                 className={`relative flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-4 py-4 transition-all duration-200 sm:min-h-[76px] ${
                   active
                     ? 'border-[var(--ochi-accent-40)] bg-[var(--ochi-surface-raised)] shadow-[0_8px_24px_rgba(0,69,213,0.25)]'
@@ -215,7 +249,14 @@ function NotificationsPage() {
 
         {actionError ? <p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">{actionError}</p> : null}
 
-        <div className="transition-opacity duration-200 ease-out" key={tab}>
+        {visitedTabs.has('messages') ? (
+          <div hidden={tab !== 'messages'}>
+            <ConversationList embedded />
+          </div>
+        ) : null}
+
+        {visitedTabs.has('alerts') ? (
+        <div hidden={tab !== 'alerts'} className="transition-opacity duration-200 ease-out">
           {loading ? (
             <div className="space-y-2">
               {[1, 2, 3].map((item) => <div key={item} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-[var(--ochi-surface)] px-4 py-4"><div className="h-12 w-12 animate-pulse rounded-full bg-slate-800" /><div className="flex-1 space-y-2"><div className="h-3 w-3/5 animate-pulse bg-slate-800" /><div className="h-2 w-2/5 animate-pulse bg-slate-900" /></div><div className="h-3 w-6 animate-pulse bg-slate-900" /></div>)}
@@ -265,6 +306,7 @@ function NotificationsPage() {
             </div>
           )}
         </div>
+        ) : null}
       </div>
     </DashboardShell>
   );

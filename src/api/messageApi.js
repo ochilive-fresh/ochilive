@@ -75,7 +75,13 @@ export const messageApi = {
       `${API_BASE}/conversation/${conversationId}?limit=${limit}&skip=${skip}`,
       { headers: getAuthHeader() }
     );
-    return response.json();
+    const payload = await response.json();
+    if (!response.ok) {
+      const error = new Error(payload?.message || 'Unable to load this conversation.');
+      error.response = { data: payload, status: response.status };
+      throw error;
+    }
+    return payload;
   },
 
   // Accept a message request

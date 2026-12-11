@@ -25,6 +25,7 @@ import { getStoredSession } from '../utils/session';
 import LiveSection from '../components/discovery/LiveSection';
 import SignUpPrompt from '../components/SignUpPrompt';
 import PostActionBar, { PostActionIcon } from '../components/PostActionBar';
+import { getRoomInfo } from '../config/rooms';
 import UserLink from '../components/UserLink';
 import AdCard from '../components/AdCard';
 import { getServingAds } from '../api/adApi';
@@ -1364,7 +1365,7 @@ function HomePage() {
             type="button"
             onClick={() => handleSegmentSelect(item.key)}
             aria-current={isActive ? 'page' : undefined}
-            className={`inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] px-3.5 py-2 text-[17px] font-semibold leading-5 transition-colors duration-150 ${
+            className={`topbar-text inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] px-3.5 py-2 leading-5 transition-colors duration-150 ${
               isActive ? 'bg-[#16233d] text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -1427,6 +1428,44 @@ function HomePage() {
   const overlayFadeClass = clearView
     ? 'pointer-events-none opacity-0 transition-opacity duration-150'
     : 'transition-opacity duration-150';
+
+  const renderSoundButton = () => (
+    <button
+      type="button"
+      onClick={handleToggleSound}
+      aria-label={feedMuted ? 'Unmute video' : 'Mute video'}
+      aria-pressed={!feedMuted}
+      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white shadow-lg backdrop-blur-md transition hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+    >
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {feedMuted
+          ? <><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="m16 9 5 6m0-6-5 6" /></>
+          : <><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" /></>}
+      </svg>
+    </button>
+  );
+
+  const roomLabelFor = (video) => video.roomLabel || getRoomInfo(video.roomKey).label;
+
+  const renderRoomPill = (video) => {
+    const info = getRoomInfo(video.roomKey, video.roomLabel);
+    return (
+      <button
+        type="button"
+        onClick={(event) => { event.stopPropagation(); openRoomPost(video); }}
+        className={`flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#E5233A] py-1 pl-1 pr-3.5 text-[15px] font-bold leading-5 text-white shadow-[0_6px_18px_rgba(0,0,0,0.45)] ring-1 ring-white/25 transition hover:brightness-95 active:scale-[0.97] ${overlayFadeClass}`}
+        aria-label={`Open the ${roomLabelFor(video)} room`}
+      >
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-black/30 ring-[1.5px] ring-white">
+          {info.avatar
+            ? <img src={info.avatar} alt="" className="h-full w-full object-cover" />
+            : <span className="text-sm leading-none" aria-hidden="true">{info.emoji || '💀'}</span>}
+        </span>
+        <span className="max-w-[9rem] truncate whitespace-nowrap sm:max-w-[11rem]">{roomLabelFor(video)}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px] shrink-0" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+      </button>
+    );
+  };
 
   return (
     <>
@@ -1571,24 +1610,15 @@ function HomePage() {
 
                 <div className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent ${overlayFadeClass}`} />
 
-                {(isVideoType(video) || (!video.isRoomPost && getStoredSession().user?.id === video.creatorId)) ? (
+                {video.isRoomPost ? (
+                  <div className={`absolute right-3 top-3 z-30 flex flex-col items-end gap-2.5 sm:right-4 sm:top-4 ${overlayFadeClass}`}>
+                    {renderRoomPill(video)}
+                    {isVideoType(video) ? renderSoundButton() : null}
+                  </div>
+                ) : (isVideoType(video) || getStoredSession().user?.id === video.creatorId) ? (
                   <div className={`absolute right-3 top-3 z-30 flex items-center gap-2 sm:right-4 sm:top-4 ${overlayFadeClass}`}>
-                    {isVideoType(video) ? (
-                      <button
-                        type="button"
-                        onClick={handleToggleSound}
-                        aria-label={feedMuted ? 'Unmute video' : 'Mute video'}
-                        aria-pressed={!feedMuted}
-                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white shadow-lg backdrop-blur-md transition hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                      >
-                        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          {feedMuted
-                            ? <><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="m16 9 5 6m0-6-5 6" /></>
-                            : <><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" /></>}
-                        </svg>
-                      </button>
-                    ) : null}
-                    {!video.isRoomPost && getStoredSession().user?.id === video.creatorId ? (
+                    {isVideoType(video) ? renderSoundButton() : null}
+                    {getStoredSession().user?.id === video.creatorId ? (
                       <div className="relative">
                         <button
                           type="button"
@@ -1638,20 +1668,6 @@ function HomePage() {
                   )}
                 </div>
 
-                {video.isRoomPost ? (
-                  <button
-                    type="button"
-                    onClick={(event) => { event.stopPropagation(); openRoomPost(video); }}
-                    className={`absolute left-3 top-16 z-20 flex min-h-[44px] min-w-[44px] items-center justify-center ${overlayFadeClass}`}
-                    aria-label={`Open the ${video.roomLabel || 'room'} room post`}
-                  >
-                    <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 text-[10px] font-black text-white shadow-lg backdrop-blur-xl transition hover:bg-black/65 active:scale-95">
-                      <span aria-hidden="true">{video.roomKey === 'jokes' ? '😂' : '💀'}</span>
-                      {video.roomLabel || (video.roomKey === 'jokes' ? 'Jokes' : 'Dark Humor')}
-                    </span>
-                  </button>
-                ) : null}
-
                 {isVideoType(video) ? (
                   <div className={`absolute inset-x-0 bottom-0 z-10 h-1 bg-white/15 ${overlayFadeClass}`}>
                     <div
@@ -1682,7 +1698,7 @@ function HomePage() {
 
                 <div className="border-b border-white/[0.08]" />
 
-                <div className={`flex min-w-0 items-start justify-between gap-4 px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-3 sm:px-5 lg:pb-3 ${overlayFadeClass}`}>
+                <div className={`flex min-w-0 items-start justify-between gap-4 px-3 pb-3 pt-2 sm:px-5 ${overlayFadeClass}`}>
                   <div className="min-w-0 flex-1 text-left">
                     {!(video.isRoomPost && video.mediaType === 'text') && (video.description || video.title) ? (
                       <p

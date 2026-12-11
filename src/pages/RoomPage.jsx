@@ -7,6 +7,7 @@ import RoomWinnerCard from '../components/RoomWinnerCard';
 import { getRoomPosts, getRoomTopPosts, getRoomWinner, getRoomWinnerHistory, createRoomPost, likeRoomPost, commentRoomPost, uploadVideoFile } from '../api/dashboardApi';
 import RoomStoryViewer from '../components/RoomStoryViewer';
 import AdCard from '../components/AdCard';
+import RoomInfoButton from '../components/RoomInfoButton';
 import UserLink from '../components/UserLink';
 import { ROOM_AD_INTERVAL } from '../config/ads';
 import { getStoredSession } from '../utils/session';
@@ -313,7 +314,7 @@ export default function RoomPage() {
   };
 
   return (
-    <DashboardShell title={<RoomBadge roomKey={roomKey} story={{ available: storyAvailable, watched: storyWatched }} onOpenStory={openStory} />} subtitle="Weekly room challenge" showSearch={false} showBack backFallback="/discover">
+    <DashboardShell title={<RoomBadge roomKey={roomKey} story={{ available: storyAvailable, watched: storyWatched }} onOpenStory={openStory} />} subtitle="Weekly room challenge" showSearch={false} headerAction={<RoomInfoButton roomKey={roomKey} roomLabel={roomLabel} />} showBack backFallback="/discover">
       <div className="mx-auto w-full max-w-[720px] pb-40">
         {error ? <p role="alert" className="mb-3 rounded-2xl border border-[var(--ochi-accent-30)] bg-[var(--ochi-accent-10)] px-4 py-3 text-sm text-[var(--ochi-accent-light)]">{error}</p> : null}
         {notice ? <p role="status" className="mb-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-4 py-3 text-sm text-slate-300">{notice}</p> : null}

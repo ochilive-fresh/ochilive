@@ -196,14 +196,17 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
       }
     };
     const onPageHide = () => pauseAllMedia();
+    const onTermsAccepted = () => resumeActive();
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('ochi-terms-accepted', onTermsAccepted);
     const videos = videosRef.current;
     const posts = postsRef.current;
     const guards = playGuardRef.current;
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('ochi-terms-accepted', onTermsAccepted);
       videos.forEach((el) => {
         safePause(el);
         try { el.removeAttribute('src'); el.load(); } catch { /* ignore */ }

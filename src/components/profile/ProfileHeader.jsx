@@ -20,11 +20,11 @@ function ProfileHeader({ user, stats, relationship, onFollowChange, onStatSelect
   const bio = user?.bio || '';
 
   return (
-    <header className="-mt-[84px] space-y-4 sm:-mt-[92px] sm:space-y-5 lg:-mt-[76px]">
+    <header className="space-y-4 pt-2 sm:space-y-5">
       {/* Big profile picture */}
       <div className="relative mx-auto aspect-square w-[90%] overflow-hidden rounded-[26px] bg-[#3a3a3a]">
         {user?.profilePictureUrl ? (
-          <img src={user.profilePictureUrl} alt={`${name} profile`} className="h-full w-full object-cover" />
+          <img src={user.profilePictureUrl} alt={`${name} profile`} className="h-full w-full object-cover" style={{ objectPosition: 'center 25%' }} />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-7xl font-black text-white/80 sm:text-8xl">{initials}</span>
         )}

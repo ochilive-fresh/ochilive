@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import UserLink from '../components/UserLink';
 import { messageApi } from '../api/messageApi';
@@ -44,7 +44,7 @@ const Avatar = ({ user, size = 'h-[52px] w-[52px]' }) => (
 );
 
 /* ---------------- Screen 1: conversation list ---------------- */
-function ConversationList() {
+export function ConversationList({ embedded = false }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [conversations, setConversations] = useState([]);
@@ -113,10 +113,9 @@ function ConversationList() {
     });
   }, [conversations, query]);
 
-  return (
-    <DashboardShell title="Messages" subtitle="" showSearch={false} showBack backFallback="/home">
-      <div className="mx-auto w-full max-w-[720px]">
-        <label className="mb-3 flex items-center gap-2.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-4 py-2.5">
+  const content = (
+    <div className="mx-auto w-full max-w-[720px]">
+      <label className="mb-3 flex items-center gap-2.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-4 py-2.5">
           <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" strokeWidth="1.8" /><path d="m15.5 15.5 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-500" />
         </label>
@@ -132,7 +131,7 @@ function ConversationList() {
               <button
                 key={conv.conversationId}
                 type="button"
-                onClick={() => { try { sessionStorage.setItem('ochi-msg-list-scroll', String(listRef.current?.scrollTop || 0)); } catch { /* ignore */ } navigate(`/messages/${conv.conversationId}`); }}
+                onClick={() => { try { sessionStorage.setItem('ochi-msg-list-scroll', String(listRef.current?.scrollTop || 0)); } catch { /* ignore */ } navigate(`/messages/${conv.conversationId}`, { state: { fromMessagesList: true } }); }}
                 className="flex w-full items-center gap-3 border-b border-white/[0.05] px-1 py-3 text-left transition hover:bg-white/[0.03]"
               >
                 <Avatar user={u} />
@@ -151,6 +150,12 @@ function ConversationList() {
           })}
         </div>
       </div>
+  );
+
+  if (embedded) return content;
+  return (
+    <DashboardShell title="Messages" subtitle="" showSearch={false} showBack backFallback="/home">
+      {content}
     </DashboardShell>
   );
 }
@@ -158,6 +163,7 @@ function ConversationList() {
 /* ---------------- Screen 2: single chat ---------------- */
 function ChatView({ conversationId }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const user = me();
   const [messages, setMessages] = useState([]);
   const [otherUser, setOtherUser] = useState(null);
@@ -188,7 +194,14 @@ function ChatView({ conversationId }) {
         setHasMore(list.length >= PAGE);
         requestAnimationFrame(() => scrollBottom());
       })
-      .catch(() => setError('Unable to load this conversation.'))
+      .catch((err) => {
+        const status = err?.response?.status;
+        if (status === 400 || status === 403 || status === 404) {
+          navigate('/messages', { replace: true });
+        } else {
+          setError('Unable to load this conversation.');
+        }
+      })
       .finally(() => setLoading(false));
   };
 
@@ -309,7 +322,7 @@ function ChatView({ conversationId }) {
       <div className="flex h-[100dvh] flex-col bg-[var(--ochi-bg)]">
         {/* header */}
         <header className="flex shrink-0 items-center gap-2 border-b border-white/[0.07] bg-[var(--ochi-bg)]/95 px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur">
-          <button type="button" onClick={() => navigate('/messages')} aria-label="Back" className="flex h-10 w-10 items-center justify-center rounded-full text-slate-200 transition hover:bg-white/[0.06]">
+          <button type="button" onClick={() => (location.state?.fromMessagesList ? navigate(-1) : navigate('/notifications?tab=messages', { replace: true }))} aria-label="Back" className="flex h-10 w-10 items-center justify-center rounded-full text-slate-200 transition hover:bg-white/[0.06]">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-5 w-5"><path d="M15 18l-6-6 6-6" /></svg>
           </button>
           {otherUser ? (

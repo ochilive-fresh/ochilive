@@ -36,7 +36,6 @@ const getPasswordStrength = (password) => {
     { label: 'lowercase', passed: /[a-z]/.test(password) },
     { label: 'uppercase', passed: /[A-Z]/.test(password) },
     { label: 'number', passed: /\d/.test(password) },
-    { label: 'symbol', passed: /[^A-Za-z0-9]/.test(password) },
   ];
 
   const passedCount = checks.filter((item) => item.passed).length;
@@ -68,13 +67,13 @@ function SignUpPage() {
   const passwordStrength = getPasswordStrength(form.password);
 
   useEffect(() => {
-    const username = form.username.trim().toLowerCase();
+    const username = form.username.trim();
     if (!username) {
       setUsernameStatus({ state: 'idle', message: '', suggestions: [] });
       return undefined;
     }
-    if (!/^[a-z0-9_]{3,24}$/.test(username)) {
-      setUsernameStatus({ state: 'invalid', message: 'Use 3-24 letters, numbers, or underscores.', suggestions: [] });
+    if (!/^[A-Za-z0-9_.]{3,24}$/.test(username)) {
+      setUsernameStatus({ state: 'invalid', message: 'Use 3-24 letters, numbers, dots, or underscores.', suggestions: [] });
       return undefined;
     }
 
@@ -102,7 +101,7 @@ function SignUpPage() {
 
   const handleChange = (event) => {
     const { name, value } = event.target;
-    setForm((prev) => ({ ...prev, [name]: name === 'username' ? value.toLowerCase().replace(/\s/g, '') : value }));
+    setForm((prev) => ({ ...prev, [name]: name === 'username' ? value.replace(/\s/g, '') : value }));
   };
 
   const handleSubmit = async (event) => {
@@ -152,7 +151,7 @@ function SignUpPage() {
                       onChange={handleChange}
                       autoComplete="username"
                       placeholder="Username"
-                      pattern="[a-z0-9_]{3,24}"
+                      pattern="[A-Za-z0-9_.]{3,24}"
                       className="mt-2.5 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3.5 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-[var(--ochi-accent)]/70 focus:bg-black/30 focus:ring-2 focus:ring-[var(--ochi-accent)]/15"
                       required
                     />
@@ -180,9 +179,8 @@ function SignUpPage() {
                       value={form.email}
                       onChange={handleChange}
                       autoComplete="email"
-                      placeholder="you@example.com"
+                      placeholder="Email address (optional)"
                       className="mt-2.5 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3.5 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-[var(--ochi-accent)]/70 focus:bg-black/30 focus:ring-2 focus:ring-[var(--ochi-accent)]/15"
-                      required
                     />
                   </label>
 
