@@ -31,7 +31,7 @@ export default function LatestWinnerCard({ winner, roomKey, roomLabel }) {
       onClick={canOpenPost ? openPost : undefined}
       onKeyDown={canOpenPost ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPost(); } } : undefined}
       aria-label={canOpenPost ? `Open ${roomLabel} winning post` : undefined}
-      className={`flex h-20 w-full shrink-0 snap-start items-center gap-3 rounded-2xl border border-[#0045d5]/40 bg-[#1b1c1f] px-3 text-left shadow-[0_0_24px_rgba(0,69,213,0.18)] ${canOpenPost ? 'cursor-pointer transition hover:border-[#0045d5]/70' : ''}`}
+      className={`flex h-20 w-full shrink-0 snap-start items-center gap-3 rounded-2xl border border-[#0045d5]/40 bg-[var(--room-card-bg)] px-3 text-left shadow-[0_0_24px_rgba(0,69,213,0.18)] ${canOpenPost ? 'cursor-pointer transition hover:border-[#0045d5]/70' : ''}`}
     >
       <UserLink
         username={winner.userDeleted ? null : winner.userUsername}

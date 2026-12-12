@@ -36,6 +36,9 @@ export default function RoomPage() {
   const restoredRef = useRef(false);
   const resumeSaveRef = useRef({ id: '', offset: 0 });
   const resumeTimerRef = useRef(null);
+  const seenIdsRef = useRef([]);
+  const settleRef = useRef({ active: false, el: null, top: 0, timer: 0 });
+  const userScrolledRef = useRef(false);
   const isJokes = roomKey === 'jokes';
   const roomLabel = isJokes ? 'Jokes' : 'Dark Humor';
   const posts = roomData?.posts || [];
@@ -98,12 +101,28 @@ export default function RoomPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, loading, posts.length]);
 
+  // Keep the browser's own scroll restoration from fighting the manual restore.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.history || !('scrollRestoration' in window.history)) return undefined;
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => { window.history.scrollRestoration = previous; };
+  }, []);
+
+  // Reset resume state when switching rooms without a full remount.
+  useEffect(() => {
+    restoredRef.current = false;
+    seenIdsRef.current = [];
+    userScrolledRef.current = false;
+    settleRef.current.active = false;
+  }, [roomKey]);
+
   // ---- Scroll position resume (per user + per room) ----
   const flushResume = () => {
     if (resumeTimerRef.current) { window.clearTimeout(resumeTimerRef.current); resumeTimerRef.current = null; }
     const { id, offset } = resumeSaveRef.current;
     if (!id) return;
-    try { window.localStorage.setItem(resumeKey, JSON.stringify({ id, offset, ts: Date.now() })); } catch { /* storage unavailable */ }
+    try { window.localStorage.setItem(resumeKey, JSON.stringify({ id, offset, ids: seenIdsRef.current.slice(), ts: Date.now() })); } catch { /* storage unavailable */ }
   };
 
   // Track the post covering the vertical middle of the viewport.
@@ -116,6 +135,11 @@ export default function RoomPage() {
       if (!hit) return;
       const id = String(hit.target.id || '').replace('room-post-', '');
       if (!id) return;
+      const seen = seenIdsRef.current;
+      if (seen[seen.length - 1] !== id) {
+        seen.push(id);
+        if (seen.length > 20) seen.shift();
+      }
       resumeSaveRef.current = { id, offset: hit.boundingClientRect.top };
       if (!resumeTimerRef.current) {
         resumeTimerRef.current = window.setTimeout(flushResume, 500);
@@ -136,17 +160,32 @@ export default function RoomPage() {
   }, [loading, posts.length, roomKey]);
 
   // Restore once, before paint, when there is no direct ?post= link.
+  // Falls back to the nearest post the user had seen, then to the top.
   useLayoutEffect(() => {
     if (restoredRef.current || loading || !posts.length || searchParams.get('post')) return;
     restoredRef.current = true;
     let saved = null;
     try { saved = JSON.parse(window.localStorage.getItem(resumeKey) || 'null'); } catch { saved = null; }
-    if (!saved?.id || !saved.ts || Date.now() - saved.ts > 7 * 24 * 60 * 60 * 1000) return;
+    if (!saved?.ts || Date.now() - saved.ts > 7 * 24 * 60 * 60 * 1000) return;
+    const candidates = [saved.id, ...(Array.isArray(saved.ids) ? saved.ids : [])].filter(Boolean);
+    const findPost = () => {
+      for (const candidate of candidates) {
+        const el = document.getElementById(`room-post-${candidate}`);
+        if (el) return { el, primary: candidate === saved.id };
+      }
+      return null;
+    };
     const apply = () => {
-      const el = document.getElementById(`room-post-${saved.id}`);
-      if (!el) return false;
-      const top = el.getBoundingClientRect().top + window.scrollY - (Number(saved.offset) || 0);
-      window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+      const found = findPost();
+      if (!found) return false;
+      const { el, primary } = found;
+      if (primary) {
+        const top = el.getBoundingClientRect().top + window.scrollY - (Number(saved.offset) || 0);
+        window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+      } else {
+        el.scrollIntoView({ block: 'center', behavior: 'auto' });
+      }
+      settleRef.current = { active: true, el, top: el.getBoundingClientRect().top, timer: window.setTimeout(() => { settleRef.current.active = false; }, 2500) };
       return true;
     };
     if (!apply()) {
@@ -156,6 +195,33 @@ export default function RoomPage() {
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, posts.length, roomKey]);
+
+  // While the restore is settling, keep the restored post at the same viewport
+  // offset as media above it finishes loading (prevents layout-shift drift).
+  // Stops on the first real user scroll or after the settle window.
+  useEffect(() => {
+    const onMediaLoad = (event) => {
+      const settle = settleRef.current;
+      if (!settle.active || !settle.el || userScrolledRef.current) return;
+      if (!(event.target instanceof HTMLImageElement) && !(event.target instanceof HTMLVideoElement)) return;
+      const drift = settle.el.getBoundingClientRect().top - settle.top;
+      if (Math.abs(drift) > 1) window.scrollBy({ top: drift, behavior: 'auto' });
+    };
+    const markUserScroll = () => {
+      userScrolledRef.current = true;
+      settleRef.current.active = false;
+    };
+    document.addEventListener('load', onMediaLoad, true);
+    window.addEventListener('wheel', markUserScroll, { passive: true });
+    window.addEventListener('touchmove', markUserScroll, { passive: true });
+    window.addEventListener('keydown', markUserScroll);
+    return () => {
+      document.removeEventListener('load', onMediaLoad, true);
+      window.removeEventListener('wheel', markUserScroll);
+      window.removeEventListener('touchmove', markUserScroll);
+      window.removeEventListener('keydown', markUserScroll);
+    };
+  }, []);
 
   const storySignature = topPosts.map((post) => post.id).join('|');
   const storyAvailable = topPosts.length > 0;

@@ -1,7 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import SignUpPage from '../pages/SignUpPage';
-import LoginPage from '../pages/LoginPage';
+import AuthScreen from '../components/AuthScreen';
 import GoogleAuthCallbackPage from '../pages/GoogleAuthCallbackPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
 import ResetPasswordPage from '../pages/ResetPasswordPage';
@@ -45,8 +44,8 @@ function AppRoutes() {
     <Suspense fallback={<RouteFallback />}>
     <Routes>
       <Route path="/" element={<HomePage />} />
-      <Route path="/signup" element={<SignUpPage />} />
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<AuthScreen />} />
+      <Route path="/login" element={<AuthScreen />} />
       <Route path="/auth/google/callback" element={<GoogleAuthCallbackPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />

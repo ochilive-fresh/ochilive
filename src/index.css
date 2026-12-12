@@ -21,6 +21,12 @@
   --ochi-line: rgba(255, 255, 255, 0.075);
   --ochi-lime: #0045d5;
   --topbar-font-size: 0.875rem;
+  --topbar-height: 3rem;
+  --action-gap: clamp(10px, 3vw, 12px);
+  --info-icon-color: #0a84ff;
+  --info-icon-hover: #4da3ff;
+  --timer-color: #ff9f0a;
+  --room-card-bg: #0a0a0a;
   --ochi-radius-card: 1.25rem;
   --ochi-shadow-card: 0 18px 48px rgba(0, 0, 0, 0.24);
 }
@@ -330,4 +336,13 @@ textarea {
 .topbar-text {
   font-size: var(--topbar-font-size);
   font-weight: 800;
+}
+
+.auth-screen input:-webkit-autofill,
+.auth-screen input:-webkit-autofill:hover,
+.auth-screen input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #fff;
+  -webkit-box-shadow: 0 0 0 1000px rgba(0, 0, 0, 0.35) inset;
+  caret-color: #fff;
+  transition: background-color 9999s ease-out 0s;
 }

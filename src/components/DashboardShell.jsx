@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import messageApi from '../api/messageApi';
 import { getNotifications } from '../api/dashboardApi';
 import { hasAdminSession, isAuthenticated } from '../utils/session';
+import OchiLogo from './OchiLogo';
 
 const navItems = [
   { label: 'Home', path: '/home', icon: 'home' },
@@ -192,8 +193,8 @@ export default function DashboardShell({
         ? `bg-transparent pt-[env(safe-area-inset-top)] transition-opacity duration-150 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`
         : `fixed inset-x-0 top-0 z-40 border-b border-white/[0.07] bg-[var(--ochi-bg)]/90 backdrop-blur-2xl transition-opacity duration-150 lg:left-64 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`}>
         {isHome ? (
-          <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-8 lg:px-10">
-            <Link to="/home" aria-label="Ochi Live home" className="topbar-text shrink-0 whitespace-nowrap rounded-lg bg-[#c8c8c8] px-2.5 py-1 text-[#0b0c0f] lg:hidden">Ochi</Link>
+          <div className="mx-auto flex h-[calc(var(--topbar-height)+env(safe-area-inset-top))] max-w-[1360px] items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:gap-4 sm:px-8 lg:px-10">
+            <Link to="/home" aria-label="Ochi Live home" className="shrink-0 lg:hidden"><OchiLogo size="sm" /></Link>
             <span aria-hidden="true" className="hidden lg:block" />
             <div className="flex items-center justify-end">
               {homeHeaderAction || (
@@ -266,7 +267,7 @@ export default function DashboardShell({
           <div className="h-full w-full">{children}</div>
         </main>
       ) : (
-      <main className={`mx-auto max-w-6xl px-3 ${isMainNavRoute(location.pathname) ? 'pb-[calc(5rem+env(safe-area-inset-bottom))]' : 'pb-6'} ${isHome ? 'pt-14 sm:pt-16' : flatHeader ? 'pt-0' : 'pt-[5.5rem] sm:pt-24'} sm:px-6 sm:pb-28 lg:mx-0 lg:ml-64 lg:max-w-none lg:px-0 ${flatHeader ? 'lg:pt-0' : 'lg:pt-20'}`}>
+      <main className={`mx-auto max-w-6xl px-3 ${isMainNavRoute(location.pathname) ? 'pb-[calc(5rem+env(safe-area-inset-bottom))]' : 'pb-6'} ${isHome ? 'pt-[calc(var(--topbar-height)+env(safe-area-inset-top)+0.5rem)]' : flatHeader ? 'pt-0' : 'pt-[5.5rem] sm:pt-24'} sm:px-6 sm:pb-28 lg:mx-0 lg:ml-64 lg:max-w-none lg:px-0 ${isHome ? 'lg:pt-[calc(var(--topbar-height)+env(safe-area-inset-top)+1rem)]' : flatHeader ? 'lg:pt-0' : 'lg:pt-20'}`}>
         <div className="mx-auto w-full max-w-[1360px] space-y-5 px-1 sm:space-y-7 sm:px-2 lg:px-10">{children}</div>
       </main>
       )}

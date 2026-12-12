@@ -30,19 +30,19 @@ const ActionButton = ({ onClick, disabled = false, label, pressed, children }) =
     disabled={disabled}
     aria-label={label}
     aria-pressed={pressed}
-    className="flex h-10 min-w-10 items-center justify-center gap-1 rounded-full px-2 transition hover:bg-white/[0.12] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:opacity-60"
+    className="relative flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-1 transition hover:bg-white/[0.12] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:opacity-60 before:absolute before:-inset-x-0.5 before:-inset-y-1 before:content-['']"
   >
     {children}
   </button>
 );
 
 const ActionCount = ({ value }) => (
-  <span className="inline-block min-w-[3ch] text-center text-xs font-semibold tabular-nums text-white/90">{formatActionCount(value)}</span>
+  <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-white/90">{formatActionCount(value)}</span>
 );
 
 export default function PostActionBar({ video, likePending = false, likePop = false, onLike, onComment, onShare, onSave, showSave = true }) {
   return (
-    <div className="pointer-events-auto absolute bottom-4 right-3 z-20 flex items-center gap-0.5 rounded-full border border-white/10 bg-black/55 px-1 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.4)] backdrop-blur-md">
+    <div className="pointer-events-auto absolute bottom-4 right-3 z-20 inline-flex w-fit items-center gap-[var(--action-gap)] rounded-full border border-white/10 bg-black/55 px-3.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.4)] backdrop-blur-md">
       {showSave ? (
         <ActionButton onClick={onSave} label={video?.saved ? 'Remove from saved' : 'Save post'} pressed={Boolean(video?.saved)}>
           <span className="text-white">

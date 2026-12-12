@@ -1365,7 +1365,7 @@ function HomePage() {
             type="button"
             onClick={() => handleSegmentSelect(item.key)}
             aria-current={isActive ? 'page' : undefined}
-            className={`topbar-text inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] px-3.5 py-2 leading-5 transition-colors duration-150 ${
+            className={`topbar-text relative inline-flex min-h-[35px] shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] px-3 py-1.5 leading-5 transition-colors duration-150 before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${
               isActive ? 'bg-[#16233d] text-white' : 'text-slate-400 hover:text-white'
             }`}
           >

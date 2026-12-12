@@ -103,7 +103,7 @@ export default function RoomInfoButton({ roomKey, roomLabel, className = '' }) {
           else { setPinned(true); show(); }
         }}
         onKeyDown={(event) => event.stopPropagation()}
-        className="inline-flex h-11 w-11 items-center justify-center text-[var(--ochi-muted)] transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        className="inline-flex h-11 w-11 items-center justify-center text-[var(--info-icon-color)] transition hover:text-[var(--info-icon-hover)] active:text-[var(--info-icon-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
       >
         <span className="pointer-events-none flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] border-current">
           <span className="font-serif text-[11px] font-bold italic leading-none">i</span>

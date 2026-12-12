@@ -181,11 +181,10 @@ export default function RoomsPage() {
         </div>
 
         <header className="flex flex-col items-center pt-2 text-center">
-          <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl">
-            <span className="block">Ochi</span>
-            <span className="block">Contest 🏆</span>
+          <h1 className="whitespace-nowrap px-4 text-center text-[clamp(28px,8.5vw,44px)] font-black leading-[1.1] tracking-[-0.5px] text-white">
+            Ochi Contest 🏆
           </h1>
-          <p className="mt-2 text-base font-medium text-slate-400 sm:text-lg">Compete for likes and win cash prizes 💸</p>
+          <p className="mt-2 px-4 text-center text-[clamp(15px,4vw,18px)] font-medium leading-snug text-slate-400">Compete for likes and win cash prizes 💸</p>
         </header>
 
         {showWinnersSection ? (
@@ -198,7 +197,7 @@ export default function RoomsPage() {
             >
               {winnersLoading
                 ? activeRooms.map((room) => (
-                  <div key={room.key} className="h-20 w-[88%] max-w-[440px] shrink-0 snap-center animate-pulse rounded-2xl border border-white/[0.08] bg-[#1b1c1f]" aria-hidden="true" />
+                  <div key={room.key} className="h-20 w-[88%] max-w-[440px] shrink-0 snap-center animate-pulse rounded-2xl border border-white/[0.08] bg-[var(--room-card-bg)]" aria-hidden="true" />
                 ))
                 : winnersEntries.map(({ room, winner }) => (
                   <div key={room.key} className="w-[88%] max-w-[440px] shrink-0 snap-center [scroll-snap-stop:always]">
@@ -235,10 +234,10 @@ export default function RoomsPage() {
               onClick={() => navigate(`/rooms/${room.key}`)}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate(`/rooms/${room.key}`); } }}
               aria-label={`Open ${room.label} challenge`}
-              className="group flex min-h-56 cursor-pointer flex-col items-center justify-center rounded-[24px] border border-white/[0.1] bg-[#1b1c1f] p-6 text-center transition hover:border-white/25 hover:bg-[#222327]"
+              className="group flex min-h-56 cursor-pointer flex-col items-center justify-center rounded-[24px] border border-white/[0.14] bg-[var(--room-card-bg)] p-6 text-center transition hover:border-white/25 active:bg-[#141414]"
             >
               <span className="flex w-full items-center justify-between text-xs font-semibold">
-                <span className="text-slate-400">{timeLeft || '—'}</span>
+                <span className="text-[var(--timer-color)]">{timeLeft || '—'}</span>
                 <span className="flex items-center gap-0.5">
                   <RoomInfoButton roomKey={room.key} roomLabel={room.label} className="-my-2 -mr-2" />
                   <span className="text-base font-black" style={{ color: PRIZE_COLOR }}>${prize}</span>
@@ -268,9 +267,9 @@ export default function RoomsPage() {
               <div
                 key={room.key}
                 aria-label={`${room.label}, coming soon`}
-                className="flex min-h-56 flex-col items-center justify-center rounded-[24px] border border-white/[0.06] bg-white/[0.03] p-6 text-center opacity-60"
+                className="flex min-h-56 flex-col items-center justify-center rounded-[24px] border border-white/[0.06] bg-[var(--room-card-bg)] p-6 text-center"
               >
-                <span className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-400">Coming soon</span>
+                <span className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Coming soon</span>
               </div>
             ))}
           </section>
