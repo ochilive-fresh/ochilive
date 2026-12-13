@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import axios from 'axios';
 import OchiLogo from './OchiLogo';
 import TermsReader from './TermsReader';
-import { BRAND_NAME } from '../config/brand';
 import { TERMS_FULL, PRIVACY_FULL } from '../config/terms';
 import { persistSession } from '../utils/session';
 
@@ -47,7 +46,7 @@ const getPasswordStrength = (password) => {
 };
 
 const inputClass = 'h-[52px] w-full rounded-[14px] border border-white/10 bg-white/[0.04] px-4 text-[15px] text-white outline-none transition placeholder:text-slate-500 focus:border-[var(--ochi-accent)]/60 focus:bg-white/[0.06] focus:ring-2 focus:ring-[var(--ochi-accent)]/25';
-const messageClass = (message) => `rounded-[14px] border px-4 py-3 text-sm ${/success/i.test(message) ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-300'}`;
+const messageClass = (message) => `rounded-[14px] border px-4 py-3 text-center text-sm ${/success/i.test(message) ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-300'}`;
 
 function AuthScreen() {
   const navigate = useNavigate();
@@ -218,16 +217,14 @@ function AuthScreen() {
     <div className="auth-screen min-h-[100svh] bg-[var(--ochi-bg)] text-[var(--ochi-text)]">
       <main className="mx-auto flex min-h-[100svh] w-full max-w-[440px] flex-col px-5 sm:px-6">
         <div className="my-auto w-full pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+env(safe-area-inset-top))]">
-          <div className="flex items-center gap-3">
-            <OchiLogo size="lg" />
-            <span className="text-[22px] font-bold text-white">{BRAND_NAME}</span>
+          <div className="flex justify-center">
+            <OchiLogo size="lg" role="img" aria-label="Ochilive" />
           </div>
 
-          <p className="mt-8 text-[12px] font-bold uppercase tracking-[0.18em] text-[var(--ochi-accent-light)]">Welcome to Ochi</p>
-          <h1 className="mt-2 text-[32px] font-extrabold leading-tight tracking-tight text-white">
+          <h1 className="mt-6 text-center text-[32px] font-extrabold leading-tight tracking-tight text-white">
             {isSignup ? 'Create your account' : 'Welcome back'}
           </h1>
-          <p className="mt-2 text-[16px] text-slate-400">
+          <p className="mt-2 text-center text-[16px] text-slate-400">
             {isSignup ? 'Join Ochi and share your funniest moments.' : 'Sign in to continue to Ochi.'}
           </p>
 
@@ -242,7 +239,7 @@ function AuthScreen() {
                 role="tab"
                 aria-selected={mode === tab.key}
                 onClick={() => selectMode(tab.key)}
-                className={`h-10 flex-1 rounded-[10px] text-[15px] font-bold transition ${mode === tab.key ? 'bg-[#16233d] text-white' : 'text-slate-400 hover:text-white'}`}
+                className={`h-10 flex-1 rounded-[10px] text-center text-[15px] font-bold transition ${mode === tab.key ? 'bg-[#16233d] text-white' : 'text-slate-400 hover:text-white'}`}
               >
                 {tab.label}
               </button>
