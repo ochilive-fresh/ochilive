@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import { updateProfile } from '../api/dashboardApi';
+import { getTheme, setTheme } from '../utils/theme';
 
 const sections = [
   {
@@ -28,6 +29,8 @@ const sections = [
       { key: 'hideLikes', label: 'Hide likes', description: 'Keep engagement metrics private', enabled: true },
       { key: 'restrictDms', label: 'Restrict DMs', description: 'Only followers can message you', enabled: true },
       { key: 'commentFilter', label: 'Comment filter', description: 'Filter spammy or offensive language', enabled: true },
+      { key: 'terms', label: 'Terms and Conditions', description: 'Read the Ochi terms', action: 'View', path: '/terms' },
+      { key: 'privacyPolicy', label: 'Privacy Policy', description: 'How we collect and protect your data', action: 'View', path: '/privacy' },
     ],
   },
   {
@@ -63,7 +66,7 @@ const sections = [
     accent: 'from-[var(--ochi-accent-40)] via-[var(--ochi-accent-15)] to-transparent',
     icon: 'sparkles',
     controls: [
-      { key: 'darkMode', label: 'Dark mode', description: 'Default app theme', enabled: true },
+      { key: 'themeMode', label: 'Theme', description: 'Dark or light appearance' },
       { key: 'compactMode', label: 'Compact feed', description: 'Reduce vertical spacing in the dashboard', enabled: false },
       { key: 'highContrast', label: 'High contrast', description: 'Improve readability for long sessions', enabled: false },
       { key: 'language', label: 'Language', description: 'English (default)', action: 'Change' },
@@ -127,14 +130,45 @@ function Toggle({ enabled, onToggle }) {
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={enabled}
       aria-label="Toggle setting"
       onClick={onToggle}
-      className={`relative h-6 w-11 rounded-full transition ${enabled ? 'bg-emerald-500/80 shadow-[0_0_18px_rgba(16,185,129,0.35)]' : 'bg-slate-700'}`}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition ${enabled ? 'bg-[var(--ochi-accent-strong)]' : 'bg-white/[0.14]'}`}
     >
       <span
-        className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${enabled ? 'left-6' : 'left-1'}`}
+        className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${enabled ? 'left-6' : 'left-1'}`}
       />
     </button>
+  );
+}
+
+function ThemeSwitch() {
+  const [theme, setThemeState] = useState(() => getTheme());
+  useEffect(() => {
+    const onChange = (event) => setThemeState(event.detail === 'light' ? 'light' : 'dark');
+    window.addEventListener('ochi-theme-change', onChange);
+    return () => window.removeEventListener('ochi-theme-change', onChange);
+  }, []);
+  const options = [
+    { id: 'dark', label: 'Dark' },
+    { id: 'light', label: 'Light' },
+  ];
+  return (
+    <div className="flex shrink-0 rounded-full border border-white/10 bg-white/[0.04] p-1" role="radiogroup" aria-label="Theme">
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          role="radio"
+          aria-checked={theme === option.id}
+          onClick={() => setThemeState(setTheme(option.id))}
+          className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${theme === option.id ? 'bg-[var(--ochi-accent-strong)] text-[var(--ochi-on-accent)]' : 'text-slate-400 hover:text-white'}`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -247,10 +281,10 @@ function SettingsPage() {
                   key={section.id}
                   type="button"
                   onClick={() => setSelectedId(section.id)}
-                  className={`w-full border-b border-slate-800/80 p-3 text-left transition ${
+                  className={`w-full rounded-2xl border p-3 text-left transition ${
                     isActive
-                      ? 'bg-slate-900/80 text-white'
-                      : 'bg-transparent hover:bg-slate-900/60'
+                      ? 'border-[var(--ochi-accent-40)] bg-[var(--ochi-surface)]'
+                      : 'border-white/[0.07] bg-[var(--ochi-surface)] hover:border-white/[0.14]'
                   }`}
                 >
                   <div className="flex items-start gap-3">
@@ -260,7 +294,7 @@ function SettingsPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-sm font-semibold text-white">{section.label}</p>
-                        <span className="text-[9px] uppercase tracking-[0.18em] text-slate-500">{section.controls.length}</span>
+                        <span className="text-[11px] text-slate-500">{section.controls.length}</span>
                       </div>
                       <p className="mt-1 text-xs leading-5 text-slate-400">{section.description}</p>
                     </div>
@@ -270,18 +304,18 @@ function SettingsPage() {
             })}
           </div>
 
-          <div className="bg-slate-900/50 p-4 sm:p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-[var(--ochi-surface)] p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${selectedSection.accent} text-slate-100`}>
                   {iconMap[selectedSection.icon]}
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-slate-500">Section</p>
-                  <h3 className="text-lg font-semibold text-white">{selectedSection.label}</h3>
+                  <p className="ochi-kicker">Section</p>
+                  <h3 className="text-lg font-black text-white">{selectedSection.label}</h3>
                 </div>
               </div>
-              <button type="button" onClick={handleSaveAll} className="rounded-full border border-slate-700 bg-slate-950/80 px-3 py-1.5 text-[9px] uppercase tracking-[0.16em] text-slate-300 transition hover:border-slate-500 hover:text-white">
+              <button type="button" onClick={handleSaveAll} className="rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-xs font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)]">
                 Save
               </button>
             </div>
@@ -291,14 +325,16 @@ function SettingsPage() {
                 const isToggle = typeof control.enabled === 'boolean';
 
                 return (
-                  <div key={control.key} className="border-b border-slate-800/80 bg-slate-950/30 p-3 last:border-b-0 sm:p-4">
+                  <div key={control.key} className="border-b border-white/[0.07] px-1 py-3.5 last:border-b-0">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-white">{control.label}</p>
                         <p className="mt-1 text-xs leading-5 text-slate-400">{control.description}</p>
                       </div>
 
-                      {isToggle ? (
+                      {control.key === 'themeMode' ? (
+                        <ThemeSwitch />
+                      ) : isToggle ? (
                         <Toggle enabled={settings[control.key]} onToggle={() => handleToggle(control.key)} />
                       ) : (
                         <button
@@ -310,7 +346,7 @@ function SettingsPage() {
                               navigate(control.path);
                             }
                           }}
-                          className="rounded-full border border-slate-700 bg-slate-900 px-3 py-1.5 text-[9px] uppercase tracking-[0.16em] text-slate-200 transition hover:border-slate-500 hover:text-white"
+                          className="shrink-0 rounded-full border border-white/10 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.06] hover:text-white"
                         >
                           {control.action}
                         </button>
@@ -336,54 +372,54 @@ function SettingsPage() {
 
       {editingProfile ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm">
-          <div className="w-full max-w-xl rounded-[1.75rem] border border-slate-700 bg-slate-950 p-5 shadow-[0_30px_80px_rgba(2,6,23,0.8)]">
+          <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-[var(--ochi-surface)] p-5 shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.24em] text-slate-500">Profile identity</p>
-                <h3 className="mt-1 text-xl font-semibold text-white">Edit public profile</h3>
+                <p className="ochi-kicker">Profile identity</p>
+                <h3 className="mt-1 text-xl font-black text-white">Edit public profile</h3>
               </div>
-              <button type="button" onClick={() => setEditingProfile(false)} className="rounded-full border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-400 hover:text-white">
+              <button type="button" onClick={() => setEditingProfile(false)} className="rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-white/[0.06] hover:text-white">
                 Close
               </button>
             </div>
 
             <div className="space-y-4">
-              <label className="block text-xs uppercase tracking-[0.18em] text-slate-500">
+              <label className="block text-sm font-semibold text-white">
                 Name
                 <input
                   value={profileForm.name}
                   onChange={(event) => setProfileForm((current) => ({ ...current, name: event.target.value }))}
-                  className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none transition focus:border-[var(--ochi-accent-light)]"
+                  className="mt-2 h-[52px] w-full rounded-[14px] border border-white/[0.07] bg-black/30 px-4 text-[15px] font-medium text-white outline-none transition placeholder:text-slate-500 focus:border-[var(--ochi-accent-light)]"
                 />
               </label>
 
-              <label className="block text-xs uppercase tracking-[0.18em] text-slate-500">
+              <label className="block text-sm font-semibold text-white">
                 Username
                 <input
                   value={profileForm.username}
                   onChange={(event) => setProfileForm((current) => ({ ...current, username: event.target.value }))}
-                  className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none transition focus:border-[var(--ochi-accent-light)]"
+                  className="mt-2 h-[52px] w-full rounded-[14px] border border-white/[0.07] bg-black/30 px-4 text-[15px] font-medium text-white outline-none transition placeholder:text-slate-500 focus:border-[var(--ochi-accent-light)]"
                 />
               </label>
 
-              <label className="block text-xs uppercase tracking-[0.18em] text-slate-500">
+              <label className="block text-sm font-semibold text-white">
                 Bio
                 <textarea
                   value={profileForm.bio}
                   onChange={(event) => setProfileForm((current) => ({ ...current, bio: event.target.value }))}
                   rows={4}
                   maxLength={160}
-                  className="mt-2 w-full resize-none rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none transition focus:border-[var(--ochi-accent-light)]"
+                  className="mt-2 w-full resize-none rounded-[14px] border border-white/[0.07] bg-black/30 px-4 py-3 text-[15px] font-medium text-white outline-none transition placeholder:text-slate-500 focus:border-[var(--ochi-accent-light)]"
                 />
-                <span className="mt-1 block text-right text-[10px] uppercase tracking-[0.14em] text-slate-500">{profileForm.bio.length}/160</span>
+                <span className="mt-1 block text-right text-[11px] text-slate-500">{profileForm.bio.length}/160</span>
               </label>
             </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-              <button type="button" onClick={() => setEditingProfile(false)} className="rounded-full border border-slate-700 px-3 py-2 text-xs uppercase tracking-[0.16em] text-slate-300 hover:border-slate-500 hover:text-white">
+              <button type="button" onClick={() => setEditingProfile(false)} className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-white/[0.06] hover:text-white">
                 Cancel
               </button>
-              <button type="button" onClick={handleSaveProfile} className="rounded-full border border-[var(--ochi-accent-40)] bg-[var(--ochi-accent-strong)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-[var(--ochi-accent-80)]">
+              <button type="button" onClick={handleSaveProfile} className="rounded-full bg-[var(--ochi-accent-strong)] px-5 py-2 text-sm font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)]">
                 Save changes
               </button>
             </div>

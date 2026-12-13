@@ -260,7 +260,7 @@ function AdminContentPage() {
                             type="button"
                             onClick={() => setAdjustTarget(video)}
                             disabled={busyId === video.id}
-                            className="rounded-full border border-sky-300/30 bg-sky-300/10 px-2.5 py-1 text-[11px] font-semibold text-sky-200 transition hover:bg-sky-300/20 disabled:opacity-50"
+                            className="rounded-full border border-[var(--ochi-accent-30)] bg-[var(--ochi-accent-10)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ochi-accent-light)] transition hover:bg-[var(--ochi-accent-20)] disabled:opacity-50"
                           >
                             Adjust
                           </button>

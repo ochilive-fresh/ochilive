@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   TERMS_VERSION, TERMS_LAST_UPDATED, TERMS_SUMMARY, TERMS_SHORT,
-  TERMS_FULL, PRIVACY_FULL, REQUIRE_SCROLL_TO_ACCEPT,
+  REQUIRE_SCROLL_TO_ACCEPT,
 } from '../config/terms';
 import { getTermsStatus, acceptTerms } from '../api/termsApi';
 import { getStoredSession, clearSession } from '../utils/session';
@@ -23,6 +23,10 @@ export default function TermsGate() {
 
   // While the gate is up (checking, required, or error), nothing on the page may play.
   const blocked = authed && state !== 'accepted' && state !== 'idle';
+  useEffect(() => {
+    document.body.dataset.termsBlocked = blocked ? '1' : '';
+    return () => { document.body.dataset.termsBlocked = ''; };
+  }, [blocked]);
   useEffect(() => {
     if (!blocked) return undefined;
     const pauseAll = () => {
@@ -108,7 +112,7 @@ export default function TermsGate() {
         <div role="alertdialog" aria-modal="true" className="w-full max-w-sm rounded-[24px] border border-white/10 bg-[var(--ochi-surface)] p-6 text-center">
           <h2 className="text-lg font-black text-white">Terms check failed</h2>
           <p className="mt-2 text-sm text-slate-400">We could not verify your agreement status. Check your connection and try again.</p>
-          <button type="button" onClick={() => window.location.reload()} className="mt-5 w-full rounded-full bg-[var(--ochi-accent)] py-3 text-sm font-bold text-white transition hover:brightness-110">Retry</button>
+          <button type="button" onClick={() => window.location.reload()} className="mt-5 w-full rounded-full bg-[var(--ochi-accent-strong)] py-3 text-sm font-bold text-[var(--ochi-on-accent)] transition hover:brightness-110">Retry</button>
         </div>
       </div>
     );
@@ -116,11 +120,8 @@ export default function TermsGate() {
 
   if (state !== 'required') return null;
 
-  if (reader === 'terms') {
-    return <TermsReader title="Terms and Agreements" sections={TERMS_FULL} onBack={() => setReader(null)} />;
-  }
-  if (reader === 'privacy' && PRIVACY_FULL.length) {
-    return <TermsReader title="Privacy Policy" sections={PRIVACY_FULL} onBack={() => setReader(null)} />;
+  if (reader) {
+    return <TermsReader initialTab={reader} onBack={() => setReader(null)} />;
   }
 
   return (
@@ -146,9 +147,7 @@ export default function TermsGate() {
 
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
           <button type="button" onClick={() => setReader('terms')} className="text-sm font-bold text-[var(--ochi-accent-light)] transition hover:text-white">Read full Terms and Agreements</button>
-          {PRIVACY_FULL.length ? (
-            <button type="button" onClick={() => setReader('privacy')} className="text-sm font-bold text-[var(--ochi-accent-light)] transition hover:text-white">Privacy Policy</button>
-          ) : null}
+          <button type="button" onClick={() => setReader('privacy')} className="text-sm font-bold text-[var(--ochi-accent-light)] transition hover:text-white">Privacy Policy</button>
         </div>
 
         {declining ? (
@@ -156,7 +155,7 @@ export default function TermsGate() {
             <p className="text-sm text-slate-200">You need to accept the terms to use Ochi. Go back, or sign out?</p>
             <div className="mt-3 flex gap-3">
               <button type="button" onClick={() => setDeclining(false)} className="flex-1 rounded-full border border-white/15 py-2.5 text-sm font-bold text-slate-200 transition hover:bg-white/[0.06]">Go back</button>
-              <button type="button" onClick={signOut} className="flex-1 rounded-full bg-[var(--ochi-accent)] py-2.5 text-sm font-bold text-white transition hover:brightness-110">Sign out</button>
+              <button type="button" onClick={signOut} className="flex-1 rounded-full bg-[var(--ochi-accent-strong)] py-2.5 text-sm font-bold text-[var(--ochi-on-accent)] transition hover:brightness-110">Sign out</button>
             </div>
           </div>
         ) : (
@@ -167,7 +166,7 @@ export default function TermsGate() {
                 checked={agreed}
                 disabled={!unlocked}
                 onChange={(event) => setAgreed(event.target.checked)}
-                className="h-6 w-6 shrink-0 accent-[#0045d5]"
+                className="h-6 w-6 shrink-0 accent-[var(--ochi-accent)]"
               />
               <span className="text-sm leading-5 text-slate-200">
                 I have read and agree to the{' '}
@@ -181,7 +180,7 @@ export default function TermsGate() {
                 type="button"
                 onClick={accept}
                 disabled={!agreed || !unlocked || saving}
-                className="flex-1 rounded-full bg-[var(--ochi-accent)] py-3 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex-1 rounded-full bg-[var(--ochi-accent-strong)] py-3 text-sm font-bold text-[var(--ochi-on-accent)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {saving ? 'Saving…' : 'Accept and continue'}
               </button>

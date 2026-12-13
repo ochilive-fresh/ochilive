@@ -277,7 +277,7 @@ const FeedAd = ({ ad }) => {
           <button
             type="button"
             onClick={(event) => { event.stopPropagation(); openAdLink(ad, 'feed'); }}
-            className="shrink-0 rounded-full bg-[var(--ochi-accent)] px-4 py-2 text-xs font-black text-[#11130b] transition hover:brightness-110"
+            className="shrink-0 rounded-full bg-[#0045d5] px-4 py-2 text-xs font-black text-[#11130b] transition hover:brightness-110"
           >
             {ad?.ctaLabel || 'Explore'}
           </button>
@@ -366,7 +366,7 @@ const StoryAd = ({
             <button
               type="button"
               onClick={handleCta}
-              className="shrink-0 rounded-full bg-[var(--ochi-accent)] px-5 py-2.5 text-xs font-black text-[#11130b] transition hover:brightness-110"
+              className="shrink-0 rounded-full bg-[#0045d5] px-5 py-2.5 text-xs font-black text-[#11130b] transition hover:brightness-110"
             >
               {ad?.ctaLabel || 'Explore'}
             </button>

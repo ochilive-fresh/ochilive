@@ -112,7 +112,7 @@ export default function RoomPrizePayoutSettings() {
             <input required inputMode="numeric" autoComplete="off" value={accountNumber} onChange={(event) => setAccountNumber(event.target.value)} className="h-11 rounded-xl border border-white/10 bg-[#111318] px-3 text-sm text-white" />
           </label>
           <p className="text-[11px] leading-5 text-slate-500 sm:col-span-2">Transfers happen after a round closes, only if Paystack supports the selected currency and bank. NGN payouts require `USD_TO_NGN_RATE`; unsupported or unconfirmed transfers remain pending and are never silently converted.</p>
-          <button type="submit" disabled={loading || banks.length === 0} className="h-11 rounded-xl bg-[var(--ochi-accent)] px-5 text-sm font-semibold text-white transition hover:bg-[var(--ochi-surface-raised)] disabled:opacity-50 sm:col-span-2">
+          <button type="submit" disabled={loading || banks.length === 0} className="h-11 rounded-xl bg-[var(--ochi-accent-strong)] px-5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-surface-raised)] disabled:opacity-50 sm:col-span-2">
             {loading ? 'Saving…' : 'Save payout account'}
           </button>
         </form>

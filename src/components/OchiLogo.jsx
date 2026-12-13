@@ -7,7 +7,7 @@ export default function OchiLogo({ size = 'sm', className = '', ...rest }) {
     );
   }
   return (
-    <span {...rest} className={`topbar-text inline-block shrink-0 whitespace-nowrap rounded-lg bg-[#c8c8c8] px-2.5 py-1 text-[#0b0c0f] ${className}`}>
+    <span {...rest} className={`topbar-text inline-block shrink-0 whitespace-nowrap rounded-lg bg-[var(--topbar-badge-bg)] px-2.5 py-1 text-[var(--topbar-badge-text)] ${className}`}>
       Ochi
     </span>
   );

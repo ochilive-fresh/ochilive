@@ -31,7 +31,7 @@ export default function LatestWinnerCard({ winner, roomKey, roomLabel }) {
       onClick={canOpenPost ? openPost : undefined}
       onKeyDown={canOpenPost ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPost(); } } : undefined}
       aria-label={canOpenPost ? `Open ${roomLabel} winning post` : undefined}
-      className={`flex h-20 w-full shrink-0 snap-start items-center gap-3 rounded-2xl border border-[#0045d5]/40 bg-[var(--room-card-bg)] px-3 text-left shadow-[0_0_24px_rgba(0,69,213,0.18)] ${canOpenPost ? 'cursor-pointer transition hover:border-[#0045d5]/70' : ''}`}
+      className={`flex h-20 w-full shrink-0 snap-start items-center gap-3 rounded-2xl border border-[var(--ochi-accent-line)] bg-[var(--room-card-bg)] px-3 text-left shadow-[0_0_24px_var(--ochi-accent-glow)] ${canOpenPost ? 'cursor-pointer transition hover:border-[var(--ochi-accent-halo)]' : ''}`}
     >
       <UserLink
         username={winner.userDeleted ? null : winner.userUsername}
@@ -39,7 +39,7 @@ export default function LatestWinnerCard({ winner, roomKey, roomLabel }) {
         aria-label={winner.userDeleted ? undefined : `Open ${winner.userName || winner.userUsername || 'winner'}'s profile`}
         className="relative block h-10 w-10 shrink-0"
       >
-        <span className="block h-10 w-10 overflow-hidden rounded-full ring-2 ring-[#0045d5]/60">
+        <span className="block h-10 w-10 overflow-hidden rounded-full ring-2 ring-[var(--ochi-accent-halo)]">
           {winner.userDeleted ? (
             <span className="flex h-full w-full items-center justify-center bg-[#141518] text-base">👤</span>
           ) : winner.userAvatar ? (
@@ -50,7 +50,7 @@ export default function LatestWinnerCard({ winner, roomKey, roomLabel }) {
             </span>
           )}
         </span>
-        <span className="absolute -bottom-1 -right-1 rounded-full bg-[#141518] px-0.5 py-px text-[10px] leading-none ring-1 ring-[#0045d5]/50" aria-hidden="true">👑</span>
+        <span className="absolute -bottom-1 -right-1 rounded-full bg-[#141518] px-0.5 py-px text-[10px] leading-none ring-1 ring-[var(--ochi-accent-line)]" aria-hidden="true">👑</span>
       </UserLink>
 
       <div className="min-w-0 flex-1">

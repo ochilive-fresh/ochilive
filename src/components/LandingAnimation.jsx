@@ -66,7 +66,7 @@ function LandingAnimation() {
         <div className="mt-6 flex items-center gap-3">
           <button
             onClick={() => navigate('/signup')}
-            className="flex-1 rounded-full bg-[var(--ochi-accent)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-pink-500"
+            className="flex-1 rounded-full bg-[var(--ochi-accent-strong)] px-5 py-3 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-pink-500"
           >
             Join Now
           </button>

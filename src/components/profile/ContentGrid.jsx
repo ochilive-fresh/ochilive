@@ -73,7 +73,7 @@ function ContentGrid({ items = [] }) {
   }
 
   return (
-    <div className="mt-3 grid grid-cols-3 gap-[2px]" role="tabpanel">
+    <div className="-mx-4 mt-3 grid grid-cols-3 gap-[var(--grid-gap)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:-mx-8 lg:-mx-10" role="tabpanel">
       {safeItems.map((item) => (
         <ContentTile key={item.id} item={item} />
       ))}

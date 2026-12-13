@@ -22,7 +22,7 @@ const formatDate = (value) => {
 
 const statusStyles = {
   live: 'bg-red-400/15 text-red-300',
-  ready: 'bg-sky-400/15 text-sky-300',
+  ready: 'bg-[var(--ochi-accent-15)] text-[var(--ochi-accent-light)]',
   draft: 'bg-slate-400/15 text-slate-300',
   ended: 'bg-white/[0.06] text-slate-400',
 };

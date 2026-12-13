@@ -226,7 +226,7 @@ const Panel = ({ children, className = '', interactive = true }) => {
 };
 
 const PrimaryBtn = ({ children, onClick }) => (
-  <button onClick={onClick} className="group relative inline-flex items-center justify-center overflow-hidden rounded-full bg-[var(--ochi-accent)] px-7 py-3.5 text-sm font-semibold text-[var(--ochi-bg)] shadow-[0_10px_30px_-10px_rgba(244,63,94,0.55)] transition-all duration-300 hover:bg-rose-400 hover:shadow-[0_18px_50px_-12px_rgba(244,63,94,0.75)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ochi-bg)]">
+  <button onClick={onClick} className="group relative inline-flex items-center justify-center overflow-hidden rounded-full bg-[var(--ochi-accent-strong)] px-7 py-3.5 text-sm font-semibold text-[var(--ochi-on-accent-ink)] shadow-[0_10px_30px_-10px_rgba(244,63,94,0.55)] transition-all duration-300 hover:bg-rose-400 hover:shadow-[0_18px_50px_-12px_rgba(244,63,94,0.75)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ochi-bg)]">
     <span
       aria-hidden
       className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"

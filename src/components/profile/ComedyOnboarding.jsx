@@ -52,7 +52,7 @@ export default function ComedyOnboarding({ onComplete, onClose }) {
         </div>
 
         <div className="mt-6 flex items-center gap-2" aria-label={`Question ${step + 1} of ${questions.length}`}>
-          {questions.map((item, index) => <span key={item.key} className={`h-1.5 flex-1 ${index <= step ? 'bg-ochi-accent' : 'bg-slate-800'}`} />)}
+          {questions.map((item, index) => <span key={item.key} className={`h-1.5 flex-1 ${index <= step ? 'bg-[var(--ochi-accent)]' : 'bg-slate-800'}`} />)}
         </div>
 
         <div className="mt-7">
@@ -67,7 +67,7 @@ export default function ComedyOnboarding({ onComplete, onClose }) {
 
         <div className="mt-7 flex items-center justify-between gap-3">
           <button type="button" onClick={() => step > 0 ? setStep((current) => current - 1) : onClose()} className="px-2 py-2 text-sm text-slate-400 hover:text-white">{step > 0 ? 'Back' : 'Not now'}</button>
-          <button type="submit" disabled={saving} className="border border-ochi-accent bg-ochi-accent px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{saving ? 'Creating comedian profile...' : step === questions.length - 1 ? 'Become a comedian' : 'Continue'}</button>
+          <button type="submit" disabled={saving} className="border border-ochi-accent bg-ochi-accent px-5 py-2.5 text-sm font-semibold text-[var(--ochi-on-accent)] disabled:opacity-60">{saving ? 'Creating comedian profile...' : step === questions.length - 1 ? 'Become a comedian' : 'Continue'}</button>
         </div>
       </form>
     </div>

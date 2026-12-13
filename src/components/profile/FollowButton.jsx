@@ -23,7 +23,7 @@ function FollowButton({ username, relationship, onChange, isAuthenticated = true
     ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-ochi-accent/50'
     : state.isFollowedBy
       ? 'border-white/20 bg-white/[0.08] text-white hover:border-white/30'
-      : 'border-ochi-accent bg-ochi-accent text-white hover:bg-ochi-accent/80';
+      : 'border-ochi-accent bg-ochi-accent text-[var(--ochi-on-accent)] hover:bg-[var(--ochi-accent-hover)]';
 
   const toggle = async () => {
     if (!isAuthenticated) {

@@ -18,6 +18,7 @@ import ProfilePage from '../pages/ProfilePage';
 import NotificationsPage from '../pages/NotificationsPage';
 import MessagesPage from '../pages/MessagesPage';
 import SettingsPage from '../pages/SettingsPage';
+import LegalPage from '../pages/LegalPage';
 import RoomsPage from '../pages/RoomsPage';
 import RoomPage from '../pages/RoomPage';
 import ProtectedRoute from './ProtectedRoute';
@@ -49,6 +50,8 @@ function AppRoutes() {
       <Route path="/auth/google/callback" element={<GoogleAuthCallbackPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/terms" element={<LegalPage tab="terms" />} />
+      <Route path="/privacy" element={<LegalPage tab="privacy" />} />
       <Route path="/home" element={<HomePage />} />
       <Route path="/video/:videoId" element={<HomePage />} />
       <Route path="/discover" element={<DiscoverPage />} />

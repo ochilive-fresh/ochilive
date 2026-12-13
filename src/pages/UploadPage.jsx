@@ -980,7 +980,7 @@ function UploadPage() {
                   >
                     <span
                       className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold ${
-                        active ? 'bg-[var(--ochi-accent)] text-white' : done ? 'bg-white/15 text-white' : 'bg-white/10 text-slate-400'
+                        active ? 'bg-[var(--ochi-accent-hover)] text-[var(--ochi-on-accent)]' : done ? 'bg-white/15 text-white' : 'bg-white/10 text-slate-400'
                       }`}
                     >
                       {done ? <CheckIcon className="h-2.5 w-2.5" /> : n}
@@ -1003,7 +1003,7 @@ function UploadPage() {
               type="button"
               onClick={handlePublish}
               disabled={!canPost}
-              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl bg-[var(--ochi-accent)] px-4 py-2 text-[13px] font-bold text-white transition hover:bg-[var(--ochi-accent-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-slate-500"
+              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl bg-[var(--ochi-accent-strong)] px-4 py-2 text-[13px] font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-slate-500"
             >
               {uploading ? (
                 <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -1063,7 +1063,7 @@ function UploadPage() {
             {screen === 'live' && (
               <div key="live" className="pointer-events-none absolute inset-0">
                 <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 pb-10 pt-4">
-                  <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] ${liveStarted ? 'bg-[var(--ochi-accent)] text-white' : 'border border-white/15 bg-black/45 text-slate-200'}`}>
+                  <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] ${liveStarted ? 'bg-[var(--ochi-accent-hover)] text-[var(--ochi-on-accent)]' : 'border border-white/15 bg-black/45 text-slate-200'}`}>
                     <span className={`h-1.5 w-1.5 rounded-full ${liveStarted ? 'animate-pulse bg-white' : 'bg-amber-300'}`} />
                     {liveStarted ? 'Live now' : cameraLoading ? 'Checking camera' : 'Preview'}
                   </span>
@@ -1140,7 +1140,7 @@ function UploadPage() {
                 {stageLabel}
               </span>
               {recording && (
-                <span className="inline-flex items-center gap-2 rounded-full bg-[var(--ochi-accent)] px-3 py-1 text-[11px] font-semibold tabular-nums tracking-wide text-white">
+                <span className="inline-flex items-center gap-2 rounded-full bg-[var(--ochi-accent-hover)] px-3 py-1 text-[11px] font-semibold tabular-nums tracking-wide text-[var(--ochi-on-accent)]">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
                   {mmss}
                 </span>
@@ -1233,7 +1233,7 @@ function UploadPage() {
                             aria-pressed={active}
                             onClick={() => setPrivacy(opt.key)}
                             className={`flex min-h-[56px] flex-col items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] ${
-                              active ? 'bg-[var(--ochi-accent)] text-white' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
+                              active ? 'bg-[var(--ochi-accent-hover)] text-[var(--ochi-on-accent)]' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
                             }`}
                           >
                             <Glyph className="h-4 w-4" />
@@ -1345,7 +1345,7 @@ function UploadPage() {
                     </li>
                   </ul> : null}
                   {!liveStarted ? (
-                    <button type="button" disabled={liveStarting || !stream || !networkOnline || !liveTitle.trim()} onClick={startPreparedLive} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--ochi-accent)] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[var(--ochi-accent-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] disabled:cursor-not-allowed disabled:opacity-50">
+                    <button type="button" disabled={liveStarting || !stream || !networkOnline || !liveTitle.trim()} onClick={startPreparedLive} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--ochi-accent-strong)] px-5 py-3.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] disabled:cursor-not-allowed disabled:opacity-50">
                       <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
                       {liveStarting ? (liveRoomId ? 'Starting room...' : 'Preparing room...') : liveRoomId ? 'Start live room' : 'Prepare live room'}
                     </button>
@@ -1461,7 +1461,7 @@ function UploadPage() {
                       <span className="absolute inset-1 rounded-full bg-white shadow-2xl shadow-black/40 transition-transform duration-150 group-active:scale-95" />
                       <span
                         className={`relative transition-all duration-300 ${
-                          recording ? 'h-5 w-5 rounded-[6px] bg-[var(--ochi-accent)]' : 'h-12 w-12 rounded-full bg-[var(--ochi-accent)]'
+                          recording ? 'h-5 w-5 rounded-[6px] bg-[var(--ochi-accent-strong)]' : 'h-12 w-12 rounded-full bg-[var(--ochi-accent-strong)]'
                         }`}
                       />
                     </button>

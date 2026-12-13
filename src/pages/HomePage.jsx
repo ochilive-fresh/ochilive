@@ -178,7 +178,7 @@ const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPo
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">{label} · {ad?.name || 'Ochi Community'}</p>
           <p className="mt-1 truncate text-sm font-bold text-white">{ad?.description || 'Explore comedy and join the next Ochi Rooms challenge.'}</p>
         </div>
-        {ad?.ctaUrl ? <a href={ad.ctaUrl} target={external ? '_blank' : undefined} rel={external ? 'noreferrer' : undefined} className="shrink-0 rounded-full bg-[var(--ochi-accent)] px-4 py-2 text-xs font-black text-[#11130b]">{ad.ctaText || 'Explore Ochi'}</a> : null}
+        {ad?.ctaUrl ? <a href={ad.ctaUrl} target={external ? '_blank' : undefined} rel={external ? 'noreferrer' : undefined} className="shrink-0 rounded-full bg-[#0045d5] px-4 py-2 text-xs font-black text-[#11130b]">{ad.ctaText || 'Explore Ochi'}</a> : null}
       </div>
     </article>
   );
@@ -1355,7 +1355,7 @@ function HomePage() {
   const homeHeaderAction = !videoId ? (
     <nav
       aria-label="Feed navigation"
-      className="flex items-center gap-1.5"
+      className="topbar-tabs flex items-center gap-1.5"
     >
       {segmentItems.map((item) => {
         const isActive = item.key !== 'post' && item.key === activeTab;
@@ -1366,7 +1366,7 @@ function HomePage() {
             onClick={() => handleSegmentSelect(item.key)}
             aria-current={isActive ? 'page' : undefined}
             className={`topbar-text relative inline-flex min-h-[35px] shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] px-3 py-1.5 leading-5 transition-colors duration-150 before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${
-              isActive ? 'bg-[#16233d] text-white' : 'text-slate-400 hover:text-white'
+              isActive ? 'bg-[var(--topbar-tab-active)] text-white' : 'text-[var(--topbar-tab-inactive)] hover:text-white'
             }`}
           >
             {item.label}
@@ -1521,7 +1521,7 @@ function HomePage() {
           <p className="text-lg font-semibold text-white">{videoId ? 'This post is no longer available.' : 'The room didn’t load.'}</p>
           <p className="mt-2 text-sm text-slate-400">{error}</p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--ochi-accent)]">Try again</button>
+            <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)]">Try again</button>
             {!getStoredSession().token ? <button type="button" onClick={() => navigate('/login')} className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.06]">Sign in</button> : null}
           </div>
         </div>
@@ -1743,7 +1743,7 @@ function HomePage() {
               <p className="mt-2 text-sm text-slate-400">Discover creators or share a clip to get the conversation started.</p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
                 <button type="button" onClick={() => navigate('/discover')} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]">Explore creators</button>
-                <button type="button" onClick={() => navigate('/upload')} className="rounded-xl bg-[var(--ochi-accent-strong)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--ochi-accent)]">Create a post</button>
+                <button type="button" onClick={() => navigate('/upload')} className="rounded-xl bg-[var(--ochi-accent-strong)] px-4 py-2.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)]">Create a post</button>
               </div>
             </div>
           )}
@@ -1764,7 +1764,7 @@ function HomePage() {
           <p className="ochi-kicker">Your next move</p>
           <h3 className="mt-3 text-xl font-semibold tracking-tight text-white">Make a moment of your own.</h3>
           <p className="mt-2 text-sm leading-6 text-slate-400">Drop a clip for the community or start a live set when you’re ready.</p>
-          <button type="button" onClick={() => navigate('/upload')} className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--ochi-accent)] px-4 text-sm font-semibold text-white transition hover:brightness-110">
+          <button type="button" onClick={() => navigate('/upload')} className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--ochi-accent-strong)] px-4 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:brightness-110">
             <span className="text-lg leading-none">+</span> Create something
           </button>
         </div>
@@ -1799,7 +1799,7 @@ function HomePage() {
             <textarea value={editingCaption} onChange={(event) => setEditingCaption(event.target.value)} maxLength={500} rows={5} className="mt-4 w-full resize-none rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm font-semibold leading-6 text-white outline-none focus:border-[var(--ochi-accent)]" />
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setEditingVideoId(null)} className="rounded-full border border-white/10 px-4 py-2 text-xs font-bold text-slate-300">Cancel</button>
-              <button type="button" onClick={saveCaption} className="rounded-full bg-[var(--ochi-accent)] px-4 py-2 text-xs font-black text-white">Save caption</button>
+              <button type="button" onClick={saveCaption} className="rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-xs font-black text-[var(--ochi-on-accent)]">Save caption</button>
             </div>
           </section>
         </div>
@@ -1826,7 +1826,7 @@ function HomePage() {
                   setWelcomePending(false);
                 }
               }}
-              className="mt-5 h-12 w-full rounded-full bg-[var(--ochi-accent)] text-sm font-black text-white ring-1 ring-white/10 disabled:opacity-60"
+              className="mt-5 h-12 w-full rounded-full bg-[var(--ochi-accent-strong)] text-sm font-black text-[var(--ochi-on-accent)] ring-1 ring-white/10 disabled:opacity-60"
             >
               {welcomePending ? 'Saving…' : 'Explore Ochi'}
             </button>
@@ -2018,7 +2018,7 @@ function HomePage() {
                 <button
                   type="submit"
                   disabled={!String(commentDraft || '').trim() || commentSubmitting || activeCommentVideo.allowComments === false}
-                  className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[var(--ochi-accent)] px-3.5 text-sm font-semibold text-white transition hover:bg-[var(--ochi-accent-light)] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[var(--ochi-accent-strong)] px-3.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-light)] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {commentSubmitting ? (
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />

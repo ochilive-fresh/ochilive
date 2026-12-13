@@ -193,7 +193,7 @@ function DiscoverPage() {
           {searchError ? (
             <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--ochi-accent-20)] bg-[var(--ochi-accent-10)] px-4 py-3 text-sm text-[var(--ochi-accent-light)]">
               <span>{searchError}</span>
-              {searchError.startsWith('Sign in') ? <button type="button" onClick={() => navigate('/login')} className="rounded-full bg-[var(--ochi-accent-strong)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[var(--ochi-accent)]">Sign in</button> : null}
+              {searchError.startsWith('Sign in') ? <button type="button" onClick={() => navigate('/login')} className="rounded-full bg-[var(--ochi-accent-strong)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)]">Sign in</button> : null}
             </div>
           ) : null}
 
@@ -305,7 +305,7 @@ function DiscoverPage() {
                       <button type="button" onClick={() => navigate(`/profile/${profile.username}`)} className="rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-slate-500">
                         View profile
                       </button>
-                      <button type="button" onClick={() => handleFollowToggle(profile)} className={`rounded-xl border px-3 py-2 text-xs font-semibold ${isMutual || isFollowing ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-ochi-accent/60' : 'border-ochi-accent bg-ochi-accent text-white hover:bg-ochi-accent/90'}`}>
+                      <button type="button" onClick={() => handleFollowToggle(profile)} className={`rounded-xl border px-3 py-2 text-xs font-semibold ${isMutual || isFollowing ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-ochi-accent/60' : 'border-ochi-accent bg-ochi-accent text-[var(--ochi-on-accent)] hover:bg-[var(--ochi-accent-hover)]'}`}>
                         {isMutual ? 'Following' : isFollowedBy ? 'Follow back' : isFollowing ? 'Following' : 'Follow'}
                       </button>
                     </div>
@@ -322,7 +322,7 @@ function DiscoverPage() {
               <h2 className="mt-3 text-xl font-semibold tracking-tight text-white sm:text-2xl">Come in and find your people.</h2>
               <p className="mt-2 max-w-xl text-sm leading-6 text-slate-400">Sign in to browse live rooms, follow creators, and get recommendations shaped around what you love.</p>
               <div className="mt-5 flex flex-wrap gap-2">
-                <button type="button" onClick={() => navigate('/login')} className="rounded-full bg-[var(--ochi-accent)] px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110">Sign in</button>
+                <button type="button" onClick={() => navigate('/login')} className="rounded-full bg-[var(--ochi-accent-strong)] px-5 py-2.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:brightness-110">Sign in</button>
                 <button type="button" onClick={() => navigate('/signup')} className="rounded-full border border-white/10 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.06]">Create an account</button>
               </div>
             </section>

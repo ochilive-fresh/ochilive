@@ -4,6 +4,7 @@ import messageApi from '../api/messageApi';
 import { getNotifications } from '../api/dashboardApi';
 import { hasAdminSession, isAuthenticated } from '../utils/session';
 import OchiLogo from './OchiLogo';
+import { TOPBAR_THEME } from '../config/features';
 
 const navItems = [
   { label: 'Home', path: '/home', icon: 'home' },
@@ -191,7 +192,7 @@ export default function DashboardShell({
       {chromeless ? null : (
       <div className={flatHeader
         ? `bg-transparent pt-[env(safe-area-inset-top)] transition-opacity duration-150 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`
-        : `fixed inset-x-0 top-0 z-40 border-b border-white/[0.07] bg-[var(--ochi-bg)]/90 backdrop-blur-2xl transition-opacity duration-150 lg:left-64 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`}>
+        : `fixed inset-x-0 top-0 z-40 border-b border-white/[0.07] ${TOPBAR_THEME === 'apple-music' && isHome ? 'topbar-theme-apple-music bg-[var(--ochi-bg)]' : 'bg-[var(--ochi-bg)]/90 backdrop-blur-2xl'} transition-opacity duration-150 lg:left-64 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`}>
         {isHome ? (
           <div className="mx-auto flex h-[calc(var(--topbar-height)+env(safe-area-inset-top))] max-w-[1360px] items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:gap-4 sm:px-8 lg:px-10">
             <Link to="/home" aria-label="Ochi Live home" className="shrink-0 lg:hidden"><OchiLogo size="sm" /></Link>
@@ -201,7 +202,7 @@ export default function DashboardShell({
                 <Link
                   to="/upload"
                   aria-label="Create a post"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--ochi-accent-strong)] text-white transition hover:bg-[var(--ochi-accent)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--ochi-accent-strong)] text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
                 >
                   <Icon name="plus" className="h-5 w-5" />
                   <span className="hidden text-sm font-semibold sm:inline">Upload</span>

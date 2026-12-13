@@ -122,7 +122,7 @@ export default function LiveRoomChat({ room, onRemoveParticipant }) {
       <form onSubmit={sendMessage} className="flex items-center gap-2 border-t border-white/10 p-3">
         <label className="sr-only" htmlFor="live-chat-message">Write a chat message</label>
         <input id="live-chat-message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={MAX_MESSAGE_LENGTH} placeholder="Say something kind…" disabled={!room || sending} className="min-w-0 flex-1 rounded-full border border-white/10 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-white/30 focus:outline-none" />
-        <button type="submit" disabled={!draft.trim() || sending || !room} className="rounded-full bg-[var(--ochi-accent)] px-3.5 py-2 text-xs font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">{sending ? 'Sending' : 'Send'}</button>
+        <button type="submit" disabled={!draft.trim() || sending || !room} className="rounded-full bg-[var(--ochi-accent-strong)] px-3.5 py-2 text-xs font-semibold text-[var(--ochi-on-accent-ink)] disabled:cursor-not-allowed disabled:opacity-50">{sending ? 'Sending' : 'Send'}</button>
       </form>
       {error ? <p role="alert" className="px-3 pb-3 text-xs text-rose-200">{error}</p> : null}
     </section>

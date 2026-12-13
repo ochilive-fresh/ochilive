@@ -31,3 +31,10 @@ export const getRoomInfo = (roomKey, fallbackLabel = '') => {
   const label = fallbackLabel || String(roomKey || 'Room').replace(/-/g, ' ');
   return { key: roomKey, label, avatar: null, emoji: null, rules: [] };
 };
+
+// Rooms page subtitle. Parts render inline; { text, nowrap: true } stays on one line.
+export const ROOMS_SUBTITLE = [
+  'Join our fun community, compete for likes and win ',
+  { text: 'prizes💸', nowrap: true },
+  ' every week.',
+];

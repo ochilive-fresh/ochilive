@@ -8,6 +8,7 @@ import { getRooms, getRoomTopPosts, likeRoomPost, getRoomWinner } from '../api/d
 import { getStoredSession } from '../utils/session';
 import LatestWinnerCard from '../components/LatestWinnerCard';
 import RoomInfoButton from '../components/RoomInfoButton';
+import { ROOMS_SUBTITLE } from '../config/rooms';
 
 const PRIZE_COLOR = '#22c55e';
 const storySeenKey = (roomKey) => `ochi_room_story_seen_${roomKey}`;
@@ -180,11 +181,17 @@ export default function RoomsPage() {
           <h1 className="text-lg font-black text-white">Rooms</h1>
         </div>
 
-        <header className="flex flex-col items-center pt-2 text-center">
-          <h1 className="whitespace-nowrap px-4 text-center text-[clamp(28px,8.5vw,44px)] font-black leading-[1.1] tracking-[-0.5px] text-white">
+        <header className="flex flex-col items-center text-center">
+          <h1 className="mt-[var(--rooms-title-gap)] whitespace-nowrap px-4 text-center text-[clamp(28px,8.5vw,44px)] font-black leading-[1.1] tracking-[-0.5px] text-white">
             Ochi Contest 🏆
           </h1>
-          <p className="mt-2 px-4 text-center text-[clamp(15px,4vw,18px)] font-medium leading-snug text-slate-400">Compete for likes and win cash prizes 💸</p>
+          <p className="mt-2 w-[90%] max-w-[340px] text-balance text-center text-[clamp(15px,4.2vw,18px)] font-medium leading-[1.4] text-slate-400">
+            {ROOMS_SUBTITLE.map((part, index) => (
+              typeof part === 'string'
+                ? part
+                : <span key={index} className="whitespace-nowrap">{part.text}</span>
+            ))}
+          </p>
         </header>
 
         {showWinnersSection ? (

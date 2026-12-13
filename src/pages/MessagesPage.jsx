@@ -389,7 +389,7 @@ function ChatView({ conversationId }) {
             placeholder="Message"
             className="max-h-28 min-h-[42px] flex-1 resize-none rounded-2xl border border-white/[0.08] bg-white/[0.04] px-4 py-2.5 text-[15px] text-white outline-none placeholder:text-slate-500 focus:border-[var(--ochi-accent-30)]"
           />
-          <button type="submit" disabled={!text.trim() || sending} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--ochi-accent)] text-white transition active:scale-95 disabled:opacity-40">
+          <button type="submit" disabled={!text.trim() || sending} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--ochi-accent-strong)] text-[var(--ochi-on-accent)] transition active:scale-95 disabled:opacity-40">
             <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4"><path d="M3.4 20.4 21.8 12 3.4 3.6 3.4 10l13 2-13 2z" /></svg>
           </button>
         </form>

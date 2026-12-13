@@ -79,7 +79,7 @@ export default function LiveSection({ compact = false }) {
               >
                 <div className="relative">
                   <Thumb src={thumbnail} title={it.title || 'Live comedy'} />
-                  <span className="absolute left-3 top-3 rounded-full bg-[var(--ochi-accent-strong)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white shadow-lg">
+                  <span className="absolute left-3 top-3 rounded-full bg-[var(--ochi-accent-strong)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--ochi-on-accent)] shadow-lg">
                     Live
                   </span>
                   <span className="absolute bottom-3 left-3 rounded-full bg-slate-950/75 px-2 py-1 text-[11px] font-medium text-slate-100 backdrop-blur-sm">

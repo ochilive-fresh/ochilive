@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import axios from 'axios';
 import OchiLogo from './OchiLogo';
 import TermsReader from './TermsReader';
-import { TERMS_FULL, PRIVACY_FULL } from '../config/terms';
 import { persistSession } from '../utils/session';
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
@@ -197,26 +196,19 @@ function AuthScreen() {
       By continuing, you agree to Ochi&rsquo;s{' '}
       <button type="button" onClick={() => setReader('terms')} className="font-semibold text-[var(--ochi-accent-light)] transition hover:text-white">terms</button>
       {' '}and{' '}
-      {PRIVACY_FULL.length ? (
-        <button type="button" onClick={() => setReader('privacy')} className="font-semibold text-[var(--ochi-accent-light)] transition hover:text-white">privacy policy</button>
-      ) : (
-        <span>privacy policy</span>
-      )}
+      <button type="button" onClick={() => setReader('privacy')} className="font-semibold text-[var(--ochi-accent-light)] transition hover:text-white">privacy policy</button>
       .
     </p>
   );
 
-  if (reader === 'terms') {
-    return <TermsReader title="Terms and Agreements" sections={TERMS_FULL} onBack={() => setReader(null)} />;
-  }
-  if (reader === 'privacy' && PRIVACY_FULL.length) {
-    return <TermsReader title="Privacy Policy" sections={PRIVACY_FULL} onBack={() => setReader(null)} />;
+  if (reader) {
+    return <TermsReader initialTab={reader} onBack={() => setReader(null)} />;
   }
 
   return (
     <div className="auth-screen min-h-[100svh] bg-[var(--ochi-bg)] text-[var(--ochi-text)]">
       <main className="mx-auto flex min-h-[100svh] w-full max-w-[440px] flex-col px-5 sm:px-6">
-        <div className="my-auto w-full pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+env(safe-area-inset-top))]">
+        <div className="my-auto w-full pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(var(--auth-top-gap)+env(safe-area-inset-top))]">
           <div className="flex justify-center">
             <OchiLogo size="lg" role="img" aria-label="Ochilive" />
           </div>
@@ -306,7 +298,7 @@ function AuthScreen() {
               <button
                 type="submit"
                 disabled={loading}
-                className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-[var(--ochi-accent-strong)] px-5 text-[15px] font-bold text-white transition hover:bg-[var(--ochi-accent-strong)]/90 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-[var(--ochi-accent-strong)] px-5 text-[15px] font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)]/90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? 'Creating account...' : <>Create account <span aria-hidden="true">→</span></>}
               </button>
@@ -348,7 +340,7 @@ function AuthScreen() {
               <button
                 type="submit"
                 disabled={loading}
-                className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-[var(--ochi-accent-strong)] px-5 text-[15px] font-bold text-white transition hover:bg-[var(--ochi-accent-strong)]/90 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-[var(--ochi-accent-strong)] px-5 text-[15px] font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)]/90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? 'Signing in...' : <>Sign in <span aria-hidden="true">→</span></>}
               </button>

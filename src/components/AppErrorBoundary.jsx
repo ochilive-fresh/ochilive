@@ -23,7 +23,7 @@ class AppErrorBoundary extends Component {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="rounded-full bg-[var(--ochi-accent-strong)] px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-125"
+                className="rounded-full bg-[var(--ochi-accent-strong)] px-5 py-2.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:brightness-125"
               >
                 Refresh page
               </button>

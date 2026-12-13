@@ -412,7 +412,7 @@ export default function RoomPage() {
                 ) : null}
                 <form onSubmit={(event) => { event.preventDefault(); submitComment(post.id); }} className="flex gap-2 border-t border-white/[0.07] px-3 py-3">
                   <input id={`room-comment-${post.id}`} value={commentDrafts[post.id] || ''} onChange={(event) => setCommentDrafts((current) => ({ ...current, [post.id]: event.target.value }))} placeholder="Add a comment…" className="min-w-0 flex-1 rounded-full border border-white/[0.08] bg-black/20 px-4 py-2 text-sm text-white outline-none placeholder:text-slate-500" />
-                  <button type="submit" className="rounded-full bg-[var(--ochi-accent)] px-4 text-xs font-black text-[#11130b]">Send</button>
+                  <button type="submit" className="rounded-full bg-[var(--ochi-accent-strong)] px-4 text-xs font-black text-[var(--ochi-on-accent-alt)]">Send</button>
                 </form>
               </article>
               {(postIndex + 1) % ROOM_AD_INTERVAL === 0 && ads.length

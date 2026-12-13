@@ -73,7 +73,7 @@ function ResetPasswordPage() {
               {[['8+ characters', form.password.length >= 8], ['Uppercase letter', /[A-Z]/.test(form.password)], ['Lowercase letter', /[a-z]/.test(form.password)], ['Number', /\d/.test(form.password)]].map(([label, passed]) => <span key={label} className={passed ? 'text-emerald-300' : ''}>{passed ? '✓' : '○'} {label}</span>)}
             </div>
             {message ? <p className={`rounded-lg border px-4 py-3 text-sm ${message.includes('updated') ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-300'}`}>{message}</p> : null}
-            <button type="submit" disabled={loading} className="w-full rounded-full bg-[var(--ochi-accent)] px-5 py-3.5 text-sm font-semibold text-[var(--ochi-bg)] transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-70">{loading ? 'Updating password...' : 'Update password'}</button>
+            <button type="submit" disabled={loading} className="w-full rounded-full bg-[var(--ochi-accent-strong)] px-5 py-3.5 text-sm font-semibold text-[var(--ochi-on-accent-ink)] transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-70">{loading ? 'Updating password...' : 'Update password'}</button>
           </form>
           <button type="button" onClick={resendCode} disabled={Boolean(resendCooldown)} className="mt-4 block w-full text-center text-sm font-medium text-rose-300 disabled:cursor-not-allowed disabled:text-slate-500">{resendCooldown ? `Resend code in ${resendCooldown}s` : 'Resend code'}</button>
           <Link to="/login" className="mt-6 block text-center text-sm font-medium text-rose-300 hover:text-rose-200">Back to login</Link>

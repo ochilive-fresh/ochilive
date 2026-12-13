@@ -380,7 +380,7 @@ function AdminAdsPage() {
               type="button"
               onClick={save}
               disabled={saving || !canSave || (storySelected && form.mediaType !== 'video')}
-              className="rounded-full bg-[var(--ochi-accent)] px-5 py-2 text-xs font-black text-[#11130b] transition hover:brightness-110 disabled:opacity-50"
+              className="rounded-full bg-[var(--ochi-accent-strong)] px-5 py-2 text-xs font-black text-[var(--ochi-on-accent-alt)] transition hover:brightness-110 disabled:opacity-50"
             >
               {saving ? 'Saving…' : editingId ? 'Save changes' : 'Create ad'}
             </button>

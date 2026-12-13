@@ -20,13 +20,27 @@
   --ochi-text: #f4f3ef;
   --ochi-line: rgba(255, 255, 255, 0.075);
   --ochi-lime: #0045d5;
+  --ochi-accent-hover: #0045d5;
+  --ochi-on-accent: #ffffff;
+  --ochi-on-accent-alt: #11130b;
+  --ochi-on-accent-ink: #000000;
+  --ochi-accent-line: rgba(0, 69, 213, 0.4);
+  --ochi-accent-halo: rgba(0, 69, 213, 0.6);
+  --ochi-accent-glow: rgba(0, 69, 213, 0.18);
   --topbar-font-size: 0.875rem;
   --topbar-height: 3rem;
   --action-gap: clamp(10px, 3vw, 12px);
-  --info-icon-color: #0a84ff;
-  --info-icon-hover: #4da3ff;
+
   --timer-color: #ff9f0a;
   --room-card-bg: #0a0a0a;
+  --grid-gap: 2px;
+  --rooms-title-gap: 36px;
+  --auth-top-gap: 72px;
+  --topbar-badge-bg: #c8c8c8;
+  --topbar-badge-text: #0b0c0f;
+  --topbar-tab-base: transparent;
+  --topbar-tab-active: #16233d;
+  --topbar-tab-inactive: #94a3b8;
   --ochi-radius-card: 1.25rem;
   --ochi-shadow-card: 0 18px 48px rgba(0, 0, 0, 0.24);
 }
@@ -331,6 +345,161 @@ textarea {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+:root[data-theme='light'] {
+  --ochi-bg: #f2f2f7;
+  --ochi-surface: #ffffff;
+  --ochi-surface-raised: #ececf1;
+  --ochi-text: #1c1c1e;
+  --ochi-line: rgba(0, 0, 0, 0.09);
+  --room-card-bg: #ffffff;
+  --ochi-surface-dim: rgba(0, 0, 0, 0.04);
+}
+
+[data-theme='light'] { color-scheme: light; }
+[data-theme='light'] body { background: var(--ochi-bg); color: var(--ochi-text); }
+
+/* Variant utilities (hover:, sm:, lg:, group-hover:, etc.) carrying light text
+   -> readable shades on light backgrounds. Placed before the exact-class rules
+   so those still win where they apply. */
+[data-theme='light'] [class*=':text-white'],
+[data-theme='light'] [class*=':text-white/'] { color: #3f4c63 !important; }
+[data-theme='light'] [class*=':text-slate-1'],
+[data-theme='light'] [class*=':text-slate-2'] { color: #334155 !important; }
+[data-theme='light'] [class*=':text-slate-3'],
+[data-theme='light'] [class*=':text-slate-4'],
+[data-theme='light'] [class*=':text-slate-5'],
+[data-theme='light'] [class*=':text-slate-6'] { color: #64748b !important; }
+
+/* Text */
+[data-theme='light'] .text-white { color: #1c1c1e; }
+[data-theme='light'] .text-slate-100 { color: #1c1c1e; }
+[data-theme='light'] .text-slate-200 { color: #334155; }
+[data-theme='light'] .text-slate-300 { color: #3f4c63; }
+[data-theme='light'] .text-slate-400 { color: #64748b; }
+[data-theme='light'] .text-slate-500 { color: #6b7280; }
+[data-theme='light'] .text-slate-600 { color: #94a3b8; }
+[data-theme='light'] .text-slate-700,
+[data-theme='light'] .text-slate-800,
+[data-theme='light'] .text-slate-900 { color: #1c1c1e; }
+[data-theme='light'] [class*='placeholder:text-slate'] { color: #9ca3af !important; }
+
+/* Surfaces: slate fills -> light grays */
+[data-theme='light'] [class*='bg-slate-9'],
+[data-theme='light'] [class*='bg-slate-8'] { background-color: #f1f1f4 !important; }
+[data-theme='light'] [class*='bg-slate-7'],
+[data-theme='light'] [class*='bg-slate-6'] { background-color: #e5e7eb !important; }
+[data-theme='light'] [class*='bg-slate-5'] { background-color: #d1d5db !important; }
+
+/* Hardcoded near-black card backgrounds -> white */
+[data-theme='light'] [class*='bg-[#0a0a0a'],
+[data-theme='light'] [class*='bg-[#141519'],
+[data-theme='light'] [class*='bg-[#141518'],
+[data-theme='light'] [class*='bg-[#1c1c1e'],
+[data-theme='light'] [class*='bg-[#0b0c0f'],
+[data-theme='light'] [class*='bg-[#11130b'],
+[data-theme='light'] [class*='bg-[#111318'],
+[data-theme='light'] [class*='bg-[#101114'],
+[data-theme='light'] [class*='bg-[#101115'],
+[data-theme='light'] [class*='bg-[#141414'],
+[data-theme='light'] [class*='bg-[#141518'],
+[data-theme='light'] [class*='bg-[#1b1c1f'],
+[data-theme='light'] [class*='bg-[#3a3a3a'],
+[data-theme='light'] [class*='bg-[#474747'],
+[data-theme='light'] [class*='bg-[#454545'],
+[data-theme='light'] [class*='bg-[#404040'],
+[data-theme='light'] [class*='bg-[#0A0A0A'] { background-color: #ffffff !important; }
+[data-theme='light'] [class*='bg-[rgba(255,255,255'] { background-color: rgba(0, 0, 0, 0.05) !important; }
+[data-theme='light'] [class~='bg-black'] { background-color: #ffffff !important; }
+
+/* Translucent dark fills used for inputs/cards -> light tint (scrims 60%+ stay dark) */
+[data-theme='light'] [class*='bg-black/5'],
+[data-theme='light'] [class*='bg-black/10'],
+[data-theme='light'] [class*='bg-black/20'],
+[data-theme='light'] [class*='bg-black/30'],
+[data-theme='light'] [class*='bg-black/40'] { background-color: rgba(0, 0, 0, 0.05) !important; }
+
+/* White-alpha fills/borders -> neutral light equivalents */
+[data-theme='light'] [class*='bg-white/'] { background-color: rgba(0, 0, 0, 0.05) !important; }
+[data-theme='light'] [class*='border-white/'] { border-color: rgba(0, 0, 0, 0.1) !important; }
+[data-theme='light'] [class*='divide-white/'] > * + * { border-color: rgba(0, 0, 0, 0.08) !important; }
+[data-theme='light'] [class*='ring-white/'] { --tw-ring-color: rgba(0, 0, 0, 0.12) !important; }
+
+/* Borders on slate -> light */
+[data-theme='light'] [class*='border-slate-'] { border-color: rgba(0, 0, 0, 0.12) !important; }
+
+/* Dark gradient panels -> flat light surface (keeps text readable) */
+[data-theme='light'] [class*='bg-gradient-to-'] { background-image: none !important; }
+
+/* Keep white text only on elements with an accent FILL (not borders/rings) */
+[data-theme='light'] .text-white[class*='bg-ochi-accent'],
+[data-theme='light'] .text-white[class*='bg-[var(--ochi-accent-strong)'],
+[data-theme='light'] .text-white[class*='bg-[var(--ochi-accent-hover)'],
+[data-theme='light'] .text-white[class*='bg-[var(--ochi-accent-80)'],
+[data-theme='light'] .text-white[class*='bg-[#0045d5'],
+[data-theme='light'] .text-white[class*='bg-rose'],
+[data-theme='light'] .text-white[class*='bg-red'],
+[data-theme='light'] .text-white[class*='bg-emerald'],
+[data-theme='light'] .text-white[class*='bg-green'],
+[data-theme='light'] .text-white[class*='bg-amber'],
+[data-theme='light'] .text-white[class*='bg-sky'],
+[data-theme='light'] .text-white[class*='bg-blue'] { color: #ffffff !important; }
+[data-theme='light'] input, [data-theme='light'] textarea, [data-theme='light'] select { color-scheme: light; }
+
+/* Any remaining bg-black/* surface -> light card, EXCEPT full-screen scrims
+   (fixed/absolute inset-0 overlays stay dark behind modals). */
+[data-theme='light'] [class*='bg-black/']:not([class*='fixed'][class*='inset-0']):not([class*='absolute'][class*='inset-0']) {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+}
+
+/* Hardcoded iOS-style light text hexes -> readable dark slate on light bg */
+[data-theme='light'] [class*='text-[#f4f3ef'],
+[data-theme='light'] [class*='text-[#e5e5ea'],
+[data-theme='light'] [class*='text-[#e8e8e8'],
+[data-theme='light'] [class*='text-[#d1d1d6'],
+[data-theme='light'] [class*='text-[#c8c8c8'],
+[data-theme='light'] [class*='text-[#aeaeb2'],
+[data-theme='light'] [class*='text-[#8e8e93'] { color: #3f4c63 !important; }
+[data-theme='light'] [class*='text-[#6e6e73'],
+[data-theme='light'] [class*='text-[#3a3a3c'],
+[data-theme='light'] [class*='text-[#48484a'] { color: #1c1c1e !important; }
+
+/* Grey badge (sidebar/topbar) needs a visible edge on white */
+[data-theme='light'] [class*='bg-[#c8c8c8'] { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14); }
+
+.accent-theme-apple-music {
+  --ochi-accent: #ff5e78;
+  --ochi-accent-strong: #5a2229;
+  --ochi-accent-light: #ff5e78;
+  --ochi-accent-10: rgba(255, 94, 120, 0.1);
+  --ochi-accent-15: rgba(255, 94, 120, 0.16);
+  --ochi-accent-20: rgba(255, 94, 120, 0.22);
+  --ochi-accent-30: rgba(255, 94, 120, 0.34);
+  --ochi-accent-40: rgba(255, 94, 120, 0.5);
+  --ochi-accent-80: #7a2f38;
+  --ochi-accent-hover: #7a2f38;
+  --ochi-lime: #5a2229;
+  --ochi-on-accent: #ff7a90;
+  --ochi-on-accent-alt: #ff7a90;
+  --ochi-on-accent-ink: #ff7a90;
+  --ochi-accent-line: rgba(255, 94, 120, 0.4);
+  --ochi-accent-halo: rgba(255, 94, 120, 0.6);
+  --ochi-accent-glow: rgba(255, 94, 120, 0.18);
+}
+
+.topbar-theme-apple-music {
+  --topbar-badge-bg: #ff5e78;
+  --topbar-badge-text: #3a0f14;
+  --topbar-tab-base: #5a2229;
+  --topbar-tab-active: #7a2f38;
+  --topbar-tab-inactive: #aeb8c6;
+}
+
+.topbar-theme-apple-music .topbar-tabs {
+  background: var(--topbar-tab-base);
+  border-radius: 14px;
+  padding: 4px;
 }
 
 .topbar-text {

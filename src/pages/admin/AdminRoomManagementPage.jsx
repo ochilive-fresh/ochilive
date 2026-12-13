@@ -99,7 +99,7 @@ function LikesModal({ post, onClose, onApplied }) {
                   type="button"
                   onClick={() => { setMode(option.value); setError(''); }}
                   className={`rounded-xl px-2 py-2 text-xs font-semibold transition ${
-                    mode === option.value ? 'bg-[var(--ochi-accent)] text-white' : 'text-slate-400 hover:text-slate-200'
+                    mode === option.value ? 'bg-[var(--ochi-accent-hover)] text-[var(--ochi-on-accent)]' : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   {option.label}
@@ -135,7 +135,7 @@ function LikesModal({ post, onClose, onApplied }) {
 
         <div className="mt-5 flex justify-end gap-2">
           {result ? (
-            <button type="button" onClick={onClose} className="rounded-full bg-[var(--ochi-accent)] px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110">
+            <button type="button" onClick={onClose} className="rounded-full bg-[var(--ochi-accent-strong)] px-5 py-2.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:brightness-110">
               Done
             </button>
           ) : (
@@ -147,7 +147,7 @@ function LikesModal({ post, onClose, onApplied }) {
                 type="button"
                 onClick={apply}
                 disabled={!valid || busy}
-                className="rounded-full bg-[var(--ochi-accent)] px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-40"
+                className="rounded-full bg-[var(--ochi-accent-strong)] px-5 py-2.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:brightness-110 disabled:opacity-40"
               >
                 {busy ? 'Applying…' : 'Apply'}
               </button>
@@ -208,7 +208,7 @@ function PostCard({ post, busy, onLikes, onToggleHidden, onTogglePin, onDelete }
         </div>
       </div>
       <div className="mt-2.5 flex flex-wrap gap-1.5">
-        <button type="button" onClick={() => onLikes(post)} disabled={busy} className="rounded-full bg-[var(--ochi-accent)] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:brightness-110 disabled:opacity-50">
+        <button type="button" onClick={() => onLikes(post)} disabled={busy} className="rounded-full bg-[var(--ochi-accent-strong)] px-3 py-1.5 text-[11px] font-semibold text-[var(--ochi-on-accent)] transition hover:brightness-110 disabled:opacity-50">
           Manage likes
         </button>
         <button type="button" onClick={() => onToggleHidden(post)} disabled={busy} className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition disabled:opacity-50 ${post.hidden ? 'border-emerald-300/30 bg-emerald-300/10 text-emerald-200 hover:bg-emerald-300/20' : 'border-amber-300/30 bg-amber-300/10 text-amber-200 hover:bg-amber-300/20'}`}>

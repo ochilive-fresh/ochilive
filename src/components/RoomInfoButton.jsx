@@ -103,7 +103,7 @@ export default function RoomInfoButton({ roomKey, roomLabel, className = '' }) {
           else { setPinned(true); show(); }
         }}
         onKeyDown={(event) => event.stopPropagation()}
-        className="inline-flex h-11 w-11 items-center justify-center text-[var(--info-icon-color)] transition hover:text-[var(--info-icon-hover)] active:text-[var(--info-icon-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        className="inline-flex h-11 w-11 items-center justify-center text-[var(--timer-color)] transition hover:text-[#ffb84d] active:text-[#ffb84d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
       >
         <span className="pointer-events-none flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] border-current">
           <span className="font-serif text-[11px] font-bold italic leading-none">i</span>
@@ -139,7 +139,7 @@ function PanelContent({ room, onClose }) {
       <button
         type="button"
         onClick={onClose}
-        className="mt-5 w-full rounded-full bg-[var(--ochi-accent)] py-2.5 text-sm font-bold text-white transition hover:brightness-110"
+        className="mt-5 w-full rounded-full bg-[var(--ochi-accent-strong)] py-2.5 text-sm font-bold text-[var(--ochi-on-accent)] transition hover:brightness-110"
       >
         Got it
       </button>

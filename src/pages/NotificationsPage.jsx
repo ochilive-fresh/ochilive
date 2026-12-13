@@ -238,10 +238,10 @@ function NotificationsPage() {
               >
                 <span className={`relative ${active ? 'text-[var(--ochi-accent-light)]' : 'text-slate-400'}`}>
                   <Icon />
-                  {item.unread ? <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[var(--ochi-accent-strong)] ring-2 ring-[var(--ochi-surface)]" aria-label="Unread" /> : null}
+                  {item.unread ? <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[var(--ochi-accent)] ring-2 ring-[var(--ochi-surface)]" aria-label="Unread" /> : null}
                 </span>
                 <span className={`text-[17px] font-bold leading-5 ${active ? 'text-[var(--ochi-accent-light)]' : 'text-slate-400'}`}>{item.label}</span>
-                {active ? <span className="absolute inset-x-8 bottom-0 h-[3px] rounded-full bg-[var(--ochi-accent-strong)]" aria-hidden="true" /> : null}
+                {active ? <span className="absolute inset-x-8 bottom-0 h-[3px] rounded-full bg-[var(--ochi-accent-hover)]" aria-hidden="true" /> : null}
               </button>
             );
           })}

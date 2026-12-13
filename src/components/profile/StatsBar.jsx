@@ -6,16 +6,16 @@ function StatsBar({ stats, onSelect }) {
   ];
 
   return (
-    <div className="flex items-center gap-5 text-[15px]">
-      {items.map((item) => (
+    <div className="grid grid-cols-3">
+      {items.map((item, index) => (
         <button
           key={item.label}
           type="button"
           onClick={() => onSelect?.(item.key)}
-          className="inline-flex min-h-8 items-baseline gap-1.5 text-left transition-colors hover:text-[var(--ochi-accent-light)] focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-40)]"
+          className={`flex min-h-11 flex-col items-center justify-center gap-0.5 px-2 text-center transition-colors hover:text-[var(--ochi-accent-light)] focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-40)] ${index > 0 ? 'border-l border-white/[0.08]' : ''}`}
         >
-          <span className="font-bold tabular-nums text-white">{item.value}</span>
-          <span className="font-normal text-slate-500">{item.label}</span>
+          <span className="text-[22px] font-black leading-6 tabular-nums text-white">{item.value}</span>
+          <span className="text-[12px] font-medium leading-4 text-slate-400">{item.label}</span>
         </button>
       ))}
     </div>
