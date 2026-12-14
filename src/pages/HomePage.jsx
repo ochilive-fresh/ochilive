@@ -1366,7 +1366,7 @@ function HomePage() {
             onClick={() => handleSegmentSelect(item.key)}
             aria-current={isActive ? 'page' : undefined}
             className={`topbar-text relative inline-flex min-h-[35px] shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] px-3 py-1.5 leading-5 transition-colors duration-150 before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${
-              isActive ? 'bg-[var(--topbar-tab-active)] text-white' : 'text-[var(--topbar-tab-inactive)] hover:text-white'
+              isActive ? 'bg-[var(--topbar-tab-active)] text-[var(--topbar-tab-active-text)]' : 'text-[var(--topbar-tab-inactive)] hover:text-white'
             }`}
           >
             {item.label}
@@ -2018,7 +2018,7 @@ function HomePage() {
                 <button
                   type="submit"
                   disabled={!String(commentDraft || '').trim() || commentSubmitting || activeCommentVideo.allowComments === false}
-                  className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[var(--ochi-accent-strong)] px-3.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-light)] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[var(--ochi-accent-strong)] px-3.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {commentSubmitting ? (
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />

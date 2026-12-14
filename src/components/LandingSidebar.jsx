@@ -34,7 +34,7 @@ function LandingSidebar() {
       </div>
 
       <div>
-        <button className="w-full rounded-md bg-[var(--ochi-accent-strong)] px-5 py-3 text-sm font-semibold text-[var(--ochi-on-accent)] shadow-lg shadow-[rgba(244,63,94,0.24)] transition hover:bg-pink-500">
+        <button className="w-full rounded-md bg-[var(--ochi-accent-strong)] px-5 py-3 text-sm font-semibold text-[var(--ochi-on-accent)] shadow-lg shadow-[rgba(200,200,200,0.24)] transition hover:bg-pink-500">
           Shows Tonight
         </button>
         <div className="mt-5 flex items-center gap-2 text-sm text-slate-400">

@@ -192,7 +192,7 @@ export default function DashboardShell({
       {chromeless ? null : (
       <div className={flatHeader
         ? `bg-transparent pt-[env(safe-area-inset-top)] transition-opacity duration-150 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`
-        : `fixed inset-x-0 top-0 z-40 border-b border-white/[0.07] ${TOPBAR_THEME === 'apple-music' && isHome ? 'topbar-theme-apple-music bg-[var(--ochi-bg)]' : 'bg-[var(--ochi-bg)]/90 backdrop-blur-2xl'} transition-opacity duration-150 lg:left-64 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`}>
+        : `fixed inset-x-0 top-0 z-40 border-b border-white/[0.07] ${(TOPBAR_THEME === 'apple-music' || TOPBAR_THEME === 'light-grey') && isHome ? `topbar-theme-${TOPBAR_THEME} bg-[var(--ochi-bg)]` : 'bg-[var(--ochi-bg)]/90 backdrop-blur-2xl'} transition-opacity duration-150 lg:left-64 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`}>
         {isHome ? (
           <div className="mx-auto flex h-[calc(var(--topbar-height)+env(safe-area-inset-top))] max-w-[1360px] items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:gap-4 sm:px-8 lg:px-10">
             <Link to="/home" aria-label="Ochi Live home" className="shrink-0 lg:hidden"><OchiLogo size="sm" /></Link>
@@ -277,7 +277,7 @@ export default function DashboardShell({
       <nav aria-label="Main navigation" className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-transparent pb-[env(safe-area-inset-bottom)] transition-[opacity,visibility] duration-150 ${chromeHidden || chromeless ? 'max-lg:invisible max-lg:opacity-0' : ''} lg:pointer-events-auto lg:inset-y-0 lg:left-0 lg:right-auto lg:w-64 lg:border-r lg:border-white/[0.08] lg:bg-[#0b0c0f]/90 lg:pb-0`}>
         <div className="mx-auto flex max-w-6xl items-center justify-center gap-2 px-3 pb-3 pt-2 sm:gap-4 sm:px-4 sm:pb-4 sm:pt-3 lg:flex lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-3 lg:px-5 lg:py-7">
           <Link to="/home" className="mb-7 hidden items-center gap-3 rounded-2xl px-3 py-2 lg:flex" aria-label="Ochi Live home">
-            <span className="rounded-[10px] bg-[#c8c8c8] px-3.5 py-1.5 text-lg font-extrabold tracking-[0.5px] text-[#0b0c0f]">Ochi</span>
+            <span className="rounded-[10px] bg-[var(--topbar-badge-bg)] px-3.5 py-1.5 text-lg font-extrabold tracking-[0.5px] text-[var(--topbar-badge-text)]">Ochi</span>
           </Link>
           <p className="mb-2 hidden px-3 text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-600 lg:block">Your space</p>
           {items.map((item) => {
@@ -300,7 +300,7 @@ export default function DashboardShell({
                     <span className="sr-only truncate leading-4 lg:not-sr-only lg:text-sm">{item.label}</span>
                     {isActive && <span className="absolute bottom-1 h-1.5 w-1.5 rounded-full bg-[var(--ochi-accent-light)] lg:hidden" aria-hidden="true" />}
                     {item.path === '/notifications' && inboxUnreadCount > 0 && (
-                      <span className="absolute -right-1 -top-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-bold text-white ring-2 ring-[#0b0c0f] lg:right-3 lg:top-1/2 lg:-translate-y-1/2">
+                      <span className="absolute -right-1 -top-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-bold text-[var(--ochi-on-accent)] ring-2 ring-[#0b0c0f] lg:right-3 lg:top-1/2 lg:-translate-y-1/2">
                         {inboxUnreadCount > 9 ? '9+' : inboxUnreadCount}
                       </span>
                     )}

@@ -32,7 +32,7 @@ export default function ClickLoader() {
       <div className="relative flex h-20 w-20 items-center justify-center rounded-full border border-white/10 bg-slate-950/90 shadow-[0_0_50px_rgba(0,0,0,0.45)]">
         <div className="absolute inset-0 rounded-full border border-[var(--ochi-accent)]/20 opacity-70 blur-sm animate-pulse" />
         <div className="absolute inset-2 rounded-full border-2 border-transparent border-t-[var(--ochi-accent)] border-r-slate-500 animate-spin" />
-        <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-slate-950/95 shadow-[0_0_28px_rgba(56,189,248,0.3)] animate-[pulse_1.8s_ease-in-out_infinite]">
+        <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-slate-950/95 shadow-[0_0_28px_rgba(200,200,200,0.3)] animate-[pulse_1.8s_ease-in-out_infinite]">
           <img
             src={screenLogo}
             alt="Ochi Live logo"

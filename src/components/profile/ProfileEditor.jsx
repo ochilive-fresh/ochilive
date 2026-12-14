@@ -53,7 +53,7 @@ export default function ProfileEditor({ profile, onSaved, open: controlledOpen, 
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-[34px] shrink-0 whitespace-nowrap rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--ochi-accent-80)]">
+      <button type="button" onClick={() => setOpen(true)} className="min-h-[34px] shrink-0 whitespace-nowrap rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-80)]">
         Edit profile
       </button>
     );
@@ -67,7 +67,7 @@ export default function ProfileEditor({ profile, onSaved, open: controlledOpen, 
         <header className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3 sm:px-5">
           <button type="button" onClick={() => setOpen(false)} aria-label="Back" className="flex h-10 w-10 items-center justify-center rounded-full text-lg text-slate-300 transition hover:bg-white/[0.06] hover:text-white">←</button>
           <h2 id="edit-profile-title" className="text-base font-bold text-white">Edit profile</h2>
-          <button type="submit" disabled={saving} className="rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-sm font-bold text-white transition hover:bg-[var(--ochi-accent-80)] disabled:opacity-60">
+          <button type="submit" disabled={saving} className="rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-sm font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-80)] disabled:opacity-60">
             {saving ? 'Saving…' : 'Save'}
           </button>
         </header>
@@ -111,7 +111,7 @@ export default function ProfileEditor({ profile, onSaved, open: controlledOpen, 
         </div>
 
         <footer className="border-t border-white/[0.07] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
-          <button type="submit" disabled={saving} className="flex h-12 w-full items-center justify-center rounded-[14px] bg-[var(--ochi-accent-strong)] text-[15px] font-bold text-white transition hover:bg-[var(--ochi-accent-80)] disabled:opacity-60">
+          <button type="submit" disabled={saving} className="flex h-12 w-full items-center justify-center rounded-[14px] bg-[var(--ochi-accent-strong)] text-[15px] font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-80)] disabled:opacity-60">
             {saving ? 'Saving…' : 'Save profile'}
           </button>
         </footer>

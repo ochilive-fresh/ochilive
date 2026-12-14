@@ -351,7 +351,7 @@ function AdminContentPage() {
                   type="button"
                   onClick={saveEdit}
                   disabled={busyId === editTarget.id}
-                  className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-slate-200 disabled:opacity-50"
+                  className="rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-xs font-semibold text-[var(--ochi-on-accent)] hover:bg-[var(--ochi-accent-hover)] disabled:opacity-50"
                 >
                   {busyId === editTarget.id ? 'Saving…' : 'Save'}
                 </button>
@@ -488,7 +488,7 @@ function AdjustEngagementModal({ video, busy, onClose, onSubmit }) {
           <button
             type="submit"
             disabled={busy || amount === ''}
-            className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-slate-200 disabled:opacity-50"
+            className="rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-xs font-semibold text-[var(--ochi-on-accent)] hover:bg-[var(--ochi-accent-hover)] disabled:opacity-50"
           >
             {busy ? 'Applying…' : 'Apply'}
           </button>

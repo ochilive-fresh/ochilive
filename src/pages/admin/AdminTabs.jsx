@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 const tabs = [
   { to: '/admin', label: 'Overview', end: true },
   { to: '/admin/users', label: 'Users' },
+  { to: '/admin/followers', label: 'Followers' },
   { to: '/admin/content', label: 'Content' },
   { to: '/admin/rooms', label: 'Live rooms' },
   { to: '/admin/room-management', label: 'Room Management' },

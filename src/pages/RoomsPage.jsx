@@ -241,7 +241,7 @@ export default function RoomsPage() {
               onClick={() => navigate(`/rooms/${room.key}`)}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate(`/rooms/${room.key}`); } }}
               aria-label={`Open ${room.label} challenge`}
-              className="group flex min-h-56 cursor-pointer flex-col items-center justify-center rounded-[24px] border border-white/[0.14] bg-[var(--room-card-bg)] p-6 text-center transition hover:border-white/25 active:bg-[#141414]"
+              className="group flex min-h-56 cursor-pointer flex-col items-center justify-center rounded-[24px] bg-[var(--room-card-bg)] p-6 text-center transition hover:bg-[#1a1a1a] active:bg-[#141414]"
             >
               <span className="flex w-full items-center justify-between text-xs font-semibold">
                 <span className="text-[var(--timer-color)]">{timeLeft || '—'}</span>
@@ -274,7 +274,7 @@ export default function RoomsPage() {
               <div
                 key={room.key}
                 aria-label={`${room.label}, coming soon`}
-                className="flex min-h-56 flex-col items-center justify-center rounded-[24px] border border-white/[0.06] bg-[var(--room-card-bg)] p-6 text-center"
+                className="flex min-h-56 flex-col items-center justify-center rounded-[24px] bg-[var(--room-card-bg)] p-6 text-center"
               >
                 <span className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Coming soon</span>
               </div>

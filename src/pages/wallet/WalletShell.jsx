@@ -120,7 +120,7 @@ export default function WalletShell() {
               <h2 className="mt-2 text-xl font-bold text-white">Add funds to buy gifts</h2>
               <p className="mt-2 text-sm text-slate-400">Payments are securely handled by Paystack test mode.</p>
             </div>
-            <button type="button" onClick={() => { setFundMessage(''); setShowFundingModal(true); }} className="rounded-lg bg-rose-500 px-5 py-2.5 text-sm font-bold text-white shadow-[0_10px_30px_-14px_rgba(244,63,94,0.9)] transition hover:bg-rose-400">Add funds</button>
+            <button type="button" onClick={() => { setFundMessage(''); setShowFundingModal(true); }} className="rounded-lg bg-rose-500 px-5 py-2.5 text-sm font-bold text-[var(--ochi-on-accent)] shadow-[0_10px_30px_-14px_rgba(200,200,200,0.9)] transition hover:bg-rose-400">Add funds</button>
           </div>
           {fundMessage ? <p className={`mt-3 text-sm ${verifyingPayment ? 'text-slate-300' : fundMessage.includes('successfully') ? 'text-emerald-300' : 'text-rose-300'}`}>{fundMessage}</p> : null}
         </section>
@@ -137,7 +137,7 @@ export default function WalletShell() {
               </div>
               <label className="mt-4 block text-sm font-medium text-slate-300" htmlFor="wallet-fund-amount">Custom amount<input id="wallet-fund-amount" type="number" min="100" step="1" value={fundAmount} onChange={(event) => setFundAmount(event.target.value)} placeholder="100" className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white outline-none focus:border-rose-400" required /></label>
               {fundMessage ? <p className="mt-3 text-sm text-rose-300">{fundMessage}</p> : null}
-              <div className="mt-5 flex gap-3"><button type="button" onClick={() => setShowFundingModal(false)} className="flex-1 rounded-lg border border-slate-700 px-4 py-3 text-sm font-semibold text-slate-300 hover:border-slate-500 hover:text-white">Cancel</button><button type="submit" disabled={funding} className="flex-1 rounded-lg bg-rose-500 px-4 py-3 text-sm font-bold text-white hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-60">{funding ? 'Opening Paystack...' : 'Continue to Paystack'}</button></div>
+              <div className="mt-5 flex gap-3"><button type="button" onClick={() => setShowFundingModal(false)} className="flex-1 rounded-lg border border-slate-700 px-4 py-3 text-sm font-semibold text-slate-300 hover:border-slate-500 hover:text-white">Cancel</button><button type="submit" disabled={funding} className="flex-1 rounded-lg bg-rose-500 px-4 py-3 text-sm font-bold text-[var(--ochi-on-accent)] hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-60">{funding ? 'Opening Paystack...' : 'Continue to Paystack'}</button></div>
             </form>
           </div>
         ) : null}

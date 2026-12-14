@@ -86,7 +86,7 @@ export default function RoomComposer({ placeholder, accept, posting = false, can
             disabled={!canPost}
             aria-label={posting ? 'Posting' : 'Post'}
             className={`flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
-              canPost ? 'bg-white text-black' : 'bg-[#3a3a3a] text-slate-500'
+              canPost ? 'bg-[var(--ochi-accent-strong)] text-[var(--ochi-on-accent)]' : 'bg-[var(--ochi-accent-strong)] text-[var(--ochi-on-accent)] opacity-40'
             } disabled:cursor-not-allowed`}
           >
             {posting ? (

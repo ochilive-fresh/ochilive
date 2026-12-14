@@ -231,7 +231,7 @@ function AuthScreen() {
                 role="tab"
                 aria-selected={mode === tab.key}
                 onClick={() => selectMode(tab.key)}
-                className={`h-10 flex-1 rounded-[10px] text-center text-[15px] font-bold transition ${mode === tab.key ? 'bg-[#16233d] text-white' : 'text-slate-400 hover:text-white'}`}
+                className={`h-10 flex-1 rounded-[10px] text-center text-[15px] font-bold transition ${mode === tab.key ? 'bg-[var(--ochi-accent-strong)] text-[var(--ochi-on-accent)]' : 'text-slate-400 hover:text-white'}`}
               >
                 {tab.label}
               </button>

@@ -30,7 +30,7 @@ function ForgotPasswordPage() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[var(--ochi-bg)] text-[var(--ochi-text)]">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(244,63,94,0.24),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(56,189,248,0.12),transparent_24%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(200,200,200,0.24),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(200,200,200,0.12),transparent_24%)]" />
       <Navbar />
       <main className="relative mx-auto flex min-h-[calc(100vh-4rem)] max-w-xl items-center px-4 py-8 sm:px-6">
         <section className="w-full rounded-[30px] border-[2.5px] border-white/10 bg-slate-950/90 p-6 shadow-[0_24px_90px_-34px_rgba(2,6,23,0.95)] backdrop-blur-2xl sm:p-10">

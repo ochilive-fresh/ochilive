@@ -124,7 +124,7 @@ function WalletPage() {
               <form onSubmit={handleAddFunds} className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                 <label className="sr-only" htmlFor="fund-amount">Amount</label>
                 <input id="fund-amount" type="number" min="100" step="1" value={fundAmount} onChange={(event) => setFundAmount(event.target.value)} placeholder="Amount" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-rose-400 sm:w-32" required />
-                <button type="submit" disabled={funding} className="rounded-lg bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-60">{funding ? 'Opening...' : 'Add funds'}</button>
+                <button type="submit" disabled={funding} className="rounded-lg bg-rose-500 px-4 py-2.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-60">{funding ? 'Opening...' : 'Add funds'}</button>
               </form>
             </div>
             {fundMessage ? <p className="mt-3 text-sm text-emerald-300">{fundMessage}</p> : null}

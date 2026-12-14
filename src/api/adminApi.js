@@ -91,6 +91,26 @@ export const getAdminUserDetail = async (userId) => {
   return data;
 };
 
+export const getAdminFollowerAccounts = async ({ q = '', page = 1, limit = 20 } = {}) => {
+  const { data } = await api.get('/admin/followers/accounts', { params: { q, page, limit } });
+  return data;
+};
+
+export const getAdminFollowerAccount = async (userId) => {
+  const { data } = await api.get(`/admin/followers/accounts/${encodeURIComponent(userId)}`);
+  return data;
+};
+
+export const adjustAdminFollowers = async (userId, { mode, amount }) => {
+  const { data } = await api.post(`/admin/followers/accounts/${encodeURIComponent(userId)}/adjust`, { mode, amount });
+  return data;
+};
+
+export const getAdminFollowerLogs = async ({ page = 1, limit = 20 } = {}) => {
+  const { data } = await api.get('/admin/followers/logs', { params: { page, limit } });
+  return data;
+};
+
 export const getAdminActivity = async ({ page = 1, limit = 20 } = {}) => {
   const { data } = await api.get('/admin/activity', { params: { page, limit } });
   return data;

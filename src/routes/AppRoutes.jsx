@@ -28,6 +28,7 @@ const UploadPage = lazy(() => import('../pages/UploadPage'));
 const LiveViewerPage = lazy(() => import('../pages/LiveViewerPage'));
 const AdminOverviewPage = lazy(() => import('../pages/admin/AdminOverviewPage'));
 const AdminUsersPage = lazy(() => import('../pages/admin/AdminUsersPage'));
+const AdminFollowerPage = lazy(() => import('../pages/admin/AdminFollowerPage'));
 const AdminContentPage = lazy(() => import('../pages/admin/AdminContentPage'));
 const AdminRoomsPage = lazy(() => import('../pages/admin/AdminRoomsPage'));
 const AdminActivityPage = lazy(() => import('../pages/admin/AdminActivityPage'));
@@ -75,6 +76,7 @@ function AppRoutes() {
       <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
       <Route path="/admin" element={<AdminRoute><AdminOverviewPage /></AdminRoute>} />
       <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
+      <Route path="/admin/followers" element={<AdminRoute><AdminFollowerPage /></AdminRoute>} />
       <Route path="/admin/content" element={<AdminRoute><AdminContentPage /></AdminRoute>} />
       <Route path="/admin/rooms" element={<AdminRoute><AdminRoomsPage /></AdminRoute>} />
       <Route path="/admin/room-management" element={<AdminRoute><AdminRoomManagementPage /></AdminRoute>} />

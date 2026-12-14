@@ -203,7 +203,7 @@ const Panel = ({ children, className = '', interactive = true }) => {
       ref={ref}
       onMouseMove={handleMove}
       className={`group relative overflow-hidden rounded-lg border border-slate-800/70 bg-slate-950/95 backdrop-blur-sm transition-all duration-500 ${
-        interactive ? 'hover:-translate-y-1 hover:border-slate-700 hover:shadow-[0_30px_80px_-30px_rgba(244,63,94,0.35)]' : ''
+        interactive ? 'hover:-translate-y-1 hover:border-slate-700 hover:shadow-[0_30px_80px_-30px_rgba(200,200,200,0.35)]' : ''
       } ${className}`}
     >
       {interactive && (
@@ -212,7 +212,7 @@ const Panel = ({ children, className = '', interactive = true }) => {
           className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
           style={{
             background:
-              'radial-gradient(400px circle at var(--mx,50%) var(--my,50%), rgba(244,63,94,0.14), transparent 45%)',
+              'radial-gradient(400px circle at var(--mx,50%) var(--my,50%), rgba(200,200,200,0.14), transparent 45%)',
           }}
         />
       )}
@@ -226,7 +226,7 @@ const Panel = ({ children, className = '', interactive = true }) => {
 };
 
 const PrimaryBtn = ({ children, onClick }) => (
-  <button onClick={onClick} className="group relative inline-flex items-center justify-center overflow-hidden rounded-full bg-[var(--ochi-accent-strong)] px-7 py-3.5 text-sm font-semibold text-[var(--ochi-on-accent-ink)] shadow-[0_10px_30px_-10px_rgba(244,63,94,0.55)] transition-all duration-300 hover:bg-rose-400 hover:shadow-[0_18px_50px_-12px_rgba(244,63,94,0.75)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ochi-bg)]">
+  <button onClick={onClick} className="group relative inline-flex items-center justify-center overflow-hidden rounded-full bg-[var(--ochi-accent-strong)] px-7 py-3.5 text-sm font-semibold text-[var(--ochi-on-accent-ink)] shadow-[0_10px_30px_-10px_rgba(200,200,200,0.55)] transition-all duration-300 hover:bg-rose-400 hover:shadow-[0_18px_50px_-12px_rgba(200,200,200,0.75)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ochi-bg)]">
     <span
       aria-hidden
       className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
@@ -259,7 +259,7 @@ const animationStyles = `
   /* Ambient */
   @keyframes floatOrb  { 0%,100% { transform: translate3d(0,0,0) scale(1); } 50% { transform: translate3d(0,-24px,0) scale(1.05); } }
   @keyframes drift     { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(20px,-14px,0); } }
-  @keyframes pulseDot  { 0%,100% { box-shadow: 0 0 0 0 rgba(244,63,94,0.55); } 50% { box-shadow: 0 0 0 14px rgba(244,63,94,0); } }
+  @keyframes pulseDot  { 0%,100% { box-shadow: 0 0 0 0 rgba(200,200,200,0.55); } 50% { box-shadow: 0 0 0 14px rgba(200,200,200,0); } }
   @keyframes shimmer   { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
   @keyframes marquee   { from { transform: translateX(0); } to { transform: translateX(-50%); } }
   @keyframes tickerY   { from { transform: translateY(0); } to { transform: translateY(-50%); } }
@@ -317,7 +317,7 @@ const animationStyles = `
   .stage-dust    { animation: dustFloat 9s linear infinite; }
 
   .shimmer-text {
-    background: linear-gradient(90deg, rgba(244,63,94,0) 0%, rgba(244,63,94,0.9) 20%, #fff 50%, rgba(244,63,94,0.9) 80%, rgba(244,63,94,0) 100%);
+    background: linear-gradient(90deg, rgba(200,200,200,0) 0%, rgba(200,200,200,0.9) 20%, #fff 50%, rgba(200,200,200,0.9) 80%, rgba(200,200,200,0) 100%);
     background-size: 200% 100%;
     -webkit-background-clip: text; background-clip: text; color: transparent;
     animation: shimmer 6s linear infinite;
@@ -340,9 +340,9 @@ export default function LandingPage() {
 
       {/* Ambient background: drifting rose orbs + faint grid */}
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
-        <div className="absolute -left-40 top-20 h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(244,63,94,0.18),transparent_60%)] blur-3xl orb" />
-        <div className="absolute right-[-160px] top-[40%] h-[600px] w-[600px] rounded-full bg-[radial-gradient(circle,rgba(236,72,153,0.14),transparent_60%)] blur-3xl orb-slow" />
-        <div className="absolute bottom-[-160px] left-[30%] h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgba(244,63,94,0.10),transparent_60%)] blur-3xl orb" />
+        <div className="absolute -left-40 top-20 h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(200,200,200,0.18),transparent_60%)] blur-3xl orb" />
+        <div className="absolute right-[-160px] top-[40%] h-[600px] w-[600px] rounded-full bg-[radial-gradient(circle,rgba(200,200,200,0.14),transparent_60%)] blur-3xl orb-slow" />
+        <div className="absolute bottom-[-160px] left-[30%] h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgba(200,200,200,0.10),transparent_60%)] blur-3xl orb" />
         <div className="absolute inset-0 opacity-[0.05] grid-pan bg-[linear-gradient(rgba(148,163,184,0.35)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.35)_1px,transparent_1px)] bg-[size:44px_44px]" />
       </div>
 
@@ -404,13 +404,13 @@ export default function LandingPage() {
             {/* Warm golden pool from above â€” theatrical wash light */}
             <div className="absolute inset-0 stage-gold bg-[radial-gradient(ellipse_60%_45%_at_50%_-6%,rgba(255,196,120,0.22),transparent_65%)]" />
             {/* Rose halo */}
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(244,63,94,0.22),_transparent_60%)]" />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(200,200,200,0.22),_transparent_60%)]" />
           </div>
 
           {/* Layer 2 â€” drifting stage haze (two parallax bands) */}
           <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-            <div className="stage-haze-a absolute -inset-[10%] bg-[radial-gradient(ellipse_at_20%_30%,rgba(255,220,170,0.10),transparent_55%),radial-gradient(ellipse_at_80%_60%,rgba(244,63,94,0.10),transparent_55%)] blur-3xl" />
-            <div className="stage-haze-b absolute -inset-[15%] bg-[radial-gradient(ellipse_at_60%_20%,rgba(255,180,140,0.08),transparent_55%),radial-gradient(ellipse_at_30%_80%,rgba(236,72,153,0.09),transparent_55%)] blur-3xl" />
+            <div className="stage-haze-a absolute -inset-[10%] bg-[radial-gradient(ellipse_at_20%_30%,rgba(255,220,170,0.10),transparent_55%),radial-gradient(ellipse_at_80%_60%,rgba(200,200,200,0.10),transparent_55%)] blur-3xl" />
+            <div className="stage-haze-b absolute -inset-[15%] bg-[radial-gradient(ellipse_at_60%_20%,rgba(255,180,140,0.08),transparent_55%),radial-gradient(ellipse_at_30%_80%,rgba(200,200,200,0.09),transparent_55%)] blur-3xl" />
           </div>
 
           {/* Layer 3 â€” spotlight cone from top-center */}
@@ -419,13 +419,13 @@ export default function LandingPage() {
               className="stage-cone absolute left-1/2 top-[-8%] h-[130%] w-[70%]"
               style={{
                 background:
-                  'conic-gradient(from 180deg at 50% 0%, transparent 0deg, rgba(255,214,150,0.22) 6deg, rgba(255,196,120,0.32) 12deg, rgba(244,63,94,0.14) 20deg, transparent 34deg)',
+                  'conic-gradient(from 180deg at 50% 0%, transparent 0deg, rgba(255,214,150,0.22) 6deg, rgba(255,196,120,0.32) 12deg, rgba(200,200,200,0.14) 20deg, transparent 34deg)',
                 maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1), rgba(0,0,0,0.85) 40%, transparent 92%)',
                 WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1), rgba(0,0,0,0.85) 40%, transparent 92%)',
               }}
             />
             {/* Warm hotspot where cone meets stage */}
-            <div className="stage-floor absolute left-1/2 top-[52%] h-40 w-[55%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse,rgba(255,196,120,0.35),rgba(244,63,94,0.12)_45%,transparent_70%)] blur-2xl" />
+            <div className="stage-floor absolute left-1/2 top-[52%] h-40 w-[55%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse,rgba(255,196,120,0.35),rgba(200,200,200,0.12)_45%,transparent_70%)] blur-2xl" />
           </div>
 
           {/* Layer 4 â€” floating dust motes drifting through the cone */}
@@ -675,7 +675,7 @@ export default function LandingPage() {
                     <div key={d.label} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ top: d.top, left: d.left }}>
                       <span className="relative flex h-3 w-3">
                         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60" />
-                        <span className="relative inline-flex h-3 w-3 rounded-full bg-[var(--ochi-accent)] shadow-[0_0_18px_rgba(244,63,94,0.7)]" />
+                        <span className="relative inline-flex h-3 w-3 rounded-full bg-[var(--ochi-accent)] shadow-[0_0_18px_rgba(200,200,200,0.7)]" />
                       </span>
                       <span className="ml-4 text-[11px] font-semibold uppercase tracking-widest text-slate-300">
                         {d.label}
@@ -825,7 +825,7 @@ export default function LandingPage() {
               <Panel interactive={false} className="relative overflow-hidden p-12 text-center sm:p-20">
                 <div
                   aria-hidden
-                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(244,63,94,0.22),transparent_65%)]"
+                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(200,200,200,0.22),transparent_65%)]"
                 />
                 <div aria-hidden className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-rose-500/20 blur-3xl orb" />
                 <div aria-hidden className="pointer-events-none absolute -right-24 -bottom-24 h-72 w-72 rounded-full bg-pink-500/20 blur-3xl orb-slow" />

@@ -16,7 +16,7 @@
   --ochi-accent-30: rgba(0, 69, 213, 0.34);
   --ochi-accent-40: rgba(0, 69, 213, 0.5);
   --ochi-accent-80: #2563eb;
-  --ochi-muted: #9699a4;
+  --ochi-muted: #a8b0bf;
   --ochi-text: #f4f3ef;
   --ochi-line: rgba(255, 255, 255, 0.075);
   --ochi-lime: #0045d5;
@@ -24,6 +24,7 @@
   --ochi-on-accent: #ffffff;
   --ochi-on-accent-alt: #11130b;
   --ochi-on-accent-ink: #000000;
+  --ochi-on-accent-muted: rgba(255, 255, 255, 0.6);
   --ochi-accent-line: rgba(0, 69, 213, 0.4);
   --ochi-accent-halo: rgba(0, 69, 213, 0.6);
   --ochi-accent-glow: rgba(0, 69, 213, 0.18);
@@ -40,6 +41,7 @@
   --topbar-badge-text: #0b0c0f;
   --topbar-tab-base: transparent;
   --topbar-tab-active: #16233d;
+  --topbar-tab-active-text: #ffffff;
   --topbar-tab-inactive: #94a3b8;
   --ochi-radius-card: 1.25rem;
   --ochi-shadow-card: 0 18px 48px rgba(0, 0, 0, 0.24);
@@ -103,6 +105,21 @@
 .hover\:border-pink-400:hover {
   border-color: var(--ochi-accent-20) !important;
 }
+.hover\:border-rose-500\/30:hover {
+  border-color: var(--ochi-accent-30) !important;
+}
+.hover\:border-rose-400\/60:hover {
+  border-color: var(--ochi-accent-20) !important;
+}
+.hover\:bg-rose-500\/15:hover {
+  background-color: var(--ochi-accent-15) !important;
+}
+.focus\:border-rose-400:focus {
+  border-color: var(--ochi-accent-20) !important;
+}
+.focus\:ring-rose-500\/20:focus {
+  --tw-ring-color: var(--ochi-accent-20) !important;
+}
 .bg-ochi-accent {
   background-color: var(--ochi-accent-strong) !important;
 }
@@ -134,6 +151,82 @@
 }
 .bg-pink-300 {
   background-color: var(--ochi-accent-light) !important;
+}
+.bg-rose-400 {
+  background-color: var(--ochi-accent-light) !important;
+}
+.bg-rose-300,
+.bg-rose-200 {
+  background-color: var(--ochi-accent-light) !important;
+}
+.bg-pink-500\/20 {
+  background-color: var(--ochi-accent-20) !important;
+}
+.text-rose-400,
+.text-rose-500 {
+  color: var(--ochi-accent-light) !important;
+}
+.border-rose-300 {
+  border-color: var(--ochi-accent-40) !important;
+}
+.border-pink-400 {
+  border-color: var(--ochi-accent-20) !important;
+}
+.border-rose-400\/20,
+.border-rose-400\/25,
+.border-rose-400\/60 {
+  border-color: var(--ochi-accent-20) !important;
+}
+.border-rose-500\/30 {
+  border-color: var(--ochi-accent-30) !important;
+}
+.ring-rose-300 {
+  --tw-ring-color: var(--ochi-accent-40) !important;
+}
+.ring-pink-300\/60 {
+  --tw-ring-color: var(--ochi-accent-40) !important;
+}
+.ring-rose-500\/20 {
+  --tw-ring-color: var(--ochi-accent-20) !important;
+}
+.ring-rose-500\/30 {
+  --tw-ring-color: var(--ochi-accent-30) !important;
+}
+.shadow-rose-500\/20 {
+  --tw-shadow-color: var(--ochi-accent-halo) !important;
+}
+.focus\:ring-rose-500\/30:focus {
+  --tw-ring-color: var(--ochi-accent-30) !important;
+}
+.focus-visible\:ring-rose-300:focus-visible,
+.focus-visible\:ring-pink-300\/60:focus-visible {
+  --tw-ring-color: var(--ochi-accent-40) !important;
+}
+.from-rose-500\/10 {
+  --tw-gradient-from: var(--ochi-accent-10);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, transparent);
+}
+.from-rose-500\/40 {
+  --tw-gradient-from: var(--ochi-accent-40);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, transparent);
+}
+.via-rose-500\/20 {
+  --tw-gradient-stops: var(--tw-gradient-from), var(--ochi-accent-20), var(--tw-gradient-to, rgba(125, 95, 121, 0));
+}
+.via-rose-500\/40 {
+  --tw-gradient-stops: var(--tw-gradient-from), var(--ochi-accent-40), var(--tw-gradient-to, rgba(125, 95, 121, 0));
+}
+.via-rose-400\/50 {
+  --tw-gradient-stops: var(--tw-gradient-from), var(--ochi-accent-30), var(--tw-gradient-to, rgba(125, 95, 121, 0));
+}
+.to-rose-400 {
+  --tw-gradient-to: var(--ochi-accent-light);
+}
+.to-pink-500\/10 {
+  --tw-gradient-to: var(--ochi-accent-10);
+}
+.to-pink-500\/20 {
+  --tw-gradient-to: var(--ochi-accent-20);
 }
 
 /* Global styles for Ochilive frontend */
@@ -505,6 +598,107 @@ textarea {
 .topbar-text {
   font-size: var(--topbar-font-size);
   font-weight: 800;
+}
+
+/* ------------------------------------------------------------------ */
+/* Accent theme: light-grey (the grey of the "Ochi" badge, #C8C8C8).   */
+/* The accent is LIGHT, so everything placed on it uses near-black.   */
+/* ------------------------------------------------------------------ */
+.accent-theme-light-grey {
+  --ochi-accent: #c8c8c8;
+  --ochi-accent-strong: #c8c8c8;
+  --ochi-accent-light: #c8c8c8;
+  --ochi-accent-10: rgba(200, 200, 200, 0.1);
+  --ochi-accent-15: rgba(200, 200, 200, 0.16);
+  --ochi-accent-20: rgba(200, 200, 200, 0.22);
+  --ochi-accent-30: rgba(200, 200, 200, 0.34);
+  --ochi-accent-40: rgba(200, 200, 200, 0.5);
+  --ochi-accent-80: #dcdcdc;
+  --ochi-lime: #c8c8c8;
+  --ochi-accent-hover: #e0e0e0;
+  --ochi-on-accent: #0a0a0a;
+  --ochi-on-accent-alt: #0a0a0a;
+  --ochi-on-accent-ink: #0a0a0a;
+  --ochi-on-accent-muted: rgba(10, 10, 10, 0.62);
+  --ochi-accent-line: rgba(200, 200, 200, 0.4);
+  --ochi-accent-halo: rgba(200, 200, 200, 0.6);
+  --ochi-accent-glow: rgba(200, 200, 200, 0.18);
+}
+
+.topbar-theme-light-grey {
+  --topbar-badge-bg: #c8c8c8;
+  --topbar-badge-text: #0a0a0a;
+  --topbar-tab-base: transparent;
+  --topbar-tab-active: #c8c8c8;
+  --topbar-tab-active-text: #0a0a0a;
+  --topbar-tab-inactive: #d0d5dd;
+}
+
+.topbar-theme-apple-music {
+  --topbar-tab-active-text: #ffffff;
+}
+
+/* Light mode + light-grey accent: darker grey fill with white text,
+   darker grey for accent text/icons on light surfaces. */
+[data-theme='light'] .accent-theme-light-grey {
+  --ochi-accent: #555555;
+  --ochi-accent-strong: #2b2b2b;
+  --ochi-accent-light: #555555;
+  --ochi-accent-10: rgba(0, 0, 0, 0.08);
+  --ochi-accent-15: rgba(0, 0, 0, 0.12);
+  --ochi-accent-20: rgba(0, 0, 0, 0.16);
+  --ochi-accent-30: rgba(0, 0, 0, 0.28);
+  --ochi-accent-40: rgba(0, 0, 0, 0.4);
+  --ochi-accent-80: #1f1f1f;
+  --ochi-lime: #555555;
+  --ochi-accent-hover: #000000;
+  --ochi-on-accent: #ffffff;
+  --ochi-on-accent-alt: #ffffff;
+  --ochi-on-accent-ink: #ffffff;
+  --ochi-on-accent-muted: rgba(255, 255, 255, 0.6);
+  --ochi-accent-line: rgba(0, 0, 0, 0.35);
+  --ochi-accent-halo: rgba(0, 0, 0, 0.5);
+  --ochi-accent-glow: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme='light'] .topbar-theme-light-grey {
+  --topbar-badge-bg: #2b2b2b;
+  --topbar-badge-text: #ffffff;
+  --topbar-tab-active: #2b2b2b;
+  --topbar-tab-active-text: #ffffff;
+  --topbar-tab-inactive: #3f4c63;
+}
+
+[data-theme='light'] { --ochi-muted: #5b6b80; }
+
+/* Dark-mode contrast: the dimmest text utilities fail 4.5:1 on the
+   app's dark surfaces, so raise them to a readable muted grey.
+   (Light-mode rules above keep their own, already-readable values.) */
+.text-slate-500,
+.text-slate-600 {
+  color: #a8b0bf;
+}
+[data-theme='light'] .text-slate-400 { color: #5b6b80; }
+[data-theme='light'] .text-slate-500 { color: #526074; }
+[data-theme='light'] .text-slate-600 { color: #475569; }
+.text-white\/40,
+.text-white\/50,
+.text-white\/60 {
+  color: rgba(255, 255, 255, 0.72);
+}
+.placeholder\:text-slate-500::placeholder,
+.placeholder\:text-slate-600::placeholder {
+  color: #9aa3b2;
+}
+
+/* Pressed/active state for accent-filled controls: slightly lighter fill. */
+[class*='bg-[var(--ochi-accent-strong)]']:active,
+[class*='bg-[var(--ochi-accent-hover)]']:active,
+[class~='bg-ochi-accent']:active,
+[class~='bg-rose-500']:active,
+[class~='bg-rose-400']:active,
+[class~='bg-pink-500']:active {
+  background-color: var(--ochi-accent-hover) !important;
 }
 
 .auth-screen input:-webkit-autofill,

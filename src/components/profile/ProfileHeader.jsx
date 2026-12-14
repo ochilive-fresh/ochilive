@@ -67,7 +67,7 @@ function ProfileHeader({ user, stats, relationship, onFollowChange, onStatSelect
         <button
           type="button"
           onClick={onShare}
-          className="mx-auto flex h-12 w-[60%] items-center justify-center rounded-[14px] bg-[var(--ochi-accent-strong)] text-[15px] font-bold text-white transition hover:bg-[var(--ochi-accent-80)]"
+          className="mx-auto flex h-12 w-[60%] items-center justify-center rounded-[14px] bg-[var(--ochi-accent-strong)] text-[15px] font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-80)]"
         >
           Share profile
         </button>

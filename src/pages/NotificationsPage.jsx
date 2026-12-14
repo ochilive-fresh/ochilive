@@ -232,7 +232,7 @@ function NotificationsPage() {
                 onClick={() => selectTab(item.key)}
                 className={`relative flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-4 py-4 transition-all duration-200 sm:min-h-[76px] ${
                   active
-                    ? 'border-[var(--ochi-accent-40)] bg-[var(--ochi-surface-raised)] shadow-[0_8px_24px_rgba(0,69,213,0.25)]'
+                    ? 'border-[var(--ochi-accent-40)] bg-[var(--ochi-surface-raised)] shadow-[0_8px_24px_rgba(200,200,200,0.25)]'
                     : 'border-white/[0.08] bg-[var(--ochi-surface)] opacity-70 hover:opacity-100'
                 }`}
               >

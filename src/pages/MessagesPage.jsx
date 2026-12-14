@@ -350,7 +350,7 @@ function ChatView({ conversationId }) {
                 <div
                   onClick={msg.failed ? () => retry(msg) : undefined}
                   className={`w-fit max-w-[80%] px-3.5 py-2 text-[15px] leading-6 shadow-sm ${
-                    mine ? 'bg-[var(--ochi-accent-strong)] text-white' : 'border border-white/[0.07] bg-[var(--ochi-surface-raised)] text-slate-100'
+                    mine ? 'bg-[var(--ochi-accent-strong)] text-[var(--ochi-on-accent)]' : 'border border-white/[0.07] bg-[var(--ochi-surface-raised)] text-slate-100'
                   } ${msg.pending ? 'opacity-70' : ''} ${msg.failed ? 'cursor-pointer' : ''}`}
                   style={{ borderRadius: mine ? '18px 18px 5px 18px' : '18px 18px 18px 5px' }}
                 >
@@ -360,7 +360,7 @@ function ChatView({ conversationId }) {
                       : <video src={msg.mediaUrl} poster={msg.mediaThumbnail || undefined} muted playsInline preload="metadata" className="mb-1 max-h-64 rounded-lg bg-black object-contain" />
                   ) : null}
                   {msg.text ? <span className="whitespace-pre-wrap break-words">{msg.text}</span> : null}
-                  <span className={`float-right ml-2 mt-1 text-[10px] leading-none ${mine ? 'text-white/60' : 'text-slate-400'}`}>{fmtTime(msg.createdAt)}</span>
+                  <span className={`float-right ml-2 mt-1 text-[10px] leading-none ${mine ? 'text-[var(--ochi-on-accent-muted)]' : 'text-slate-400'}`}>{fmtTime(msg.createdAt)}</span>
                   {msg.failed ? <span className="mt-0.5 block text-[11px] font-semibold text-rose-200">Not sent. Tap to retry</span> : null}
                 </div>
               </div>

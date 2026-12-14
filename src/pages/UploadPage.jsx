@@ -1003,7 +1003,7 @@ function UploadPage() {
               type="button"
               onClick={handlePublish}
               disabled={!canPost}
-              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl bg-[var(--ochi-accent-strong)] px-4 py-2 text-[13px] font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-slate-500"
+              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl bg-[var(--ochi-accent-strong)] px-4 py-2 text-[13px] font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-slate-500"
             >
               {uploading ? (
                 <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -1345,7 +1345,7 @@ function UploadPage() {
                     </li>
                   </ul> : null}
                   {!liveStarted ? (
-                    <button type="button" disabled={liveStarting || !stream || !networkOnline || !liveTitle.trim()} onClick={startPreparedLive} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--ochi-accent-strong)] px-5 py-3.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] disabled:cursor-not-allowed disabled:opacity-50">
+                    <button type="button" disabled={liveStarting || !stream || !networkOnline || !liveTitle.trim()} onClick={startPreparedLive} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--ochi-accent-strong)] px-5 py-3.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ochi-accent-light)] disabled:cursor-not-allowed disabled:opacity-50">
                       <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
                       {liveStarting ? (liveRoomId ? 'Starting room...' : 'Preparing room...') : liveRoomId ? 'Start live room' : 'Prepare live room'}
                     </button>
@@ -1388,7 +1388,7 @@ function UploadPage() {
                             setStatus(error?.message || 'Unable to change camera state.');
                           }
                         }} className="whitespace-nowrap rounded-xl border border-white/10 px-3 py-2 text-[10px] font-semibold text-white hover:bg-white/10 sm:text-xs">{liveCameraEnabled ? 'Turn camera off' : 'Turn camera on'}</button>
-                        <button type="button" disabled={liveStarting} onClick={endPreparedLive} className="whitespace-nowrap rounded-xl bg-white px-3.5 py-2.5 text-[10px] font-bold text-slate-950 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-60 sm:text-xs">
+                        <button type="button" disabled={liveStarting} onClick={endPreparedLive} className="whitespace-nowrap rounded-xl bg-[var(--ochi-accent-strong)] px-3.5 py-2.5 text-[10px] font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 sm:text-xs">
                           {liveStarting ? 'Ending...' : 'End live'}
                         </button>
                       </div>
@@ -1549,7 +1549,7 @@ function UploadPage() {
                     key={mode}
                     type="button"
                     onClick={() => handleOption(mode)}
-                    className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize transition ${active ? 'bg-white text-black' : 'text-white/80 hover:text-white'}`}
+                    className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize transition ${active ? 'bg-[var(--ochi-accent-strong)] text-[var(--ochi-on-accent)]' : 'text-white/80 hover:text-white'}`}
                   >
                     {mode === 'photo' ? 'Photo' : 'Video'}
                   </button>
@@ -1695,7 +1695,7 @@ function UploadPage() {
                       onClick={handlePublish}
                       disabled={!canPost}
                       aria-label={uploading ? 'Posting' : 'Post'}
-                      className={`flex h-11 items-center gap-2 rounded-full px-6 text-sm font-extrabold transition active:scale-95 ${canPost ? 'bg-white text-black' : 'bg-white/15 text-white/50'} disabled:cursor-not-allowed`}
+                      className={`flex h-11 items-center gap-2 rounded-full px-6 text-sm font-extrabold transition active:scale-95 ${canPost ? 'bg-[var(--ochi-accent-strong)] text-[var(--ochi-on-accent)]' : 'bg-[var(--ochi-accent-strong)] text-[var(--ochi-on-accent)] opacity-40'} disabled:cursor-not-allowed`}
                     >
                       {uploading ? (
                         <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />

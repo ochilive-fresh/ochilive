@@ -42,7 +42,7 @@ export default function HeroPanel() {
       {/* Outer Glow Background */}
       <div
         aria-hidden
-        className="absolute -inset-6 rounded-[24px] bg-[radial-gradient(circle_at_30%_20%,_rgba(244,63,94,0.25),_transparent_60%)] blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"
+        className="absolute -inset-6 rounded-[24px] bg-[radial-gradient(circle_at_30%_20%,_rgba(200,200,200,0.25),_transparent_60%)] blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"
       />
 
       {/* Main Panel - 16:9 Widescreen Cinema Ratio */}
@@ -71,8 +71,8 @@ export default function HeroPanel() {
               className="absolute inset-0 opacity-30"
               style={{
                 backgroundImage: `
-                  radial-gradient(circle at 20% 50%, rgba(244,63,94,0.15) 0%, transparent 50%),
-                  radial-gradient(circle at 80% 80%, rgba(244,63,94,0.1) 0%, transparent 50%)
+                  radial-gradient(circle at 20% 50%, rgba(200,200,200,0.15) 0%, transparent 50%),
+                  radial-gradient(circle at 80% 80%, rgba(200,200,200,0.1) 0%, transparent 50%)
                 `,
                 animation: 'gradientShift 15s ease-in-out infinite',
               }}
@@ -134,7 +134,7 @@ export default function HeroPanel() {
 
             {/* Bottom Section - CTA */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <button className="px-6 sm:px-7 py-3 rounded-full bg-gradient-to-r from-[var(--ochi-accent)] to-rose-500 text-white text-sm font-bold uppercase tracking-wider transition-all duration-300 hover:shadow-xl hover:shadow-[var(--ochi-accent)]/50 hover:scale-105 active:scale-95 transform">
+              <button className="px-6 sm:px-7 py-3 rounded-full bg-gradient-to-r from-[var(--ochi-accent)] to-rose-500 text-[var(--ochi-on-accent)] text-sm font-bold uppercase tracking-wider transition-all duration-300 hover:shadow-xl hover:shadow-[var(--ochi-accent)]/50 hover:scale-105 active:scale-95 transform">
                 Watch Now
               </button>
               <span className="hidden sm:inline text-xs text-slate-300">

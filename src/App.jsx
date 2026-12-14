@@ -5,7 +5,7 @@ import { ACCENT_THEME } from './config/features';
 
 function App() {
   return (
-    <div className={ACCENT_THEME === 'apple-music' ? 'accent-theme-apple-music contents' : 'contents'}>
+    <div className={ACCENT_THEME !== 'classic-blue' ? `accent-theme-${ACCENT_THEME} contents` : 'contents'}>
       <AppRoutes />
       <TermsGate />
       <WinnerPopup />
