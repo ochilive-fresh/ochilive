@@ -209,9 +209,8 @@ export default function WinnerPopup() {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-5 w-5"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
 
-        <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 pb-6 pt-10 text-center">
-          <span className="text-[64px] leading-none" style={{ animation: 'winner-bounce 1.6s ease-in-out infinite' }} aria-hidden="true">🏆</span>
-          <h2 id="winner-popup-title" className="mt-3 text-[40px] font-black leading-none tracking-tight text-white">YOU WON!</h2>
+        <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 pb-4 pt-10 text-center">
+          <h2 id="winner-popup-title" className="text-balance text-[clamp(26px,8vw,36px)] font-black leading-tight tracking-tight text-white">CONGRATULATIONS!</h2>
           <p className="mt-2 text-[15px] font-semibold text-slate-300">You won this week&rsquo;s {win.roomLabel} contest</p>
           <p className="mt-1 text-xs text-slate-500">{formatWeek(win.weekStart, win.weekEnd)}</p>
 
@@ -227,11 +226,15 @@ export default function WinnerPopup() {
             </div>
           )}
 
+          <div className="mt-4 flex h-[clamp(150px,30vh,260px)] w-full items-center justify-center" aria-hidden="true">
+            <span className="winner-trophy leading-none" style={{ fontSize: 'clamp(100px, 22vh, 210px)', filter: 'drop-shadow(0 0 18px rgba(255,214,10,0.4))' }}>🏆</span>
+          </div>
+
           <button
             type="button"
             onClick={() => { if (!win.postDeleted) close(win, 'post'); }}
             disabled={win.postDeleted}
-            className="mt-6 w-full overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] text-left transition enabled:hover:border-white/25 disabled:cursor-default"
+            className="mt-2 w-full overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] text-left transition enabled:hover:border-white/25 disabled:cursor-default"
           >
             {win.postDeleted ? (
               <div className="flex h-28 items-center justify-center text-sm font-semibold text-slate-500">Post removed</div>
@@ -251,35 +254,49 @@ export default function WinnerPopup() {
               </>
             )}
           </button>
-
-          <p className="mt-4 text-[13px] leading-5 text-slate-400">{WINNER_POPUP_NOTE}</p>
         </div>
 
         <div className="space-y-2.5 border-t border-white/[0.07] px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {!win.postDeleted && !win.disqualified ? (
-            <button type="button" onClick={() => close(win, 'post')} className="h-[52px] w-full rounded-full bg-[var(--ochi-accent-strong)] text-[15px] font-bold text-[var(--ochi-on-accent)] transition hover:brightness-110">
+            <button type="button" onClick={() => close(win, 'post')} className="flex min-h-[48px] w-full items-center justify-center rounded-full border border-white/15 px-3 text-center text-[13px] font-bold leading-tight text-slate-200 transition hover:bg-white/[0.06]">
               View my winning post
             </button>
           ) : null}
           {canClaim ? (
-            <button type="button" onClick={() => setClaimOpen(true)} className="h-[52px] w-full rounded-full border border-[#22c55e]/50 bg-[#22c55e]/15 text-[15px] font-bold text-[#4ade80] transition hover:bg-[#22c55e]/25">
-              Claim prize
-            </button>
-          ) : claimStatus === 'pending' ? (
-            <p className="flex h-[52px] w-full items-center justify-center rounded-full border border-white/10 text-[15px] font-bold text-slate-300">Claim submitted — we will pay you soon</p>
-          ) : claimStatus === 'paid' ? (
-            <p className="flex h-[52px] w-full items-center justify-center rounded-full border border-emerald-400/20 bg-emerald-400/10 text-[15px] font-bold text-emerald-200">Prize paid</p>
-          ) : null}
-          <button type="button" onClick={() => share(win)} className="h-[52px] w-full rounded-full border border-white/15 text-[15px] font-bold text-slate-200 transition hover:bg-white/[0.06]">
-            {copied ? 'Link copied' : 'Share my win'}
-          </button>
+            <div className="flex gap-2.5">
+              <button type="button" onClick={() => setClaimOpen(true)} className="flex h-[52px] flex-1 items-center justify-center rounded-full bg-[#22c55e] text-[15px] font-bold text-black transition hover:brightness-110">
+                Claim prize
+              </button>
+              <button type="button" onClick={() => share(win)} className="flex h-[52px] flex-1 items-center justify-center rounded-full border border-white/15 px-3 text-center text-[13px] font-bold leading-tight text-slate-200 transition hover:bg-white/[0.06]">
+                {copied ? 'Link copied' : 'Share my win'}
+              </button>
+            </div>
+          ) : (
+            <>
+              {claimStatus === 'pending' ? (
+                <p className="flex h-[52px] w-full items-center justify-center rounded-full border border-white/10 text-[15px] font-bold text-slate-300">Claim submitted — we will pay you soon</p>
+              ) : claimStatus === 'paid' ? (
+                <p className="flex h-[52px] w-full items-center justify-center rounded-full border border-emerald-400/20 bg-emerald-400/10 text-[15px] font-bold text-emerald-200">Prize paid</p>
+              ) : claimStatus === 'rejected' ? (
+                <p className="flex h-[52px] w-full items-center justify-center rounded-full border border-white/10 text-[15px] font-bold text-slate-300">Claim rejected</p>
+              ) : null}
+              <button type="button" onClick={() => share(win)} className="flex min-h-[48px] w-full items-center justify-center rounded-full border border-white/15 px-3 text-center text-[13px] font-bold leading-tight text-slate-200 transition hover:bg-white/[0.06]">
+                {copied ? 'Link copied' : 'Share my win'}
+              </button>
+            </>
+          )}
+          <p className="pt-1 text-center text-[13px] leading-5 text-slate-400">{WINNER_POPUP_NOTE}</p>
         </div>
       </div>
       <ClaimPrizeSheet open={claimOpen} onClose={() => { setClaimOpen(false); fetchWins({ manual: true }); }} preferredWinnerId={win.id} />
       <style>{`
         @keyframes winner-pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
         @keyframes winner-bounce { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
-        @media (prefers-reduced-motion: reduce) { .animate-\\[winner-pop_\\.3s_ease-out\\] { animation: none !important; } }
+        .winner-trophy { animation: winner-bounce 1.6s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .animate-\\[winner-pop_\\.3s_ease-out\\] { animation: none !important; }
+          .winner-trophy { animation: none !important; }
+        }
       `}</style>
     </div>
   );
