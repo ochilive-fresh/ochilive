@@ -192,7 +192,7 @@ export default function DashboardShell({
       {chromeless ? null : (
       <div className={flatHeader
         ? `bg-transparent pt-[env(safe-area-inset-top)] transition-opacity duration-150 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`
-        : `fixed inset-x-0 top-0 z-40 border-b border-white/[0.07] ${(TOPBAR_THEME === 'apple-music' || TOPBAR_THEME === 'light-grey') && isHome ? `topbar-theme-${TOPBAR_THEME} bg-[var(--ochi-bg)]` : 'bg-[var(--ochi-bg)]/90 backdrop-blur-2xl'} transition-opacity duration-150 lg:left-64 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`}>
+        : `fixed inset-x-0 top-0 z-40 border-b border-white/[0.07] ${(TOPBAR_THEME === 'apple-music' || TOPBAR_THEME === 'light-grey') && isHome ? `topbar-theme-${TOPBAR_THEME} topbar-glass` : 'bg-[var(--ochi-bg)]/90 backdrop-blur-2xl'} transition-opacity duration-150 lg:left-64 ${chromeHidden ? 'pointer-events-none opacity-0' : ''}`}>
         {isHome ? (
           <div className="mx-auto flex h-[calc(var(--topbar-height)+env(safe-area-inset-top))] max-w-[1360px] items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:gap-4 sm:px-8 lg:px-10">
             <Link to="/home" aria-label="Ochi Live home" className="shrink-0 lg:hidden"><OchiLogo size="sm" /></Link>

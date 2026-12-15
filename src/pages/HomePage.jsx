@@ -1365,8 +1365,8 @@ function HomePage() {
             type="button"
             onClick={() => handleSegmentSelect(item.key)}
             aria-current={isActive ? 'page' : undefined}
-            className={`topbar-text relative inline-flex min-h-[35px] shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] px-3 py-1.5 leading-5 transition-colors duration-150 before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${
-              isActive ? 'bg-[var(--topbar-tab-active)] text-[var(--topbar-tab-active-text)]' : 'text-[var(--topbar-tab-inactive)] hover:text-white'
+            className={`topbar-text relative inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-[10px] px-3 py-1 leading-5 transition-colors duration-150 before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${
+              isActive ? 'bg-[var(--topbar-tab-active)] text-[var(--topbar-tab-active-text)] active:bg-[var(--topbar-tab-active-hover)]' : 'text-[var(--topbar-tab-inactive)] hover:text-white'
             }`}
           >
             {item.label}

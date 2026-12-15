@@ -8,6 +8,7 @@ import { getRooms, getRoomTopPosts, likeRoomPost, getRoomWinner } from '../api/d
 import { getStoredSession } from '../utils/session';
 import LatestWinnerCard from '../components/LatestWinnerCard';
 import RoomInfoButton from '../components/RoomInfoButton';
+import ClaimPrizeButton from '../components/claims/ClaimPrizeButton';
 import { ROOMS_SUBTITLE } from '../config/rooms';
 
 const PRIZE_COLOR = '#22c55e';
@@ -179,6 +180,7 @@ export default function RoomsPage() {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-5 w-5"><path d="M15 18l-6-6 6-6" /></svg>
           </button>
           <h1 className="text-lg font-black text-white">Rooms</h1>
+          <span className="ml-auto"><ClaimPrizeButton /></span>
         </div>
 
         <header className="flex flex-col items-center text-center">

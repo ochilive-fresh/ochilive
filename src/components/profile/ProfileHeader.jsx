@@ -2,6 +2,7 @@ import { useState } from 'react';
 import ProfileEditor from './ProfileEditor';
 import StatsBar from './StatsBar';
 import FollowButton from './FollowButton';
+import ClaimPrizeButton from '../claims/ClaimPrizeButton';
 import { PostActionIcon } from '../PostActionBar';
 
 const ChatIcon = () => (
@@ -52,6 +53,8 @@ function ProfileHeader({ user, stats, relationship, onFollowChange, onStatSelect
 
       {/* Stats row */}
       {stats ? <StatsBar stats={stats} onSelect={onStatSelect} /> : null}
+
+      {isOwn ? <ClaimPrizeButton className="mt-1" /> : null}
 
       {/* Bio */}
       {bio ? (

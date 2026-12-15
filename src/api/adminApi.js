@@ -106,6 +106,26 @@ export const adjustAdminFollowers = async (userId, { mode, amount }) => {
   return data;
 };
 
+export const getAdminPrizeClaims = async ({ status = '', page = 1, limit = 20 } = {}) => {
+  const { data } = await api.get('/admin/prize-claims', { params: { status, page, limit } });
+  return data;
+};
+
+export const getAdminPrizeClaim = async (claimId) => {
+  const { data } = await api.get(`/admin/prize-claims/${encodeURIComponent(claimId)}`);
+  return data;
+};
+
+export const markAdminPrizeClaimPaid = async (claimId, { paymentReference = '', paidAt = '' } = {}) => {
+  const { data } = await api.post(`/admin/prize-claims/${encodeURIComponent(claimId)}/paid`, { paymentReference, paidAt });
+  return data;
+};
+
+export const rejectAdminPrizeClaim = async (claimId, reason) => {
+  const { data } = await api.post(`/admin/prize-claims/${encodeURIComponent(claimId)}/reject`, { reason });
+  return data;
+};
+
 export const getAdminFollowerLogs = async ({ page = 1, limit = 20 } = {}) => {
   const { data } = await api.get('/admin/followers/logs', { params: { page, limit } });
   return data;

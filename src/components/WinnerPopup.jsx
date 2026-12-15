@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getMyWins, celebrateWin } from '../api/winnerApi';
 import { getStoredSession } from '../utils/session';
 import { WINNER_POPUP_NOTE } from '../config/winnerPopup';
+import ClaimPrizeSheet from './claims/ClaimPrizeSheet';
 
 const seenKey = (id) => `ochi_win_seen_${id}`;
 const isLocallySeen = (id) => { try { return Boolean(window.localStorage.getItem(seenKey(id))); } catch { return false; } };
@@ -54,6 +55,7 @@ export default function WinnerPopup() {
   const [queue, setQueue] = useState([]);
   const [current, setCurrent] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [claimOpen, setClaimOpen] = useState(false);
   const dialogRef = useRef(null);
   const session = getStoredSession();
 
@@ -122,10 +124,10 @@ export default function WinnerPopup() {
   // System back / Escape counts as dismissed.
   useEffect(() => {
     if (!current) return undefined;
-    const onKey = (event) => { if (event.key === 'Escape') close(current); };
+    const onKey = (event) => { if (event.key === 'Escape' && !claimOpen) close(current); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [current, close]);
+  }, [current, close, claimOpen]);
 
   // Focus trap.
   useEffect(() => {
@@ -208,11 +210,15 @@ export default function WinnerPopup() {
               View my winning post
             </button>
           ) : null}
+          <button type="button" onClick={() => setClaimOpen(true)} className="h-[52px] w-full rounded-full border border-[var(--ochi-accent)]/40 bg-[var(--ochi-accent)]/10 text-[15px] font-bold text-[var(--ochi-accent-light)] transition hover:bg-[var(--ochi-accent)]/20">
+            Claim prize
+          </button>
           <button type="button" onClick={() => share(win)} className="h-[52px] w-full rounded-full border border-white/15 text-[15px] font-bold text-slate-200 transition hover:bg-white/[0.06]">
             {copied ? 'Link copied' : 'Share my win'}
           </button>
         </div>
       </div>
+      <ClaimPrizeSheet open={claimOpen} onClose={() => setClaimOpen(false)} preferredWinnerId={win.id} />
       <style>{`
         @keyframes winner-pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
         @keyframes winner-bounce { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
