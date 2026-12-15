@@ -279,6 +279,15 @@ function AdminPrizeClaimsPage() {
                   <DetailRow label="Winner" value={`@${detail.username || detail.userName || 'user'}`} />
                   <DetailRow label="Room / week" value={`${detail.winner?.roomLabel || detail.winner?.room || '—'} · ${formatWeek(detail.winner?.weekStart, detail.winner?.weekEnd)}`} />
                   <DetailRow label="Prize" value={`${formatAmount(detail)}${detail.winner?.prizeCurrency ? ` (${detail.winner.prizeCurrency})` : ''}`} />
+                  <DetailRow
+                    label="Winning post"
+                    value={
+                      detail.winner?.postExists === false
+                        ? `Removed${detail.winner?.postDeletedBy ? ` (deleted by ${detail.winner.postDeletedBy})` : ''}`
+                        : 'Exists'
+                    }
+                  />
+                  {detail.winner?.disqualified ? <DetailRow label="Disqualified" value={detail.winner.disqualifiedReason || 'Yes'} /> : null}
                   <DetailRow label="Currency" value={detail.currency} />
                   {detail.currency === 'NGN' && detail.rateUsed ? <DetailRow label="Rate used" value={`1 USD = ₦${Number(detail.rateUsed).toLocaleString()}`} /> : null}
                   <DetailRow label="Method" value={detail.payoutMethod} />
@@ -296,7 +305,7 @@ function AdminPrizeClaimsPage() {
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   {detail.username ? <Link to={`/profile/${encodeURIComponent(detail.username)}`} className="rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10">Winner profile</Link> : null}
-                  {detail.winner?.postId && detail.winner?.room ? (
+                  {detail.winner?.postId && detail.winner?.room && detail.winner?.postExists !== false ? (
                     <Link to={`/rooms/${encodeURIComponent(detail.winner.room)}?post=${encodeURIComponent(detail.winner.postId)}`} className="rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10">Winning post</Link>
                   ) : null}
                 </div>

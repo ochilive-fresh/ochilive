@@ -11,6 +11,7 @@ import {
   setAdminRoomPostHidden,
   setAdminRoomPostPinned,
   deleteAdminRoomPost,
+  getAdminRoomPostWinningWin,
 } from '../../api/adminApi';
 
 const PAGE_SIZE = 20;
@@ -245,6 +246,9 @@ function AdminRoomManagementPage() {
   const [busyId, setBusyId] = useState('');
   const [likesTarget, setLikesTarget] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [winningPrompt, setWinningPrompt] = useState(null); // { post, action: 'delete'|'hide', win }
+  const [disqReason, setDisqReason] = useState('');
+  const [disqMode, setDisqMode] = useState(false);
 
   const loadRooms = useCallback(() => {
     setLoadingRooms(true);
@@ -304,16 +308,60 @@ function AdminRoomManagementPage() {
     loadRooms();
   };
 
-  const toggleHidden = async (post) => {
+  // Winning posts get an extra confirmation: deleting/hiding never cancels
+  // the prize, but the admin can optionally disqualify the win too.
+  const checkWinningPost = async (post, action) => {
     setBusyId(post.id);
     setError('');
     try {
-      const data = await setAdminRoomPostHidden(post.id, !post.hidden);
+      const data = await getAdminRoomPostWinningWin(post.id);
+      const win = data?.win || null;
+      if (win && !win.disqualified) {
+        setDisqReason('');
+        setDisqMode(false);
+        setWinningPrompt({ post, action, win });
+      } else if (action === 'delete') {
+        setConfirmDelete(post);
+      } else {
+        await applyHidden(post, {});
+      }
+    } catch {
+      setError('Could not check whether this post is a contest winner.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const toggleHidden = (post) => checkWinningPost(post, 'hide');
+  const requestDelete = (post) => checkWinningPost(post, 'delete');
+
+  const applyHidden = async (post, options) => {
+    setBusyId(post.id);
+    setError('');
+    try {
+      const data = await setAdminRoomPostHidden(post.id, !post.hidden, options);
       setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, ...data.post } : p)));
+      if (data?.disqualifiedWin) setNotice('Post updated and the contest win was disqualified.');
     } catch (err) {
       setError(err?.response?.data?.message || 'Could not update that post.');
     } finally {
       setBusyId('');
+    }
+  };
+
+  const confirmWinningAction = async (disqualify) => {
+    const prompt = winningPrompt;
+    if (!prompt) return;
+    if (disqualify && disqReason.trim().length < 3) {
+      setError('Enter a short reason for disqualifying the win.');
+      return;
+    }
+    const options = disqualify ? { disqualify: true, disqualifyReason: disqReason.trim() } : {};
+    setWinningPrompt(null);
+    if (prompt.action === 'delete') {
+      await removePost(prompt.post, options);
+    } else {
+      await applyHidden(prompt.post, options);
     }
   };
 
@@ -330,15 +378,15 @@ function AdminRoomManagementPage() {
     }
   };
 
-  const removePost = async (post) => {
+  const removePost = async (post, options = {}) => {
     setBusyId(post.id);
     setError('');
     try {
-      await deleteAdminRoomPost(post.id);
+      const data = await deleteAdminRoomPost(post.id, options);
       setPosts((prev) => prev.filter((p) => p.id !== post.id));
       setTotal((t) => Math.max(0, t - 1));
       setConfirmDelete(null);
-      setNotice('Post deleted.');
+      setNotice(data?.disqualifiedWin ? 'Post deleted and the contest win was disqualified.' : 'Post deleted.');
     } catch (err) {
       setError(err?.response?.data?.message || 'Could not delete that post.');
       setConfirmDelete(null);
@@ -499,7 +547,7 @@ function AdminRoomManagementPage() {
                       onLikes={setLikesTarget}
                       onToggleHidden={toggleHidden}
                       onTogglePin={togglePin}
-                      onDelete={setConfirmDelete}
+                      onDelete={requestDelete}
                     />
                   ))}
                 </ul>
@@ -528,6 +576,62 @@ function AdminRoomManagementPage() {
           onClose={() => setLikesTarget(null)}
           onApplied={handleLikesApplied}
         />
+      ) : null}
+
+      {winningPrompt ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[var(--ochi-surface-raised)] p-6 shadow-2xl">
+            <h2 className="text-base font-semibold text-white">
+              This post is a contest winner.
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-400">
+              {winningPrompt.win.winnerName} won {winningPrompt.win.prizeAmount ? `$${winningPrompt.win.prizeAmount}` : 'a prize'} in{' '}
+              <span className="font-semibold text-white">{winningPrompt.win.roomName || winningPrompt.win.roomKey}</span>
+              {winningPrompt.win.weekLabel ? ` (${winningPrompt.win.weekLabel})` : ''}.
+              {' '}{winningPrompt.action === 'delete' ? 'Deleting' : 'Hiding'} it will not cancel the prize.
+              {' '}Disqualify the win too?
+            </p>
+            {disqMode ? (
+              <input
+                type="text"
+                value={disqReason}
+                onChange={(e) => setDisqReason(e.target.value)}
+                placeholder="Reason for disqualification (required)"
+                className="mt-3 w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-white/30 focus:outline-none"
+              />
+            ) : null}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setWinningPrompt(null)} className="rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10">
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => confirmWinningAction(false)}
+                className="rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+              >
+                {winningPrompt.action === 'delete' ? 'Delete only' : 'Hide only'}
+              </button>
+              {!disqMode ? (
+                <button
+                  type="button"
+                  onClick={() => setDisqMode(true)}
+                  className="rounded-full border border-amber-300/40 bg-amber-300/10 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-300/20"
+                >
+                  {winningPrompt.action === 'delete' ? 'Delete and disqualify' : 'Hide and disqualify'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => confirmWinningAction(true)}
+                  disabled={disqReason.trim().length < 3}
+                  className="rounded-full bg-amber-400 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-300 disabled:opacity-40"
+                >
+                  Confirm disqualify
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {confirmDelete ? (

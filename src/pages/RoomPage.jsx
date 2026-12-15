@@ -54,6 +54,16 @@ export default function RoomPage() {
       .finally(() => setLoading(false));
   }, [roomKey]);
 
+  // Stamp "posts seen" while the user is in the room so the Rooms page badge
+  // only counts posts added since their last visit.
+  useEffect(() => {
+    const key = `ochi_room_posts_seen_${roomKey}`;
+    const stamp = () => { try { window.localStorage.setItem(key, new Date().toISOString()); } catch { /* ignore */ } };
+    stamp();
+    const timer = window.setInterval(stamp, 60000);
+    return () => window.clearInterval(timer);
+  }, [roomKey]);
+
   // Top-20 story ranking: fetched on load and refreshed every 45s so the ring stays accurate
   useEffect(() => {
     let ignore = false;

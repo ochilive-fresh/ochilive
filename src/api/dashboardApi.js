@@ -306,6 +306,11 @@ export const getRoomPosts = async (roomKey) => {
   return data;
 };
 
+export const getRoomNewPostCount = async (roomKey, since) => {
+  const { data } = await api.get(`/rooms/${encodeURIComponent(roomKey)}/new-count`, { params: { since } });
+  return data;
+};
+
 export const getRoomTopPosts = async (roomKey) => {
   const { data } = await api.get(`/rooms/${encodeURIComponent(roomKey)}/top`);
   return data;

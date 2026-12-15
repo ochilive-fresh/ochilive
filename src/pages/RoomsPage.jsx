@@ -4,15 +4,21 @@ import DashboardShell from '../components/DashboardShell';
 import RoomStoryRing from '../components/RoomStoryRing';
 import RoomStoryViewer from '../components/RoomStoryViewer';
 import UserLink from '../components/UserLink';
-import { getRooms, getRoomTopPosts, likeRoomPost, getRoomWinner } from '../api/dashboardApi';
+import { getRooms, getRoomTopPosts, likeRoomPost, getRoomWinner, getRoomNewPostCount } from '../api/dashboardApi';
 import { getStoredSession } from '../utils/session';
 import LatestWinnerCard from '../components/LatestWinnerCard';
 import RoomInfoButton from '../components/RoomInfoButton';
 import ClaimPrizeButton from '../components/claims/ClaimPrizeButton';
+import ViewMyWinButton from '../components/claims/ViewMyWinButton';
 import { ROOMS_SUBTITLE } from '../config/rooms';
 
 const PRIZE_COLOR = '#22c55e';
 const storySeenKey = (roomKey) => `ochi_room_story_seen_${roomKey}`;
+const postsSeenKey = (roomKey) => `ochi_room_posts_seen_${roomKey}`;
+
+const readPostsSeenAt = (roomKey) => {
+  try { return window.localStorage.getItem(postsSeenKey(roomKey)) || ''; } catch { return ''; }
+};
 
 const readSeenSignature = (roomKey) => {
   try { return window.localStorage.getItem(storySeenKey(roomKey)) || ''; } catch { return ''; }
@@ -43,6 +49,7 @@ export default function RoomsPage() {
   const [seenSignatures, setSeenSignatures] = useState({});
   const [story, setStory] = useState(null);
   const [latestWinners, setLatestWinners] = useState(null); // null = loading, {} = done
+  const [newPostCounts, setNewPostCounts] = useState({});
   const [activeWinner, setActiveWinner] = useState(0);
   const winnersScrollRef = useRef(null);
   const session = getStoredSession();
@@ -91,6 +98,27 @@ export default function RoomsPage() {
     };
     fetchTops();
     const timer = window.setInterval(fetchTops, 45000);
+    return () => { ignore = true; window.clearInterval(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRooms.map((room) => room.key).join('|')]);
+
+  // "New posts" badges: posts created since the user last opened each room.
+  // Rooms never opened have no baseline, so they show no badge until visited.
+  useEffect(() => {
+    const keys = activeRooms.map((room) => room.key);
+    if (!keys.length) return undefined;
+    let ignore = false;
+    const fetchCounts = () => {
+      keys.forEach((key) => {
+        const since = readPostsSeenAt(key);
+        if (!since) return;
+        getRoomNewPostCount(key, since)
+          .then((result) => { if (!ignore) setNewPostCounts((current) => ({ ...current, [key]: Number(result?.count || 0) })); })
+          .catch(() => {});
+      });
+    };
+    fetchCounts();
+    const timer = window.setInterval(fetchCounts, 60000);
     return () => { ignore = true; window.clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRooms.map((room) => room.key).join('|')]);
@@ -180,7 +208,7 @@ export default function RoomsPage() {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-5 w-5"><path d="M15 18l-6-6 6-6" /></svg>
           </button>
           <h1 className="text-lg font-black text-white">Rooms</h1>
-          <span className="ml-auto"><ClaimPrizeButton /></span>
+          <span className="ml-auto flex items-center gap-2"><ClaimPrizeButton /><ViewMyWinButton /></span>
         </div>
 
         <header className="flex flex-col items-center text-center">
@@ -266,6 +294,12 @@ export default function RoomsPage() {
               </span>
               <h2 className="mt-3 text-2xl font-black tracking-tight text-white">{room.label}</h2>
               <p className="mt-2 max-w-[26ch] text-xs leading-5 text-slate-400">Funniest post with the most likes at the end of the week wins the cash prize</p>
+              {newPostCounts[room.key] > 0 ? (
+                <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--ochi-accent)]/30 bg-[var(--ochi-accent)]/10 px-3 py-1 text-[11px] font-bold text-[var(--ochi-accent-light)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--ochi-accent-light)]" aria-hidden="true" />
+                  {newPostCounts[room.key]} new {newPostCounts[room.key] === 1 ? 'post' : 'posts'}
+                </span>
+              ) : null}
             </div>
           ))}
         </section>
@@ -291,7 +325,7 @@ export default function RoomsPage() {
               {data.history.map((round) => (
                 <li key={round.id || round.startAt} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
                   <span className="text-slate-400">{new Date(round.startAt).toLocaleDateString()} – {new Date(round.endAt).toLocaleDateString()}</span>
-                  {round.winner ? <span className="font-bold text-white"><UserLink userId={round.winner.creatorId} className="transition hover:text-[var(--ochi-accent-light)]">{round.winner.name}</UserLink> · {round.winner.likes} likes · ${round.prizeAmount} {round.prizeCurrency} ({round.payoutStatus === 'paid' ? 'paid' : round.payoutStatus === 'processing' ? 'transfer processing' : round.payoutStatus === 'failed' ? 'manual payout required' : 'payout pending'})</span> : <span className="text-slate-500">No eligible posts</span>}
+                  {round.winner ? <span className="font-bold text-white"><UserLink userId={round.winner.creatorId} className="transition hover:text-[var(--ochi-accent-light)]">{round.winner.name}</UserLink> · {round.winner.likes} likes · ${round.prizeAmount} {round.prizeCurrency}</span> : <span className="text-slate-500">No eligible posts</span>}
                 </li>
               ))}
             </ul>

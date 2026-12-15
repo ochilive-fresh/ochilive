@@ -5,9 +5,12 @@ import { getStoredSession } from '../utils/session';
 import { WINNER_POPUP_NOTE } from '../config/winnerPopup';
 import ClaimPrizeSheet from './claims/ClaimPrizeSheet';
 
+const SHOW_WIN_EVENT = 'ochi:show-my-win';
 const seenKey = (id) => `ochi_win_seen_${id}`;
-const isLocallySeen = (id) => { try { return Boolean(window.localStorage.getItem(seenKey(id))); } catch { return false; } };
-const markLocallySeen = (id) => { try { window.localStorage.setItem(seenKey(id), '1'); } catch { /* ignore */ } };
+const isLocallySeen = (id) => { try { return Boolean(window.sessionStorage.getItem(seenKey(id))); } catch { return false; } };
+const markLocallySeen = (id) => { try { window.sessionStorage.setItem(seenKey(id), '1'); } catch { /* ignore */ } };
+
+const devLog = (...args) => { if (import.meta.env?.DEV) console.debug('[WinnerPopup]', ...args); };
 
 const formatWeek = (start, end) => {
   const options = { month: 'short', day: 'numeric' };
@@ -57,16 +60,44 @@ export default function WinnerPopup() {
   const [copied, setCopied] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
   const dialogRef = useRef(null);
+  const queueRef = useRef([]);
+  const currentRef = useRef(null);
   const session = getStoredSession();
 
-  const fetchWins = useCallback(async () => {
-    if (!session.token) return;
+  useEffect(() => { queueRef.current = queue; }, [queue]);
+  useEffect(() => { currentRef.current = current; }, [current]);
+
+  const fetchWins = useCallback(async ({ manual = false } = {}) => {
+    if (!session.token) { devLog('not shown: no session token'); return; }
+    let wins;
     try {
-      const wins = await getMyWins();
-      const fresh = wins.filter((w) => !isLocallySeen(w.id));
-      if (fresh.length) setQueue((q) => [...q, ...fresh.filter((w) => !q.some((x) => x.id === w.id) && w.id !== current?.id)]);
-    } catch { /* skip silently, retry next open */ }
-  }, [session.token, current?.id]);
+      wins = await getMyWins();
+    } catch (error) {
+      devLog(`not shown: /winners/mine failed with status ${error?.response?.status ?? 'network'}`, error?.response?.data || error?.message);
+      return;
+    }
+    if (!Array.isArray(wins) || !wins.length) { devLog('not shown: no wins returned for this user'); return; }
+
+    const queued = new Set(queueRef.current.map((w) => w.id));
+    const candidates = manual
+      ? wins // "View my win" reopens any in-window win, claimed or not
+      : wins.filter((w) => w.claimable !== false && !isLocallySeen(w.id));
+
+    if (!manual && !candidates.length) {
+      const reasons = wins.map((w) => (
+        w.disqualified ? `${w.id}:disqualified`
+          : w.claim?.status === 'pending' || w.claim?.status === 'paid' ? `${w.id}:claimed(${w.claim.status})`
+            : isLocallySeen(w.id) ? `${w.id}:dismissed-this-session`
+              : `${w.id}:not-claimable`
+      ));
+      devLog(`not shown: ${reasons.join(', ')}`);
+      return;
+    }
+    const fresh = candidates.filter((w) => !queued.has(w.id) && w.id !== currentRef.current?.id);
+    if (!fresh.length) { devLog(manual ? 'manual open: already showing' : 'not shown: all wins already queued/seen'); return; }
+    devLog(`${manual ? 'manual open' : 'auto show'}: ${fresh.map((w) => w.id).join(', ')}`);
+    setQueue((q) => [...q, ...fresh]);
+  }, [session.token]);
 
   // Wait for the terms gate to clear, then fetch once per mount + on visibility return.
   useEffect(() => {
@@ -84,7 +115,18 @@ export default function WinnerPopup() {
     const onVisible = () => { if (!document.hidden) fetchWins(); };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('pageshow', onVisible);
-    return () => { ignore = true; document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pageshow', onVisible); };
+    const onShowWin = () => fetchWins({ manual: true });
+    window.addEventListener(SHOW_WIN_EVENT, onShowWin);
+    // Fresh sign-in while the app is already mounted.
+    const onSession = () => fetchWins();
+    window.addEventListener('ochi:session-changed', onSession);
+    return () => {
+      ignore = true;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+      window.removeEventListener(SHOW_WIN_EVENT, onShowWin);
+      window.removeEventListener('ochi:session-changed', onSession);
+    };
   }, [session.token, fetchWins]);
 
   useEffect(() => {
@@ -93,7 +135,7 @@ export default function WinnerPopup() {
 
   const markSeen = useCallback((win) => {
     markLocallySeen(win.id);
-    celebrateWin(win.id).catch(() => { /* retried implicitly via local cache + next fetch */ });
+    celebrateWin(win.id).catch(() => { /* column kept for history; popup gating is sessionStorage + claim status */ });
   }, []);
 
   const close = useCallback((win, action) => {
@@ -150,6 +192,8 @@ export default function WinnerPopup() {
   if (!current) return null;
   const win = current;
   const postUrl = win.postMediaUrl || win.postThumbnailUrl || '';
+  const claimStatus = win.claim?.status || '';
+  const canClaim = win.claimable !== false && win.prizeClaimAllowed !== false && !win.disqualified && claimStatus !== 'pending' && claimStatus !== 'paid';
 
   return (
     <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" role="presentation">
@@ -169,11 +213,19 @@ export default function WinnerPopup() {
           <span className="text-[64px] leading-none" style={{ animation: 'winner-bounce 1.6s ease-in-out infinite' }} aria-hidden="true">🏆</span>
           <h2 id="winner-popup-title" className="mt-3 text-[40px] font-black leading-none tracking-tight text-white">YOU WON!</h2>
           <p className="mt-2 text-[15px] font-semibold text-slate-300">You won this week&rsquo;s {win.roomLabel} contest</p>
+          <p className="mt-1 text-xs text-slate-500">{formatWeek(win.weekStart, win.weekEnd)}</p>
 
-          <div className="mt-5">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500">Cash prize</p>
-            <p className="text-[44px] font-black leading-none" style={{ color: '#22c55e' }}>${Number(win.prizeAmount || 0).toFixed(Number.isInteger(win.prizeAmount) ? 0 : 2)}</p>
-          </div>
+          {win.disqualified ? (
+            <div className="mt-5 w-full rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3">
+              <p className="text-sm font-bold text-red-200">This win was disqualified</p>
+              {win.disqualifiedReason ? <p className="mt-1 text-xs leading-5 text-red-200/80">{win.disqualifiedReason}</p> : null}
+            </div>
+          ) : (
+            <div className="mt-5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500">Cash prize</p>
+              <p className="text-[44px] font-black leading-none" style={{ color: '#22c55e' }}>${Number(win.prizeAmount || 0).toFixed(Number.isInteger(win.prizeAmount) ? 0 : 2)}</p>
+            </div>
+          )}
 
           <button
             type="button"
@@ -194,7 +246,6 @@ export default function WinnerPopup() {
                   {win.postText ? <p className="line-clamp-2 text-sm font-semibold leading-5 text-slate-100">{win.postText}</p> : null}
                   <p className="mt-1.5 flex items-center gap-2 text-xs font-semibold text-slate-400">
                     <span aria-hidden="true">♥</span> {Number(win.likesCount || 0).toLocaleString()} likes
-                    <span className="text-slate-600">·</span> {formatWeek(win.weekStart, win.weekEnd)}
                   </p>
                 </div>
               </>
@@ -205,20 +256,26 @@ export default function WinnerPopup() {
         </div>
 
         <div className="space-y-2.5 border-t border-white/[0.07] px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          {!win.postDeleted ? (
+          {!win.postDeleted && !win.disqualified ? (
             <button type="button" onClick={() => close(win, 'post')} className="h-[52px] w-full rounded-full bg-[var(--ochi-accent-strong)] text-[15px] font-bold text-[var(--ochi-on-accent)] transition hover:brightness-110">
               View my winning post
             </button>
           ) : null}
-          <button type="button" onClick={() => setClaimOpen(true)} className="h-[52px] w-full rounded-full border border-[var(--ochi-accent)]/40 bg-[var(--ochi-accent)]/10 text-[15px] font-bold text-[var(--ochi-accent-light)] transition hover:bg-[var(--ochi-accent)]/20">
-            Claim prize
-          </button>
+          {canClaim ? (
+            <button type="button" onClick={() => setClaimOpen(true)} className="h-[52px] w-full rounded-full border border-[#22c55e]/50 bg-[#22c55e]/15 text-[15px] font-bold text-[#4ade80] transition hover:bg-[#22c55e]/25">
+              Claim prize
+            </button>
+          ) : claimStatus === 'pending' ? (
+            <p className="flex h-[52px] w-full items-center justify-center rounded-full border border-white/10 text-[15px] font-bold text-slate-300">Claim submitted — we will pay you soon</p>
+          ) : claimStatus === 'paid' ? (
+            <p className="flex h-[52px] w-full items-center justify-center rounded-full border border-emerald-400/20 bg-emerald-400/10 text-[15px] font-bold text-emerald-200">Prize paid</p>
+          ) : null}
           <button type="button" onClick={() => share(win)} className="h-[52px] w-full rounded-full border border-white/15 text-[15px] font-bold text-slate-200 transition hover:bg-white/[0.06]">
             {copied ? 'Link copied' : 'Share my win'}
           </button>
         </div>
       </div>
-      <ClaimPrizeSheet open={claimOpen} onClose={() => setClaimOpen(false)} preferredWinnerId={win.id} />
+      <ClaimPrizeSheet open={claimOpen} onClose={() => { setClaimOpen(false); fetchWins({ manual: true }); }} preferredWinnerId={win.id} />
       <style>{`
         @keyframes winner-pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
         @keyframes winner-bounce { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
@@ -227,3 +284,7 @@ export default function WinnerPopup() {
     </div>
   );
 }
+
+export const showMyWins = () => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SHOW_WIN_EVENT));
+};

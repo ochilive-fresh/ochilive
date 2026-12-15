@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getClaimAvailability, getClaimConfig, submitPrizeClaim } from '../../api/claimApi';
 import { CLAIM_CURRENCIES, USD_METHOD_LABELS } from '../../config/prizeClaims';
 
@@ -12,19 +12,44 @@ const formatWeek = (start, end) => {
 
 const maskAccount = (last4) => (last4 ? `••••${last4}` : '••••');
 
+const NAME_PATTERN = /^[\p{L} ''.-]{3,80}$/u;
+
+// Mirrors backend normalizeNgPhone: accepts 0803…, +234803…, 234803…, 10-digit.
+const normalizePhone = (value) => {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.startsWith('234') && digits.length === 13) digits = `0${digits.slice(3)}`;
+  else if (digits.length === 10) digits = `0${digits}`;
+  return /^0\d{10}$/.test(digits) ? digits : '';
+};
+
+const normalizeDigits = (value) => String(value || '').replace(/\D/g, '');
+
+// Typed bank text auto-selects: exact case-insensitive match, or the single
+// bank containing the query (e.g. "gtbank" → "Guaranty Trust Bank (GTBank)").
+const resolveBank = (banks, query) => {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return '';
+  const exact = banks.find((b) => b.toLowerCase() === q);
+  if (exact) return exact;
+  const partial = banks.filter((b) => b.toLowerCase().includes(q));
+  return partial.length === 1 ? partial[0] : '';
+};
+
 const inputClass = 'w-full rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-white/25 focus:outline-none';
 const labelClass = 'mb-1.5 block text-xs font-semibold text-slate-300';
+const errorClass = 'mt-1 block text-xs text-red-300';
 
-function Field({ label, children }) {
+function Field({ label, error, fieldRef, children }) {
   return (
-    <label className="block">
+    <label ref={fieldRef} className="block">
       <span className={labelClass}>{label}</span>
       {children}
+      {error ? <span className={errorClass} role="alert">{error}</span> : null}
     </label>
   );
 }
 
-function BankPicker({ banks, value, onChange }) {
+function BankPicker({ banks, value, onChange, fieldRef }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const filtered = useMemo(() => {
@@ -33,16 +58,21 @@ function BankPicker({ banks, value, onChange }) {
     return banks.filter((bank) => bank.toLowerCase().includes(q));
   }, [banks, query]);
   return (
-    <div className="relative">
+    <div ref={fieldRef} className="relative">
       <input
         type="text"
-        value={open ? query : (value || '')}
-        onFocus={() => { setOpen(true); setQuery(''); }}
-        onChange={(event) => { setQuery(event.target.value); onChange(''); }}
+        value={open ? query : (value || query)}
+        onFocus={() => { setOpen(true); setQuery(value || ''); }}
+        onChange={(event) => {
+          const text = event.target.value;
+          setQuery(text);
+          onChange(resolveBank(banks, text));
+        }}
         onBlur={() => window.setTimeout(() => setOpen(false), 150)}
         placeholder="Search Nigerian banks…"
         className={inputClass}
         autoComplete="off"
+        data-field="bank"
       />
       {open ? (
         <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-56 overflow-y-auto rounded-xl border border-white/10 bg-[#15161a] shadow-2xl">
@@ -51,7 +81,7 @@ function BankPicker({ banks, value, onChange }) {
             <li key={bank}>
               <button
                 type="button"
-                onMouseDown={(event) => { event.preventDefault(); onChange(bank); setOpen(false); setQuery(''); }}
+                onMouseDown={(event) => { event.preventDefault(); onChange(bank); setQuery(''); setOpen(false); }}
                 className="block w-full px-4 py-2.5 text-left text-sm text-slate-200 transition hover:bg-white/[0.06]"
               >
                 {bank}
@@ -78,6 +108,11 @@ export default function ClaimPrizeSheet({ open, onClose, preferredWinnerId = '' 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [claim, setClaim] = useState(null);
+  const [attempted, setAttempted] = useState(false);
+  const [touched, setTouched] = useState({});
+  const [serverErrors, setServerErrors] = useState({});
+  const fieldRefs = useRef({});
+  const fieldRef = useCallback((key) => (el) => { fieldRefs.current[key] = el; }, []);
 
   const claimableWins = useMemo(() => wins.filter((w) => w.claimable), [wins]);
   const selectedWin = wins.find((w) => w.id === selectedWinId) || null;
@@ -94,6 +129,9 @@ export default function ClaimPrizeSheet({ open, onClose, preferredWinnerId = '' 
     setSubmitting(false);
     setSubmitError('');
     setClaim(null);
+    setAttempted(false);
+    setTouched({});
+    setServerErrors({});
   }, []);
 
   useEffect(() => {
@@ -128,70 +166,115 @@ export default function ClaimPrizeSheet({ open, onClose, preferredWinnerId = '' 
     return () => { ignore = true; };
   }, [open, preferredWinnerId, reset]);
 
-  const setDetail = (key, value) => setDetails((current) => ({ ...current, [key]: value }));
+  const setDetail = (key, value) => {
+    setServerErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+    setDetails((current) => ({ ...current, [key]: value }));
+  };
 
-  const ngnPreview = useMemo(() => {
-    if (!selectedWin || !config?.ngnRate) return null;
-    return Math.round(Number(selectedWin.prizeAmount || 0) * config.ngnRate);
-  }, [selectedWin, config]);
+  // Safari/Chrome autofill can skip onChange; animationstart catches it.
+  const handleAutofill = (event) => {
+    const key = event.target?.dataset?.field;
+    if (key && event.target.value !== undefined) setDetail(key, event.target.value);
+  };
 
-  const detailsValid = useMemo(() => {
-    if (!selectedWin || !currency || !method) return false;
+  // Inline errors appear once a field has been blurred or Review was tapped.
+  const errFor = (key) => ((attempted || touched[key]) ? (serverErrors[key] || fieldErrors[key]) : serverErrors[key] || '');
+
+  const markTouched = (event) => {
+    const key = event.target?.dataset?.field;
+    if (key) setTouched((current) => (current[key] ? current : { ...current, [key]: true }));
+  };
+
+  // NGN has a single payout method; the UI never sets `method` for it.
+  const effectiveMethod = currency === 'NGN' ? 'ngn_bank' : method;
+
+  // Field-level validation — same rules the server enforces, with normalized
+  // phone/account/name so nothing valid client-side is rejected on submit.
+  const fieldErrors = useMemo(() => {
+    const errors = {};
+    if (!selectedWin || !currency || !effectiveMethod) return errors;
+    const d = details || {};
     if (currency === 'NGN') {
-      return method === 'ngn_bank'
-        && String(details.accountHolderName || '').trim().length >= 2
-        && Boolean(details.bank)
-        && /^\d{10}$/.test(String(details.accountNumber || ''))
-        && String(details.phone || '').replace(/\D/g, '').length >= 7
-        && details.confirmed === true;
+      if (effectiveMethod !== 'ngn_bank') { errors.method = 'Unsupported payout method.'; return errors; }
+      if (!NAME_PATTERN.test(String(d.accountHolderName || '').trim())) errors.accountHolderName = 'Enter the account holder name (letters, spaces, hyphens, apostrophes or periods, 3–80 characters).';
+      if (!d.bank) errors.bank = 'Choose your bank from the list.';
+      if (!/^\d{10}$/.test(normalizeDigits(d.accountNumber))) errors.accountNumber = 'Account number must be exactly 10 digits.';
+      if (!normalizePhone(d.phone)) errors.phone = 'Enter a valid phone number (e.g. 0803 000 0000, +234 803 000 0000).';
+    } else if (effectiveMethod === 'usd_bank') {
+      if (String(d.accountHolderName || '').trim().length < 2) errors.accountHolderName = 'Enter the account holder name.';
+      if (String(d.bankName || '').trim().length < 2) errors.bankName = 'Enter the bank name.';
+      if (!/^[A-Za-z0-9]{5,34}$/.test(String(d.accountNumberOrIban || ''))) errors.accountNumberOrIban = 'Enter a valid account number or IBAN.';
+      if (!/^([A-Za-z0-9]{8}|[A-Za-z0-9]{11})$/.test(String(d.swiftBic || '').toUpperCase())) errors.swiftBic = 'Enter a valid SWIFT/BIC code (8 or 11 characters).';
+      if (String(d.country || '').trim().length < 2) errors.country = 'Enter the country.';
+    } else if (effectiveMethod === 'usd_email') {
+      const email = String(d.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Enter a valid email address.';
+      else if (email !== String(d.emailConfirm || '').trim().toLowerCase()) errors.emailConfirm = 'Email addresses do not match.';
+    } else if (effectiveMethod === 'usd_crypto') {
+      if (!d.provider) errors.provider = 'Choose where your crypto wallet is held.';
+      if (!d.asset) errors.asset = 'Choose a crypto asset.';
+      if (!d.network) errors.network = 'Choose a network.';
+      if (!/^[A-Za-z0-9]{20,128}$/.test(String(d.walletAddress || '').trim())) errors.walletAddress = 'Enter a valid wallet address (letters and numbers only, 20–128 characters).';
+    } else {
+      errors.method = 'Choose a payout method.';
     }
-    if (method === 'usd_bank') {
-      return String(details.accountHolderName || '').trim().length >= 2
-        && String(details.bankName || '').trim().length >= 2
-        && /^[A-Za-z0-9]{5,34}$/.test(String(details.accountNumberOrIban || ''))
-        && /^([A-Za-z0-9]{8}|[A-Za-z0-9]{11})$/.test(String(details.swiftBic || '').toUpperCase())
-        && String(details.country || '').trim().length >= 2
-        && details.confirmed === true;
-    }
-    if (method === 'usd_email') {
-      const email = String(details.email || '').trim().toLowerCase();
-      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-        && email === String(details.emailConfirm || '').trim().toLowerCase()
-        && details.confirmed === true;
-    }
-    if (method === 'usd_crypto') {
-      return Boolean(details.provider)
-        && Boolean(details.asset)
-        && Boolean(details.network)
-        && /^[A-Za-z0-9]{20,128}$/.test(String(details.walletAddress || ''))
-        && details.confirmed === true;
-    }
-    return false;
-  }, [selectedWin, currency, method, details]);
+    if (d.confirmed !== true) errors.confirmed = 'Please confirm your details are correct and belong to you.';
+    return errors;
+  }, [selectedWin, currency, effectiveMethod, details]);
+
+  const detailsValid = Object.keys(fieldErrors).length === 0;
+
+  const FIELD_ORDER = {
+    ngn_bank: ['accountHolderName', 'bank', 'accountNumber', 'phone', 'confirmed'],
+    usd_bank: ['accountHolderName', 'bankName', 'accountNumberOrIban', 'swiftBic', 'country', 'confirmed'],
+    usd_email: ['email', 'emailConfirm', 'confirmed'],
+    usd_crypto: ['provider', 'asset', 'network', 'walletAddress', 'confirmed'],
+  };
+
+  const goToDetails = () => {
+    if (detailsValid) { setStep('review'); return; }
+    setAttempted(true);
+    const order = FIELD_ORDER[effectiveMethod] || [];
+    const firstKey = order.find((key) => fieldErrors[key]) || Object.keys(fieldErrors)[0];
+    const el = fieldRefs.current[firstKey];
+    el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(() => el?.querySelector?.('input, select, textarea, button')?.focus?.({ preventScroll: true }), 250);
+  };
 
   const reviewAccount = useMemo(() => {
     if (!detailsValid) return '';
     if (currency === 'NGN') return maskAccount(details.accountNumber);
-    if (method === 'usd_bank') return maskAccount(details.accountNumberOrIban);
-    if (method === 'usd_email') return maskAccount(details.email);
-    if (method === 'usd_crypto') return maskAccount(details.walletAddress);
+    if (effectiveMethod === 'usd_bank') return maskAccount(details.accountNumberOrIban);
+    if (effectiveMethod === 'usd_email') return maskAccount(details.email);
+    if (effectiveMethod === 'usd_crypto') return maskAccount(details.walletAddress);
     return '';
-  }, [detailsValid, currency, method, details]);
+  }, [detailsValid, currency, effectiveMethod, details]);
 
   const submit = async () => {
     if (!selectedWin || submitting) return;
+    if (!detailsValid) { setAttempted(true); setStep('details'); return; }
     setSubmitting(true);
     setSubmitError('');
     try {
       const result = await submitPrizeClaim({
         winnerId: selectedWin.id,
         currency,
-        method,
+        method: effectiveMethod,
         details,
       });
       setClaim(result?.claim || null);
       setStep('success');
     } catch (error) {
+      const fields = error?.response?.data?.fields;
+      if (fields && Object.keys(fields).length) {
+        setServerErrors(fields);
+        setAttempted(true);
+      }
       setSubmitError(error?.response?.data?.message || 'Couldn’t submit, tap to retry.');
     } finally {
       setSubmitting(false);
@@ -286,20 +369,10 @@ export default function ClaimPrizeSheet({ open, onClose, preferredWinnerId = '' 
                       className={`rounded-2xl border p-4 text-left transition ${active ? 'border-[var(--ochi-accent)] bg-[var(--ochi-accent)]/10' : 'border-white/[0.1] bg-white/[0.03] hover:border-white/25'}`}
                     >
                       <p className="text-sm font-bold text-white">{option.label}</p>
-                      {option.key === 'NGN' ? (
-                        <>
-                          <p className="mt-1 text-lg font-black text-white">{ngnPreview != null ? `₦${ngnPreview.toLocaleString()}` : '—'}</p>
-                          <p className="mt-1 text-[11px] leading-4 text-slate-400">
-                            {selectedWin ? `${formatUsd(selectedWin.prizeAmount)} is about ₦${(ngnPreview || 0).toLocaleString()}` : ''}
-                          </p>
-                          <p className="text-[11px] leading-4 text-slate-500">Rate is fixed when you submit your claim.</p>
-                        </>
-                      ) : (
-                        <>
-                          <p className="mt-1 text-lg font-black text-white">{formatUsd(selectedWin?.prizeAmount)}</p>
-                          <p className="mt-1 text-[11px] leading-4 text-slate-500">Paid to your USD account or wallet.</p>
-                        </>
-                      )}
+                      <p className="mt-1 text-lg font-black text-white">{formatUsd(selectedWin?.prizeAmount)}</p>
+                      <p className="mt-1 text-[11px] leading-4 text-slate-500">
+                        {option.key === 'NGN' ? 'Paid to your Nigerian bank account.' : 'Paid to your USD account or wallet.'}
+                      </p>
                     </button>
                   );
                 })}
@@ -308,14 +381,19 @@ export default function ClaimPrizeSheet({ open, onClose, preferredWinnerId = '' 
           ) : null}
 
           {step === 'details' && selectedWin && currency ? (
-            <div className="space-y-4">
+            <div className="space-y-4" onAnimationStart={handleAutofill} onBlur={markTouched}>
+              {attempted && !detailsValid ? (
+                <p role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
+                  {fieldErrors[Object.keys(fieldErrors)[0]] || 'Please fix the highlighted fields.'}
+                </p>
+              ) : null}
               {currency === 'USD' ? (
                 <div className="flex gap-1 rounded-xl border border-white/[0.07] bg-white/[0.03] p-1">
                   {(config?.usdMethods || []).map((option) => (
                     <button
                       key={option.key}
                       type="button"
-                      onClick={() => { setMethod(option.key); setDetails(emptyDetails); }}
+                      onClick={() => { setMethod(option.key); setDetails(emptyDetails); setAttempted(false); }}
                       className={`flex-1 rounded-lg px-2 py-2 text-center text-xs font-semibold transition ${method === option.key ? 'bg-white/[0.12] text-white' : 'text-slate-400 hover:text-slate-200'}`}
                     >
                       {USD_METHOD_LABELS[option.key] || option.label}
@@ -326,38 +404,38 @@ export default function ClaimPrizeSheet({ open, onClose, preferredWinnerId = '' 
 
               {currency === 'NGN' ? (
                 <>
-                  <Field label="Account holder name">
-                    <input className={inputClass} value={details.accountHolderName || ''} onChange={(e) => setDetail('accountHolderName', e.target.value)} placeholder="Name on the bank account" autoComplete="name" />
+                  <Field label="Account holder name" error={errFor('accountHolderName')} fieldRef={fieldRef('accountHolderName')}>
+                    <input className={inputClass} value={details.accountHolderName || ''} onChange={(e) => setDetail('accountHolderName', e.target.value)} placeholder="Name on the bank account" autoComplete="name" data-field="accountHolderName" />
                   </Field>
-                  <Field label="Bank">
-                    <BankPicker banks={config?.ngnBanks || []} value={details.bank || ''} onChange={(bank) => setDetail('bank', bank)} />
+                  <Field label="Bank" error={errFor('bank')} fieldRef={fieldRef('bank')}>
+                    <BankPicker banks={config?.ngnBanks || []} value={details.bank || ''} onChange={(bank) => setDetail('bank', bank)} fieldRef={fieldRef('bankInput')} />
                   </Field>
-                  <Field label="Account number (10 digits)">
-                    <input className={inputClass} inputMode="numeric" maxLength={10} value={details.accountNumber || ''} onChange={(e) => setDetail('accountNumber', e.target.value.replace(/\D/g, ''))} placeholder="0123456789" autoComplete="off" />
+                  <Field label="Account number (10 digits)" error={errFor('accountNumber')} fieldRef={fieldRef('accountNumber')}>
+                    <input className={inputClass} inputMode="numeric" maxLength={10} value={details.accountNumber || ''} onChange={(e) => setDetail('accountNumber', normalizeDigits(e.target.value))} placeholder="0123456789" autoComplete="off" data-field="accountNumber" />
                   </Field>
-                  <Field label="Phone number">
-                    <input className={inputClass} inputMode="tel" value={details.phone || ''} onChange={(e) => setDetail('phone', e.target.value)} placeholder="0803 000 0000" autoComplete="tel" />
+                  <Field label="Phone number" error={errFor('phone')} fieldRef={fieldRef('phone')}>
+                    <input className={inputClass} inputMode="tel" value={details.phone || ''} onChange={(e) => setDetail('phone', e.target.value)} placeholder="0803 000 0000" autoComplete="tel" data-field="phone" />
                   </Field>
                 </>
               ) : null}
 
               {currency === 'USD' && method === 'usd_bank' ? (
                 <>
-                  <Field label="Account holder name">
-                    <input className={inputClass} value={details.accountHolderName || ''} onChange={(e) => setDetail('accountHolderName', e.target.value)} placeholder="Name on the account" autoComplete="name" />
+                  <Field label="Account holder name" error={errFor('accountHolderName')} fieldRef={fieldRef('accountHolderName')}>
+                    <input className={inputClass} value={details.accountHolderName || ''} onChange={(e) => setDetail('accountHolderName', e.target.value)} placeholder="Name on the account" autoComplete="name" data-field="accountHolderName" />
                   </Field>
-                  <Field label="Bank name">
-                    <input className={inputClass} value={details.bankName || ''} onChange={(e) => setDetail('bankName', e.target.value)} placeholder="e.g. Chase, Revolut, Barclays" autoComplete="off" />
+                  <Field label="Bank name" error={errFor('bankName')} fieldRef={fieldRef('bankName')}>
+                    <input className={inputClass} value={details.bankName || ''} onChange={(e) => setDetail('bankName', e.target.value)} placeholder="e.g. Chase, Revolut, Barclays" autoComplete="off" data-field="bankName" />
                   </Field>
-                  <Field label="Account number or IBAN">
-                    <input className={inputClass} value={details.accountNumberOrIban || ''} onChange={(e) => setDetail('accountNumberOrIban', e.target.value)} placeholder="Account number or IBAN" autoComplete="off" />
+                  <Field label="Account number or IBAN" error={errFor('accountNumberOrIban')} fieldRef={fieldRef('accountNumberOrIban')}>
+                    <input className={inputClass} value={details.accountNumberOrIban || ''} onChange={(e) => setDetail('accountNumberOrIban', e.target.value)} placeholder="Account number or IBAN" autoComplete="off" data-field="accountNumberOrIban" />
                   </Field>
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="SWIFT / BIC">
-                      <input className={inputClass} value={details.swiftBic || ''} onChange={(e) => setDetail('swiftBic', e.target.value.toUpperCase())} placeholder="CHASUS33" autoComplete="off" />
+                    <Field label="SWIFT / BIC" error={errFor('swiftBic')} fieldRef={fieldRef('swiftBic')}>
+                      <input className={inputClass} value={details.swiftBic || ''} onChange={(e) => setDetail('swiftBic', e.target.value.toUpperCase())} placeholder="CHASUS33" autoComplete="off" data-field="swiftBic" />
                     </Field>
-                    <Field label="Country">
-                      <input className={inputClass} value={details.country || ''} onChange={(e) => setDetail('country', e.target.value)} placeholder="United States" autoComplete="country-name" />
+                    <Field label="Country" error={errFor('country')} fieldRef={fieldRef('country')}>
+                      <input className={inputClass} value={details.country || ''} onChange={(e) => setDetail('country', e.target.value)} placeholder="United States" autoComplete="country-name" data-field="country" />
                     </Field>
                   </div>
                 </>
@@ -365,50 +443,53 @@ export default function ClaimPrizeSheet({ open, onClose, preferredWinnerId = '' 
 
               {currency === 'USD' && method === 'usd_email' ? (
                 <>
-                  <Field label="Wise or PayPal email">
-                    <input className={inputClass} type="email" value={details.email || ''} onChange={(e) => setDetail('email', e.target.value)} placeholder="you@example.com" autoComplete="email" />
+                  <Field label="Wise or PayPal email" error={errFor('email')} fieldRef={fieldRef('email')}>
+                    <input className={inputClass} type="email" value={details.email || ''} onChange={(e) => setDetail('email', e.target.value)} placeholder="you@example.com" autoComplete="email" data-field="email" />
                   </Field>
-                  <Field label="Confirm email">
-                    <input className={inputClass} type="email" value={details.emailConfirm || ''} onChange={(e) => setDetail('emailConfirm', e.target.value)} placeholder="you@example.com" autoComplete="email" />
+                  <Field label="Confirm email" error={errFor('emailConfirm')} fieldRef={fieldRef('emailConfirm')}>
+                    <input className={inputClass} type="email" value={details.emailConfirm || ''} onChange={(e) => setDetail('emailConfirm', e.target.value)} placeholder="you@example.com" autoComplete="email" data-field="emailConfirm" />
                   </Field>
                 </>
               ) : null}
 
               {currency === 'USD' && method === 'usd_crypto' ? (
                 <>
-                  <Field label="Wallet / exchange">
-                    <select className={inputClass} value={details.provider || ''} onChange={(e) => setDetail('provider', e.target.value)}>
+                  <Field label="Wallet / exchange" error={errFor('provider')} fieldRef={fieldRef('provider')}>
+                    <select className={inputClass} value={details.provider || ''} onChange={(e) => setDetail('provider', e.target.value)} data-field="provider">
                       <option value="">Choose…</option>
                       {(config?.cryptoProviders || []).map((provider) => <option key={provider} value={provider}>{provider}</option>)}
                     </select>
                   </Field>
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Asset">
-                      <select className={inputClass} value={details.asset || ''} onChange={(e) => setDetail('asset', e.target.value)}>
+                    <Field label="Asset" error={errFor('asset')} fieldRef={fieldRef('asset')}>
+                      <select className={inputClass} value={details.asset || ''} onChange={(e) => setDetail('asset', e.target.value)} data-field="asset">
                         <option value="">Choose…</option>
                         {(config?.cryptoAssets || []).map((asset) => <option key={asset} value={asset}>{asset}</option>)}
                       </select>
                     </Field>
-                    <Field label="Network">
-                      <select className={inputClass} value={details.network || ''} onChange={(e) => setDetail('network', e.target.value)}>
+                    <Field label="Network" error={errFor('network')} fieldRef={fieldRef('network')}>
+                      <select className={inputClass} value={details.network || ''} onChange={(e) => setDetail('network', e.target.value)} data-field="network">
                         <option value="">Choose…</option>
                         {(config?.cryptoNetworks || []).map((network) => <option key={network} value={network}>{network}</option>)}
                       </select>
                     </Field>
                   </div>
-                  <Field label="Wallet address">
-                    <input className={inputClass} value={details.walletAddress || ''} onChange={(e) => setDetail('walletAddress', e.target.value.trim())} placeholder="Paste your wallet address" autoComplete="off" spellCheck={false} />
+                  <Field label="Wallet address" error={errFor('walletAddress')} fieldRef={fieldRef('walletAddress')}>
+                    <input className={inputClass} value={details.walletAddress || ''} onChange={(e) => setDetail('walletAddress', e.target.value)} placeholder="Paste your wallet address" autoComplete="off" spellCheck={false} data-field="walletAddress" />
                   </Field>
                   <Field label="Account ID / email (optional)">
-                    <input className={inputClass} value={details.accountId || ''} onChange={(e) => setDetail('accountId', e.target.value)} placeholder="For exchange internal transfers" autoComplete="off" />
+                    <input className={inputClass} value={details.accountId || ''} onChange={(e) => setDetail('accountId', e.target.value)} placeholder="For exchange internal transfers" autoComplete="off" data-field="accountId" />
                   </Field>
                 </>
               ) : null}
 
-              <label className="flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
-                <input type="checkbox" checked={details.confirmed === true} onChange={(e) => setDetail('confirmed', e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--ochi-accent)]" />
-                <span className="text-xs leading-5 text-slate-300">I confirm these details are correct and belong to me.</span>
-              </label>
+              <div ref={fieldRef('confirmed')}>
+                <label className="flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
+                  <input type="checkbox" checked={details.confirmed === true} onChange={(e) => setDetail('confirmed', e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--ochi-accent)]" data-field="confirmed" />
+                  <span className="text-xs leading-5 text-slate-300">I confirm these details are correct and belong to me.</span>
+                </label>
+                {errFor('confirmed') ? <span className={errorClass} role="alert">{errFor('confirmed')}</span> : null}
+              </div>
               <p className="text-[11px] leading-4 text-slate-500">
                 Never share your password. We only use these details to pay your prize.{' '}
                 <a href="/privacy" target="_blank" rel="noreferrer" className="text-[var(--ochi-accent-light)] underline">Privacy Policy</a>
@@ -425,7 +506,7 @@ export default function ClaimPrizeSheet({ open, onClose, preferredWinnerId = '' 
               <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Payout</p>
                 <p className="mt-1 text-sm font-semibold text-white">
-                  {currency === 'NGN' ? `₦${(ngnPreview || 0).toLocaleString()} NGN` : formatUsd(selectedWin.prizeAmount)} · {currency === 'NGN' ? 'Naira (NGN)' : 'US Dollar (USD)'}
+                  {formatUsd(selectedWin.prizeAmount)} · {currency === 'NGN' ? 'Naira bank transfer (NGN)' : 'US Dollar (USD)'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   {currency === 'NGN' ? 'Bank transfer (NGN)' : (USD_METHOD_LABELS[method] || method)} · account {reviewAccount}
@@ -456,10 +537,10 @@ export default function ClaimPrizeSheet({ open, onClose, preferredWinnerId = '' 
             <button type="button" onClick={onClose} className="h-12 w-full rounded-full border border-white/15 text-sm font-bold text-slate-200 transition hover:bg-white/[0.06]">Cancel</button>
           ) : null}
           {step === 'details' ? (
-            <button type="button" onClick={() => setStep('review')} disabled={!detailsValid} className="h-12 w-full rounded-full bg-[var(--ochi-accent)] text-sm font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)] disabled:opacity-40">Review</button>
+            <button type="button" onClick={goToDetails} className="h-12 w-full rounded-full bg-[var(--ochi-accent)] text-sm font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)] active:scale-[0.99]">Review</button>
           ) : null}
           {step === 'review' ? (
-            <button type="button" onClick={submit} disabled={submitting || !detailsValid} className="h-12 w-full rounded-full bg-[var(--ochi-accent)] text-sm font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)] disabled:opacity-40">
+            <button type="button" onClick={submit} disabled={submitting} className="h-12 w-full rounded-full bg-[var(--ochi-accent)] text-sm font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)] active:scale-[0.99] disabled:opacity-60">
               {submitting ? 'Submitting…' : 'Submit claim'}
             </button>
           ) : null}

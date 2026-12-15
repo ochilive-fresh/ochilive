@@ -213,8 +213,13 @@ export const adjustAdminRoomPostLikes = async (postId, { mode, amount }) => {
   return data;
 };
 
-export const setAdminRoomPostHidden = async (postId, hidden) => {
-  const { data } = await api.post(`/admin/community-rooms/posts/${encodeURIComponent(postId)}/visibility`, { hidden });
+export const setAdminRoomPostHidden = async (postId, hidden, options = {}) => {
+  const { data } = await api.post(`/admin/community-rooms/posts/${encodeURIComponent(postId)}/visibility`, { hidden, ...options });
+  return data;
+};
+
+export const getAdminRoomPostWinningWin = async (postId) => {
+  const { data } = await api.get(`/admin/community-rooms/posts/${encodeURIComponent(postId)}/winning-win`);
   return data;
 };
 
@@ -223,7 +228,7 @@ export const setAdminRoomPostPinned = async (postId, pinned) => {
   return data;
 };
 
-export const deleteAdminRoomPost = async (postId) => {
-  const { data } = await api.delete(`/admin/community-rooms/posts/${encodeURIComponent(postId)}`);
+export const deleteAdminRoomPost = async (postId, options = {}) => {
+  const { data } = await api.delete(`/admin/community-rooms/posts/${encodeURIComponent(postId)}`, { data: options });
   return data;
 };

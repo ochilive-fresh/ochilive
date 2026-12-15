@@ -16,6 +16,14 @@ export const getStoredSession = () => {
 export const persistSession = (token, user) => {
   if (typeof window === 'undefined') return;
 
+  // A fresh sign-in should re-show the winner celebration: clear per-session
+  // "already dismissed" markers so wins are not suppressed for the new login.
+  try {
+    Object.keys(sessionStorage)
+      .filter((key) => key.startsWith('ochi_win_seen_'))
+      .forEach((key) => sessionStorage.removeItem(key));
+  } catch { /* ignore */ }
+
   if (token) {
     localStorage.setItem('ochi_token', token);
     sessionStorage.setItem('ochi_token', token);
@@ -26,6 +34,10 @@ export const persistSession = (token, user) => {
     localStorage.setItem('ochi_user', payload);
     sessionStorage.setItem('ochi_user', payload);
   }
+
+  // Let always-mounted components (e.g. WinnerPopup) react to a fresh login
+  // without waiting for a route change.
+  try { window.dispatchEvent(new Event('ochi:session-changed')); } catch { /* ignore */ }
 };
 
 export const clearSession = () => {

@@ -3,6 +3,7 @@ import ProfileEditor from './ProfileEditor';
 import StatsBar from './StatsBar';
 import FollowButton from './FollowButton';
 import ClaimPrizeButton from '../claims/ClaimPrizeButton';
+import ViewMyWinButton from '../claims/ViewMyWinButton';
 import { PostActionIcon } from '../PostActionBar';
 
 const ChatIcon = () => (
@@ -54,7 +55,7 @@ function ProfileHeader({ user, stats, relationship, onFollowChange, onStatSelect
       {/* Stats row */}
       {stats ? <StatsBar stats={stats} onSelect={onStatSelect} /> : null}
 
-      {isOwn ? <ClaimPrizeButton className="mt-1" /> : null}
+      {isOwn ? <span className="mt-1 flex items-center gap-2"><ClaimPrizeButton /><ViewMyWinButton /></span> : null}
 
       {/* Bio */}
       {bio ? (

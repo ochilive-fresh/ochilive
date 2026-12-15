@@ -37,12 +37,12 @@ export default function ClaimPrizeButton({ className = '', preferredWinnerId = '
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`relative inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--ochi-accent)] px-4 text-xs font-bold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)] ${className}`}
+        className={`relative inline-flex h-9 items-center gap-1.5 rounded-full bg-[#22c55e] px-4 text-xs font-bold text-black transition hover:brightness-110 ${className}`}
       >
         <TrophyIcon />
         Claim prize
         {claimableCount > 1 ? (
-          <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--ochi-on-accent)] px-1 text-[10px] font-black text-[var(--ochi-accent)] ring-2 ring-black">
+          <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-black px-1 text-[10px] font-black text-[#22c55e] ring-2 ring-black">
             {claimableCount}
           </span>
         ) : null}
