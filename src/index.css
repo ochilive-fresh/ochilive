@@ -609,6 +609,14 @@ textarea {
   text-shadow: none;
 }
 
+/* The "Ochi" badge must stay flat: it shares .topbar-text for font metrics,
+   but the label shadow/glow must never leak onto it. */
+.ochi-logo-badge {
+  text-shadow: none;
+  box-shadow: none;
+  filter: none;
+}
+
 /* Translucent glass top bar (home feed overlay). */
 .topbar-glass {
   background: var(--topbar-glass-bg);

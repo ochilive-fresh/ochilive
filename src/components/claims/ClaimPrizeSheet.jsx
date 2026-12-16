@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getClaimAvailability, getClaimConfig, submitPrizeClaim } from '../../api/claimApi';
-import { CLAIM_CURRENCIES, USD_METHOD_LABELS } from '../../config/prizeClaims';
+import { CLAIM_CURRENCIES, USD_METHOD_LABELS, CLAIM_SUBMITTED_LABEL } from '../../config/prizeClaims';
 
 const ROOM_ICONS = { 'dark-humor': '💀', jokes: '😂' };
 
@@ -289,7 +289,7 @@ export default function ClaimPrizeSheet({ open, onClose, preferredWinnerId = '' 
     currency: 'Choose currency',
     details: 'Payout details',
     review: 'Review & submit',
-    success: 'Claim submitted',
+    success: CLAIM_SUBMITTED_LABEL,
     unavailable: 'No prize to claim',
   }[step];
 
@@ -522,7 +522,7 @@ export default function ClaimPrizeSheet({ open, onClose, preferredWinnerId = '' 
           {step === 'success' ? (
             <div className="py-6 text-center">
               <p className="text-4xl" aria-hidden="true">🎉</p>
-              <h3 className="mt-3 text-lg font-bold text-white">Claim submitted</h3>
+              <h3 className="mt-3 text-lg font-bold text-white">{CLAIM_SUBMITTED_LABEL}</h3>
               <p className="mt-2 text-sm leading-6 text-slate-300">
                 We will pay you within {config?.payoutDays ?? '—'} days.
               </p>

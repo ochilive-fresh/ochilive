@@ -13,6 +13,8 @@ export const USD_METHOD_LABELS = {
   usd_crypto: 'Crypto wallet',
 };
 
+export const CLAIM_SUBMITTED_LABEL = 'Claim submitted';
+
 export const CLAIM_STATUS_LABELS = {
   pending: 'Pending review',
   paid: 'Paid',

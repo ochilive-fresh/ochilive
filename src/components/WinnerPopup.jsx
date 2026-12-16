@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getMyWins, celebrateWin } from '../api/winnerApi';
 import { getStoredSession } from '../utils/session';
 import { WINNER_POPUP_NOTE } from '../config/winnerPopup';
+import { CLAIM_SUBMITTED_LABEL } from '../config/prizeClaims';
 import ClaimPrizeSheet from './claims/ClaimPrizeSheet';
 
 const SHOW_WIN_EVENT = 'ochi:show-my-win';
@@ -210,8 +211,8 @@ export default function WinnerPopup() {
         </button>
 
         <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 pb-4 pt-10 text-center">
-          <h2 id="winner-popup-title" className="text-balance text-[clamp(26px,8vw,36px)] font-black leading-tight tracking-tight text-white">CONGRATULATIONS!</h2>
-          <p className="mt-2 text-[15px] font-semibold text-slate-300">You won this week&rsquo;s {win.roomLabel} contest</p>
+          <h2 id="winner-popup-title" className="whitespace-nowrap text-[clamp(20px,6vw,28px)] font-black leading-tight tracking-tight text-white">CONGRATULATIONS!</h2>
+          <p className="mt-3 text-[15px] font-semibold text-slate-300">You won this week&rsquo;s {win.roomLabel} contest</p>
           <p className="mt-1 text-xs text-slate-500">{formatWeek(win.weekStart, win.weekEnd)}</p>
 
           {win.disqualified ? (
@@ -274,7 +275,7 @@ export default function WinnerPopup() {
           ) : (
             <>
               {claimStatus === 'pending' ? (
-                <p className="flex h-[52px] w-full items-center justify-center rounded-full border border-white/10 text-[15px] font-bold text-slate-300">Claim submitted — we will pay you soon</p>
+                <p className="flex h-[52px] w-full items-center justify-center rounded-full border border-white/10 text-[15px] font-bold text-slate-300">{CLAIM_SUBMITTED_LABEL}</p>
               ) : claimStatus === 'paid' ? (
                 <p className="flex h-[52px] w-full items-center justify-center rounded-full border border-emerald-400/20 bg-emerald-400/10 text-[15px] font-bold text-emerald-200">Prize paid</p>
               ) : claimStatus === 'rejected' ? (
