@@ -4,7 +4,7 @@ const safePause = (el) => {
   try { el.pause(); } catch { /* ignore */ }
 };
 
-export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
+export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMutedChange }) {
   const videosRef = useRef(new Map());
   const postsRef = useRef(new Map());
   const playGuardRef = useRef(new Map());
@@ -13,19 +13,28 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
   const playTimerRef = useRef(null);
   const getMutedRef = useRef(getMuted);
   const onActiveChangeRef = useRef(onActiveChange);
+  const onMutedChangeRef = useRef(onMutedChange);
   getMutedRef.current = getMuted;
   onActiveChangeRef.current = onActiveChange;
+  onMutedChangeRef.current = onMutedChange;
+
+  const applyMuted = (el, muted) => {
+    el.muted = muted;
+    // Keep the content attribute in sync so autoplay-policy checks and any
+    // remount see the same state the user actually hears.
+    try { el.defaultMuted = muted; } catch { /* ignore */ }
+  };
 
   const playElement = useCallback((id) => {
     const el = videosRef.current.get(String(id));
     if (!el) return;
-    el.muted = Boolean(getMutedRef.current?.());
+    applyMuted(el, Boolean(getMutedRef.current?.()));
     el.play().then(() => {
       if (activeIdRef.current !== String(id)) safePause(el);
     }).catch(() => {
       if (activeIdRef.current !== String(id)) return;
       if (!el.muted) {
-        el.muted = true;
+        applyMuted(el, true);
         el.play().catch(() => undefined);
       }
     });
@@ -56,7 +65,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
       if (key === nextId) return;
       safePause(el);
       try { el.currentTime = 0; } catch { /* ignore */ }
-      el.muted = true;
+      applyMuted(el, true);
       el.preload = 'metadata';
     });
     const activeEl = nextId ? videosRef.current.get(nextId) : null;
@@ -77,24 +86,37 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
     const guard = playGuardRef.current.get(key);
     if (guard) {
       const old = videosRef.current.get(key);
-      if (old && old !== el) old.removeEventListener('play', guard.fn);
+      if (old && old !== el) {
+        old.removeEventListener('play', guard.fn);
+        old.removeEventListener('volumechange', guard.muteFn);
+      }
     }
     if (!el) {
       const existing = videosRef.current.get(key);
       const g = playGuardRef.current.get(key);
-      if (existing && g) existing.removeEventListener('play', g.fn);
+      if (existing && g) {
+        existing.removeEventListener('play', g.fn);
+        existing.removeEventListener('volumechange', g.muteFn);
+      }
       playGuardRef.current.delete(key);
       videosRef.current.delete(key);
       return;
     }
     videosRef.current.set(key, el);
     el.preload = 'metadata';
-    el.muted = true;
+    applyMuted(el, true);
     const fn = () => {
       if (activeIdRef.current !== key) safePause(el);
     };
-    playGuardRef.current.set(key, { fn });
+    // Report the element's REAL muted state whenever it changes, so the mute
+    // button always reflects what the viewer actually hears — including when
+    // the browser forces muted playback after rejecting unmuted autoplay.
+    const muteFn = () => {
+      if (activeIdRef.current === key) onMutedChangeRef.current?.(key, el.muted);
+    };
+    playGuardRef.current.set(key, { fn, muteFn });
     el.addEventListener('play', fn);
+    el.addEventListener('volumechange', muteFn);
     // Videos mount lazily (active + next post only). If this element belongs to
     // the already-active post, start playback now — setActive ran before mount.
     if (activeIdRef.current === key) playElement(key);
@@ -154,7 +176,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange }) {
   }, [playElement]);
 
   const setAllMuted = useCallback((muted) => {
-    videosRef.current.forEach((el) => { el.muted = muted; });
+    videosRef.current.forEach((el) => { applyMuted(el, muted); });
   }, []);
 
   const togglePlayback = useCallback((id) => {

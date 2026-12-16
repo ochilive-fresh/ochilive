@@ -455,13 +455,16 @@ function HomePage() {
   const tapTimers = useRef(new Map());
   const completedWatchIds = useRef(new Set());
   const feedVideosRef = useRef([]);
-  const feedMutedRef = useRef(false);
+  const feedMutedRef = useRef(true);
   const seenTimers = useRef(new Map());
   const pendingSeenIds = useRef(new Set());
   const seenCacheRef = useRef({ key: '', ids: new Set() });
   const feedTabRef = useRef(activeTab);
   feedTabRef.current = activeTab;
-  const [feedMuted, setFeedMuted] = useState(false);
+  // Actual muted state of the active video — kept in sync via volumechange
+  // events inside useFeedPlayback, so the button always matches reality
+  // (browsers force muted autoplay until the first user tap).
+  const [feedMuted, setFeedMuted] = useState(true);
   const [mediaAspect, setMediaAspect] = useState({});
   const updateMediaAspect = (id, ratio) => {
     const key = String(id);
@@ -763,6 +766,7 @@ function HomePage() {
     scrollRootRef: feedScrollRef,
     getMuted: () => feedMutedRef.current,
     onActiveChange: handlePlaybackActive,
+    onMutedChange: (_id, muted) => setFeedMuted(muted),
   });
   const { pauseAllMedia, resumeActive } = playback;
   const { activeIdRef: playbackActiveIdRef } = playback;
@@ -1365,8 +1369,12 @@ function HomePage() {
             type="button"
             onClick={() => handleSegmentSelect(item.key)}
             aria-current={isActive ? 'page' : undefined}
-            className={`topbar-text relative inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-[10px] px-3 py-1 leading-5 transition-colors duration-150 before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${
-              isActive ? 'bg-[var(--topbar-tab-active)] text-[var(--topbar-tab-active-text)] active:bg-[var(--topbar-tab-active-hover)]' : 'text-[var(--topbar-tab-inactive)] hover:text-white'
+            className={`topbar-text relative inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-[10px] py-1 leading-5 transition-colors duration-150 before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${
+              isActive
+                ? item.key === 'for_you'
+                  ? 'border border-white/[0.08] bg-[color-mix(in_srgb,var(--tab-bg)_22%,transparent)] px-2 text-[var(--topbar-tab-active-text)] active:bg-[color-mix(in_srgb,var(--tab-bg)_32%,transparent)]'
+                  : 'bg-[var(--topbar-tab-active)] px-3 text-[var(--topbar-tab-active-text)] active:bg-[var(--topbar-tab-active-hover)]'
+                : 'px-3 text-[var(--topbar-tab-inactive)] hover:text-white'
             }`}
           >
             {item.label}
