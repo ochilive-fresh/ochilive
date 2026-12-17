@@ -17,6 +17,7 @@ const typeStyles = {
   reshare: 'bg-[var(--ochi-accent-10)] text-[var(--ochi-accent-light)] ring-1 ring-[var(--ochi-accent-20)]',
   'contest-win': 'bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-500/20',
   'prize-claim': 'bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-500/20',
+  announcement: 'bg-[var(--ochi-accent-10)] text-[var(--ochi-accent-light)] ring-1 ring-[var(--ochi-accent-20)]',
 };
 
 const typeLabel = {
@@ -29,6 +30,7 @@ const typeLabel = {
   reshare: 'Reshare',
   'contest-win': 'Winner',
   'prize-claim': 'Prize',
+  announcement: 'Announcement',
 };
 
 const timeAgo = (value) => {
@@ -50,18 +52,22 @@ const normalizeIncoming = (note) => {
       ? 'Contest winner!'
       : note.type === 'prize-claim'
         ? 'Prize claim update'
-        : { like: 'Video liked', comment: 'New comment', save: 'Video saved', follow: 'New follower', 'follow-back': 'Followed back', reshare: 'Post reshared', mention: 'Mentioned in a post' }[note.type] || 'New activity',
+        : note.type === 'announcement'
+          ? 'Comments are now live!'
+          : { like: 'Video liked', comment: 'New comment', save: 'Video saved', follow: 'New follower', 'follow-back': 'Followed back', reshare: 'Post reshared', mention: 'Mentioned in a post' }[note.type] || 'New activity',
     description: note.type === 'contest-win'
       ? (note.comment || 'You won a weekly contest!')
       : note.type === 'prize-claim'
         ? (note.comment || 'Your prize claim was updated.')
-        : note.type === 'comment' ? `${actor} said: “${note.comment || ''}”` : `${actor} ${action}`,
+        : note.type === 'announcement'
+          ? (note.comment || 'Ochi posted an announcement.')
+          : note.type === 'comment' ? `${actor} said: “${note.comment || ''}”` : `${actor} ${action}`,
     unread: true,
   };
 };
 
 const ActionIcon = ({ type }) => {
-  const glyph = { like: '♥', comment: '•••', save: '▣', follow: '+', 'follow-back': '+', reshare: '↗', mention: '@', 'contest-win': '🏆', 'prize-claim': '💰' }[type] || '•';
+  const glyph = { like: '♥', comment: '•••', save: '▣', follow: '+', 'follow-back': '+', reshare: '↗', mention: '@', 'contest-win': '🏆', 'prize-claim': '💰', announcement: '💬' }[type] || '•';
   return <span className="text-[11px] font-bold" aria-hidden="true">{glyph}</span>;
 };
 
@@ -187,6 +193,10 @@ function NotificationsPage() {
       return;
     }
     if (note.type === 'prize-claim') return;
+    if (note.type === 'announcement') {
+      navigate('/home');
+      return;
+    }
     if (note.videoId) {
       const params = new URLSearchParams();
       if (note.type === 'comment') {
@@ -295,10 +305,17 @@ function NotificationsPage() {
                   onClick={() => openNotification(note)}
                   className={`flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-white/[0.04] ${index > 0 ? 'border-t border-white/[0.06]' : ''} ${note.unread ? 'bg-white/[0.03]' : ''}`}
                 >
+                  {note.type === 'announcement' ? (
+                    <span className={`relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold uppercase ${typeStyles[note.type]}`} aria-label="Ochi announcement">
+                      O
+                      {note.unread ? <span className="absolute right-0 top-0 h-3 w-3 rounded-full bg-white ring-2 ring-[var(--ochi-surface)]" /> : null}
+                    </span>
+                  ) : (
                   <UserLink username={note.actorUsername} userId={note.actorId} onNavigate={() => { void markRead(note); }} aria-label={`Open ${note.actor || 'user'}'s profile`} className={`relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold uppercase ${typeStyles[note.type] || 'bg-slate-800 text-slate-200'}`}>
                     {note.actorProfilePictureUrl ? <img src={note.actorProfilePictureUrl} alt="" className="h-full w-full object-cover" /> : (note.actor?.charAt(0)?.toUpperCase() || 'N')}
                     {note.unread ? <span className="absolute right-0 top-0 h-3 w-3 rounded-full bg-white ring-2 ring-[var(--ochi-surface)]" /> : null}
                   </UserLink>
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] leading-5">
                       <strong className="font-bold text-white">{note.actor || 'Someone'}</strong>{' '}

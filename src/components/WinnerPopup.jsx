@@ -190,6 +190,13 @@ export default function WinnerPopup() {
     return () => document.removeEventListener('keydown', onTab);
   }, [current]);
 
+  // Expose visibility so lower-priority pop-ups (announcements) wait their turn.
+  useEffect(() => {
+    if (!current) return undefined;
+    document.body.dataset.winnerPopup = '1';
+    return () => { delete document.body.dataset.winnerPopup; };
+  }, [current]);
+
   if (!current) return null;
   const win = current;
   const postUrl = win.postMediaUrl || win.postThumbnailUrl || '';

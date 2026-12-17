@@ -341,6 +341,26 @@ export const commentRoomPost = async (postId, text) => {
   return data;
 };
 
+export const updateRoomPost = async (postId, text) => {
+  const { data } = await api.patch(`/rooms/posts/${encodeURIComponent(postId)}`, { text });
+  return data;
+};
+
+export const deleteRoomPost = async (postId, { confirmWinning = false } = {}) => {
+  const { data } = await api.delete(`/rooms/posts/${encodeURIComponent(postId)}`, { data: { confirmWinning } });
+  return data;
+};
+
+export const getAnnouncementStatus = async () => {
+  const { data } = await api.get('/announcements/active');
+  return data;
+};
+
+export const markAnnouncementSeen = async (id) => {
+  const { data } = await api.post(`/announcements/${encodeURIComponent(id)}/seen`);
+  return data;
+};
+
 export { getStoredSession, persistSession };
 
 export const uploadAsset = async (payload) => {

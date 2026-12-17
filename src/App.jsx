@@ -1,6 +1,7 @@
 import AppRoutes from './routes/AppRoutes';
 import TermsGate from './components/TermsGate';
 import WinnerPopup from './components/WinnerPopup';
+import AnnouncementPopup from './components/AnnouncementPopup';
 import { ACCENT_THEME } from './config/features';
 
 function App() {
@@ -9,6 +10,7 @@ function App() {
       <AppRoutes />
       <TermsGate />
       <WinnerPopup />
+      <AnnouncementPopup />
     </div>
   );
 }

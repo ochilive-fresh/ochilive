@@ -4,7 +4,8 @@ import DashboardShell from '../components/DashboardShell';
 import RoomComposer from '../components/RoomComposer';
 import RoomBadge from '../components/RoomBadge';
 import RoomWinnerCard from '../components/RoomWinnerCard';
-import { getRoomPosts, getRoomTopPosts, getRoomWinner, getRoomWinnerHistory, createRoomPost, likeRoomPost, commentRoomPost, uploadVideoFile } from '../api/dashboardApi';
+import { getRoomPosts, getRoomTopPosts, getRoomWinner, getRoomWinnerHistory, createRoomPost, likeRoomPost, commentRoomPost, uploadVideoFile, updateRoomPost, deleteRoomPost } from '../api/dashboardApi';
+import RoomPostMenu from '../components/RoomPostMenu';
 import RoomStoryViewer from '../components/RoomStoryViewer';
 import AdCard from '../components/AdCard';
 import RoomInfoButton from '../components/RoomInfoButton';
@@ -28,13 +29,17 @@ export default function RoomPage() {
   const [winnerHistory, setWinnerHistory] = useState([]);
   const [storySlides, setStorySlides] = useState(null);
   const [notice, setNotice] = useState('');
+  const [postMenu, setPostMenu] = useState(null);
+  const [editingPost, setEditingPost] = useState(null);
+  const [deletingPost, setDeletingPost] = useState(null);
   const [seenSignature, setSeenSignature] = useState(() => {
     try { return window.localStorage.getItem(`ochi_room_story_seen_${roomKey}`) || ''; } catch { return ''; }
   });
   const session = getStoredSession();
   const resumeKey = `room-resume:${session.user?.id || 'guest'}:${roomKey}`;
   const restoredRef = useRef(false);
-  const resumeSaveRef = useRef({ id: '', offset: 0 });
+  const resumeSaveRef = useRef({ id: '', offset: 0, idx: -1 });
+  const resumeLog = (...args) => { if (import.meta.env?.DEV) console.debug('[room-resume]', roomKey, ...args); };
   const resumeTimerRef = useRef(null);
   const seenIdsRef = useRef([]);
   const settleRef = useRef({ active: false, el: null, top: 0, timer: 0 });
@@ -123,6 +128,7 @@ export default function RoomPage() {
   useEffect(() => {
     restoredRef.current = false;
     seenIdsRef.current = [];
+    resumeSaveRef.current = { id: '', offset: 0, idx: -1 };
     userScrolledRef.current = false;
     settleRef.current.active = false;
   }, [roomKey]);
@@ -130,9 +136,12 @@ export default function RoomPage() {
   // ---- Scroll position resume (per user + per room) ----
   const flushResume = () => {
     if (resumeTimerRef.current) { window.clearTimeout(resumeTimerRef.current); resumeTimerRef.current = null; }
-    const { id, offset } = resumeSaveRef.current;
+    const { id, offset, idx } = resumeSaveRef.current;
     if (!id) return;
-    try { window.localStorage.setItem(resumeKey, JSON.stringify({ id, offset, ids: seenIdsRef.current.slice(), ts: Date.now() })); } catch { /* storage unavailable */ }
+    try {
+      window.localStorage.setItem(resumeKey, JSON.stringify({ id, offset, idx, ids: seenIdsRef.current.slice(), ts: Date.now() }));
+      resumeLog('saved', { id, offset, idx });
+    } catch { /* storage unavailable */ }
   };
 
   // Track the post covering the vertical middle of the viewport.
@@ -141,8 +150,15 @@ export default function RoomPage() {
     const articles = [...document.querySelectorAll('article[id^="room-post-"]')];
     if (!articles.length || typeof IntersectionObserver === 'undefined') return undefined;
     const observer = new IntersectionObserver((entries) => {
-      const hit = entries.find((entry) => entry.isIntersecting);
-      if (!hit) return;
+      const hits = entries.filter((entry) => entry.isIntersecting);
+      if (!hits.length) return;
+      // The post covering the exact vertical middle of the viewport wins;
+      // fall back to the first intersecting entry when none straddles it.
+      const midY = window.innerHeight / 2;
+      const hit = hits.find((entry) => {
+        const rect = entry.boundingClientRect;
+        return rect.top <= midY && rect.bottom >= midY;
+      }) || hits[0];
       const id = String(hit.target.id || '').replace('room-post-', '');
       if (!id) return;
       const seen = seenIdsRef.current;
@@ -150,7 +166,8 @@ export default function RoomPage() {
         seen.push(id);
         if (seen.length > 20) seen.shift();
       }
-      resumeSaveRef.current = { id, offset: hit.boundingClientRect.top };
+      const order = [...document.querySelectorAll('article[id^="room-post-"]')];
+      resumeSaveRef.current = { id, offset: hit.boundingClientRect.top, idx: order.indexOf(hit.target) };
       if (!resumeTimerRef.current) {
         resumeTimerRef.current = window.setTimeout(flushResume, 500);
       }
@@ -170,36 +187,52 @@ export default function RoomPage() {
   }, [loading, posts.length, roomKey]);
 
   // Restore once, before paint, when there is no direct ?post= link.
-  // Falls back to the nearest post the user had seen, then to the top.
+  // Fallback chain: saved post -> nearest seen post -> same index -> top.
   useLayoutEffect(() => {
     if (restoredRef.current || loading || !posts.length || searchParams.get('post')) return;
     restoredRef.current = true;
     let saved = null;
     try { saved = JSON.parse(window.localStorage.getItem(resumeKey) || 'null'); } catch { saved = null; }
-    if (!saved?.ts || Date.now() - saved.ts > 7 * 24 * 60 * 60 * 1000) return;
+    if (!saved?.ts || Date.now() - saved.ts > 14 * 24 * 60 * 60 * 1000) {
+      resumeLog('restore skipped', { reason: saved?.ts ? 'expired' : 'no-saved-position' });
+      return;
+    }
     const candidates = [saved.id, ...(Array.isArray(saved.ids) ? saved.ids : [])].filter(Boolean);
     const findPost = () => {
       for (const candidate of candidates) {
         const el = document.getElementById(`room-post-${candidate}`);
-        if (el) return { el, primary: candidate === saved.id };
+        if (el) return { el, reason: candidate === saved.id ? 'saved-post' : 'seen-neighbour' };
+      }
+      const idx = Number.isInteger(saved.idx) ? saved.idx : -1;
+      if (idx >= 0) {
+        const el = document.querySelectorAll('article[id^="room-post-"]')[idx];
+        if (el) return { el, reason: 'index-fallback' };
       }
       return null;
     };
     const apply = () => {
       const found = findPost();
       if (!found) return false;
-      const { el, primary } = found;
-      if (primary) {
-        const top = el.getBoundingClientRect().top + window.scrollY - (Number(saved.offset) || 0);
-        window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
-      } else {
-        el.scrollIntoView({ block: 'center', behavior: 'auto' });
-      }
-      settleRef.current = { active: true, el, top: el.getBoundingClientRect().top, timer: window.setTimeout(() => { settleRef.current.active = false; }, 2500) };
+      const { el, reason } = found;
+      const top = el.getBoundingClientRect().top + window.scrollY - (Number(saved.offset) || 0);
+      window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+      settleRef.current = {
+        active: true,
+        el,
+        top: el.getBoundingClientRect().top,
+        startedAt: Date.now(),
+      };
+      resumeLog('restored', { id: saved.id, offset: saved.offset, reason });
       return true;
     };
     if (!apply()) {
-      const raf = requestAnimationFrame(() => { if (!apply()) requestAnimationFrame(apply); });
+      const raf = requestAnimationFrame(() => {
+        if (!apply()) {
+          requestAnimationFrame(() => {
+            if (!apply()) resumeLog('restore failed', { reason: 'post-not-found', id: saved.id });
+          });
+        }
+      });
       return () => cancelAnimationFrame(raf);
     }
     return undefined;
@@ -208,25 +241,37 @@ export default function RoomPage() {
 
   // While the restore is settling, keep the restored post at the same viewport
   // offset as media above it finishes loading (prevents layout-shift drift).
-  // Stops on the first real user scroll or after the settle window.
+  // A ResizeObserver on the document catches late-loading images AND video
+  // metadata resizes; stops on the first real user scroll or after 10s.
   useEffect(() => {
-    const onMediaLoad = (event) => {
+    const correctDrift = () => {
       const settle = settleRef.current;
       if (!settle.active || !settle.el || userScrolledRef.current) return;
-      if (!(event.target instanceof HTMLImageElement) && !(event.target instanceof HTMLVideoElement)) return;
+      if (Date.now() - (settle.startedAt || 0) > 10000) { settle.active = false; return; }
       const drift = settle.el.getBoundingClientRect().top - settle.top;
       if (Math.abs(drift) > 1) window.scrollBy({ top: drift, behavior: 'auto' });
+    };
+    const onMediaLoad = (event) => {
+      if (!(event.target instanceof HTMLImageElement) && !(event.target instanceof HTMLVideoElement)) return;
+      correctDrift();
     };
     const markUserScroll = () => {
       userScrolledRef.current = true;
       settleRef.current.active = false;
     };
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(correctDrift) : null;
+    if (resizeObserver && typeof document !== 'undefined') resizeObserver.observe(document.body);
     document.addEventListener('load', onMediaLoad, true);
+    document.addEventListener('loadedmetadata', onMediaLoad, true);
+    document.addEventListener('loadeddata', onMediaLoad, true);
     window.addEventListener('wheel', markUserScroll, { passive: true });
     window.addEventListener('touchmove', markUserScroll, { passive: true });
     window.addEventListener('keydown', markUserScroll);
     return () => {
+      resizeObserver?.disconnect();
       document.removeEventListener('load', onMediaLoad, true);
+      document.removeEventListener('loadedmetadata', onMediaLoad, true);
+      document.removeEventListener('loadeddata', onMediaLoad, true);
       window.removeEventListener('wheel', markUserScroll);
       window.removeEventListener('touchmove', markUserScroll);
       window.removeEventListener('keydown', markUserScroll);
@@ -266,7 +311,7 @@ export default function RoomPage() {
       : (post.likedBy || []).filter((id) => id !== userId),
   });
 
-  const syncLikedPost = (postId, serverPost) => {
+  const syncRoomPost = (postId, serverPost) => {
     setRoomData((current) => (current ? { ...current, posts: current.posts.map((post) => (post.id === postId ? serverPost : post)) } : current));
     setTopPosts((current) => current.map((post) => (post.id === postId ? serverPost : post)));
   };
@@ -281,13 +326,13 @@ export default function RoomPage() {
     const target = topPosts.find((post) => post.id === postId) || posts.find((post) => post.id === postId);
     const wasLiked = Boolean(target?.likedBy?.includes(userId));
     likePendingRef.current.add(postId);
-    if (target) syncLikedPost(postId, applyLikeToPost(target, !wasLiked, userId));
+    if (target) syncRoomPost(postId, applyLikeToPost(target, !wasLiked, userId));
     try {
       const result = await likeRoomPost(postId);
-      syncLikedPost(postId, result.post);
+      syncRoomPost(postId, result.post);
       return result.post;
     } catch {
-      if (target) syncLikedPost(postId, target);
+      if (target) syncRoomPost(postId, target);
       setError("Couldn't update the like. Tap to retry.");
       return null;
     } finally {
@@ -361,12 +406,12 @@ export default function RoomPage() {
     const target = posts.find((post) => post.id === postId);
     const wasLiked = Boolean(target?.likedBy?.includes(userId));
     likePendingRef.current.add(postId);
-    if (target) syncLikedPost(postId, applyLikeToPost(target, !wasLiked, userId));
+    if (target) syncRoomPost(postId, applyLikeToPost(target, !wasLiked, userId));
     try {
       const result = await likeRoomPost(postId);
-      syncLikedPost(postId, result.post);
+      syncRoomPost(postId, result.post);
     } catch {
-      if (target) syncLikedPost(postId, target);
+      if (target) syncRoomPost(postId, target);
       setError("Couldn't update the like. Tap to retry.");
     } finally {
       likePendingRef.current.delete(postId);
@@ -387,6 +432,80 @@ export default function RoomPage() {
     } catch {
       setError('Unable to add the comment.');
     }
+  };
+
+  // ---- Owner post options (edit / delete) ----
+  const isOwnPost = (post) => Boolean(session.token && session.user?.id && String(post.creatorId) === String(session.user.id));
+
+  const isWinningPost = (post) => Boolean(post) && (
+    winner?.post?.id === post.id || (winnerHistory || []).some((item) => item?.post?.id === post.id)
+  );
+
+  const togglePostMenu = (post, rect) => {
+    setPostMenu((current) => (current?.post?.id === post.id ? null : { post, rect }));
+  };
+
+  const openEditPost = (post) => {
+    setPostMenu(null);
+    setEditingPost({ post, draft: post.text || '', saving: false, error: '' });
+  };
+
+  const openDeletePost = (post) => {
+    setPostMenu(null);
+    setDeletingPost({ post, busy: false, error: '', confirmedWinner: isWinningPost(post) });
+  };
+
+  const savePostEdit = async () => {
+    if (!editingPost || editingPost.saving) return;
+    const draft = editingPost.draft.trim();
+    setEditingPost((current) => ({ ...current, saving: true, error: '' }));
+    try {
+      const { post: updated } = await updateRoomPost(editingPost.post.id, draft);
+      syncRoomPost(updated.id, updated);
+      setEditingPost(null);
+    } catch (requestError) {
+      const data = requestError?.response?.data || {};
+      setEditingPost((current) => ({
+        ...current,
+        saving: false,
+        error: data.code === 'WINNING_POST' ? data.message : "Couldn't save, tap to retry.",
+      }));
+    }
+  };
+
+  const confirmDeletePost = async () => {
+    if (!deletingPost || deletingPost.busy) return;
+    const { post } = deletingPost;
+    const confirmWinning = deletingPost.confirmedWinner || isWinningPost(post);
+    setDeletingPost((current) => ({ ...current, busy: true, error: '' }));
+    try {
+      await deleteRoomPost(post.id, { confirmWinning });
+      setRoomData((current) => (current ? { ...current, posts: current.posts.filter((item) => item.id !== post.id) } : current));
+      setTopPosts((current) => current.filter((item) => item.id !== post.id));
+      setDeletingPost(null);
+    } catch (requestError) {
+      const data = requestError?.response?.data || {};
+      if (requestError?.response?.status === 409 && data.code === 'WINNING_POST') {
+        setDeletingPost((current) => ({ ...current, busy: false, confirmedWinner: true }));
+      } else {
+        setDeletingPost((current) => ({ ...current, busy: false, error: data.message || 'Unable to delete this post.' }));
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!editingPost && !deletingPost) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') { setEditingPost(null); setDeletingPost(null); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [editingPost, deletingPost]);
+
+  const formatPostDate = (value) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   };
 
   return (
@@ -413,7 +532,24 @@ export default function RoomPage() {
                 {post.text ? <p className="whitespace-pre-wrap px-4 py-4 text-[15px] font-semibold leading-6 text-slate-100">{post.text}</p> : null}
                 <div className="flex items-center gap-5 border-t border-white/[0.07] px-4 py-3">
                   <button type="button" onClick={() => toggleLike(post.id)} className={`text-sm font-black ${post.likedBy?.includes(session.user?.id) ? 'text-[#FF3040]' : 'text-slate-300'}`}>♥ <span className="ml-1 text-xs">{post.likes}</span></button>
-                  <button type="button" onClick={() => document.getElementById(`room-comment-${post.id}`)?.focus()} className="text-sm font-black text-slate-300">••• <span className="ml-1 text-xs">{post.comments?.length || 0}</span></button>
+                  {isOwnPost(post) ? (
+                    <button
+                      type="button"
+                      aria-label="Post options"
+                      aria-haspopup="menu"
+                      aria-expanded={postMenu?.post?.id === post.id}
+                      onClick={(event) => { event.stopPropagation(); togglePostMenu(post, event.currentTarget.getBoundingClientRect()); }}
+                      className="relative text-sm font-black text-slate-200 transition hover:text-white before:absolute before:-inset-x-2 before:-inset-y-3 before:content-['']"
+                    >
+                      ••• <span className="ml-1 text-xs">{post.comments?.length || 0}</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="ml-0.5 inline h-3 w-3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                    </button>
+                  ) : (
+                    <span className="text-sm font-black text-slate-300">••• <span className="ml-1 text-xs">{post.comments?.length || 0}</span></span>
+                  )}
+                  <span className="ml-auto text-[11px] font-semibold text-slate-500">
+                    {post.editedAt ? 'Edited · ' : ''}{formatPostDate(post.createdAt)}
+                  </span>
                 </div>
                 {post.comments?.length ? (
                   <div className="space-y-2 border-t border-white/[0.05] px-4 py-3">
@@ -447,6 +583,70 @@ export default function RoomPage() {
           onSubmit={submitPost}
         />
       </div>
+      {postMenu ? (
+        <RoomPostMenu
+          anchor={postMenu.rect}
+          onClose={() => setPostMenu(null)}
+          onEdit={() => openEditPost(postMenu.post)}
+          onDelete={() => openDeletePost(postMenu.post)}
+        />
+      ) : null}
+
+      {editingPost ? (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onClick={() => !editingPost.saving && setEditingPost(null)}>
+          <div className="w-full rounded-t-3xl border-t border-white/[0.08] bg-[var(--ochi-surface)] p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border sm:pb-5" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="Edit post">
+            <h2 className="text-base font-black text-white">Edit post</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Only the text can be changed.</p>
+            <textarea
+              value={editingPost.draft}
+              onChange={(event) => setEditingPost((current) => ({ ...current, draft: event.target.value, error: '' }))}
+              rows={5}
+              autoFocus
+              className="mt-3 w-full resize-y rounded-2xl border border-white/[0.1] bg-black/25 px-4 py-3 text-[15px] font-semibold leading-6 text-slate-100 outline-none placeholder:text-slate-500 focus:border-[var(--ochi-accent-40)]"
+            />
+            {editingPost.error ? <p role="alert" className="mt-2 text-sm font-bold text-[#FF4D5E]">{editingPost.error}</p> : null}
+            <div className="mt-4 flex gap-3">
+              <button type="button" onClick={() => setEditingPost(null)} disabled={editingPost.saving} className="flex-1 rounded-full border border-white/[0.12] py-3 text-sm font-black text-slate-200 transition hover:bg-white/[0.06] disabled:opacity-50">Cancel</button>
+              <button
+                type="button"
+                onClick={savePostEdit}
+                disabled={editingPost.saving || (!editingPost.draft.trim() && !editingPost.post.mediaUrl) || editingPost.draft.trim() === String(editingPost.post.text || '').trim()}
+                className="flex-1 rounded-full bg-[var(--ochi-accent-strong)] py-3 text-sm font-black text-[var(--ochi-on-accent-alt)] transition hover:brightness-110 disabled:opacity-40"
+              >
+                {editingPost.saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {deletingPost ? (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onClick={() => !deletingPost.busy && setDeletingPost(null)}>
+          <div className="w-full rounded-t-3xl border-t border-white/[0.08] bg-[var(--ochi-surface)] p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border sm:pb-5" onClick={(event) => event.stopPropagation()} role="alertdialog" aria-modal="true" aria-label="Delete post">
+            <h2 className="text-base font-black text-white">Delete this post?</h2>
+            <p className="mt-1 text-sm text-slate-400">This can’t be undone.</p>
+            {topPosts.some((item) => item.id === deletingPost.post.id) ? (
+              <p className="mt-2 text-sm font-semibold text-amber-300">This post is in this week’s Top 20. Deleting it removes it from the contest.</p>
+            ) : null}
+            {deletingPost.confirmedWinner || isWinningPost(deletingPost.post) ? (
+              <p className="mt-2 text-sm font-semibold text-amber-300">This post won a contest. Deleting it will not cancel the prize.</p>
+            ) : null}
+            {deletingPost.error ? <p role="alert" className="mt-2 text-sm font-bold text-[#FF4D5E]">{deletingPost.error}</p> : null}
+            <div className="mt-4 flex gap-3">
+              <button type="button" onClick={() => setDeletingPost(null)} disabled={deletingPost.busy} className="flex-1 rounded-full border border-white/[0.12] py-3 text-sm font-black text-slate-200 transition hover:bg-white/[0.06] disabled:opacity-50">Cancel</button>
+              <button
+                type="button"
+                onClick={confirmDeletePost}
+                disabled={deletingPost.busy}
+                className="flex-1 rounded-full bg-[#FF3040] py-3 text-sm font-black text-white transition hover:brightness-110 disabled:opacity-50"
+              >
+                {deletingPost.busy ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {storySlides ? (
         <RoomStoryViewer
           slides={storySlides}
