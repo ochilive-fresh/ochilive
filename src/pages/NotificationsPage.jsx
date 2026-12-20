@@ -152,7 +152,7 @@ function NotificationsPage() {
       .then((data) => { if (!ignore) setMessageUnread(Number(data?.unreadCount || 0)); })
       .catch(() => {});
     refresh();
-    const timer = window.setInterval(refresh, 30000);
+    const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 30000);
     return () => { ignore = true; window.clearInterval(timer); };
   }, []);
 

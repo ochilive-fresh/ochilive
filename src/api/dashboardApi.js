@@ -126,13 +126,45 @@ export const uploadVideoPost = async (payload) => {
   return data;
 };
 
-export const uploadVideoFile = async (form, onUploadProgress) => {
-  const { data } = await videoApi.post('/videos/upload-file', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-    onUploadProgress,
-    timeout: 0,
-  });
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm', 'm4v', '3gp'];
+
+const detectUploadResourceType = (file) => {
+  const mime = String(file?.type || '').split(';')[0].trim().toLowerCase();
+  const ext = String(file?.name || '').split('.').pop()?.toLowerCase() || '';
+  return mime.startsWith('video/') || (!mime && VIDEO_EXTENSIONS.includes(ext)) ? 'video' : 'image';
+};
+
+const postFileToCloudinary = (upload, file, onUploadProgress) => {
+  const form = new FormData();
+  form.append('file', file);
+  Object.entries(upload.params || {}).forEach(([key, value]) => form.append(key, String(value)));
+  return axios.post(upload.uploadUrl, form, { onUploadProgress, timeout: 0 }).then((response) => response.data);
+};
+
+const directCloudinaryUpload = async (file, { folder, resourceType, maxBytes = MAX_UPLOAD_BYTES, onUploadProgress } = {}) => {
+  if (!(file instanceof File)) throw new Error('No file provided.');
+  if (file.size > maxBytes) {
+    const mb = Math.round(maxBytes / (1024 * 1024));
+    throw new Error(`Files must be ${mb} MB or smaller.`);
+  }
+  const type = resourceType || detectUploadResourceType(file);
+  const { data: signData } = await api.post('/uploads/sign', { resourceType: type, folder });
+  const upload = signData?.upload;
+  if (!upload?.uploadUrl) throw new Error('Upload could not be prepared.');
+  const cloudinaryResult = await postFileToCloudinary(upload, file, onUploadProgress);
+  const publicId = cloudinaryResult?.public_id;
+  if (!publicId) throw new Error('Upload did not return a file reference.');
+  const { data } = await api.post('/uploads/finalize', { publicId, resourceType: type });
   return data;
+};
+
+export const uploadVideoFile = async (form, onUploadProgress) => {
+  const file = form instanceof FormData ? form.get('file') : null;
+  const { user } = getStoredSession();
+  const resourceType = file instanceof File ? detectUploadResourceType(file) : 'video';
+  const folder = `ochi-live/${resourceType === 'video' ? 'videos' : 'images'}/${user?.id || 'unknown'}`;
+  return directCloudinaryUpload(file, { folder, resourceType, onUploadProgress });
 };
 
 export const getDiscoverItems = async () => {
@@ -215,9 +247,14 @@ export const markWelcomeSeen = async () => {
 };
 
 export const updateProfilePicture = async (file) => {
-  const form = new FormData();
-  form.append('picture', file);
-  const { data } = await api.post('/profile/me/picture', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  const uploaded = await directCloudinaryUpload(file, {
+    folder: 'ochi-live/profile-pictures',
+    resourceType: 'image',
+    maxBytes: 10 * 1024 * 1024,
+  });
+  const pictureUrl = uploaded?.url;
+  if (!pictureUrl) throw new Error('Upload did not return a file URL.');
+  const { data } = await api.patch('/profile/me', { profilePictureUrl: pictureUrl });
   return data;
 };
 

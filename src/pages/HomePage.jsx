@@ -858,7 +858,7 @@ function HomePage() {
 
   useEffect(() => {
     restorePendingSeenIds();
-    const interval = window.setInterval(flushSeenPosts, 5000);
+    const interval = window.setInterval(() => { if (!document.hidden) flushSeenPosts(); }, 15000);
     const handleVisibility = () => {
       if (document.hidden) flushSeenPosts();
     };

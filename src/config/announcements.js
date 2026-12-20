@@ -7,11 +7,11 @@ export const ACTIVE_ANNOUNCEMENT_ID = 'comments-live-2026-12';
 export const ANNOUNCEMENTS = {
   'comments-live-2026-12': {
     id: 'comments-live-2026-12',
-    title: 'Comments are now live! 💬',
-    body: 'You can now comment on your favorite posts, in the Feed and in the Dark Humor and Jokes rooms. Join the conversation, share your reaction and have fun. We\u2019re sorry for the inconvenience while this was unavailable, and thank you for your patience.',
+    title: 'Comments Are Back! 🎉',
+    body: 'We apologize for the recent technical issue that temporarily affected the comment section. The issue has now been resolved, and commenting is fully operational again.\n\nYou can now get back to sharing your thoughts, joining conversations and engaging with the Ochi community.\n\nThanks for your patience!',
     button: 'Got it',
     secondaryButton: 'Try it now',
-    alertText: 'Comments are now live! You can comment on your favorite posts. Sorry for the inconvenience, and thank you for waiting.',
+    alertText: 'Comments are back! The comment section is fully operational again. Thanks for your patience!',
   },
 };
 

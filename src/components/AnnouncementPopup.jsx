@@ -131,7 +131,7 @@ export default function AnnouncementPopup() {
         </button>
         <div className="flex justify-center"><SpeechBubbleIcon /></div>
         <h2 id="announcement-popup-title" className="mt-3 text-[clamp(20px,5.5vw,26px)] font-black leading-tight tracking-tight text-white">{current.title}</h2>
-        <p className="mt-3 text-[15px] font-medium leading-6 text-slate-300">{current.body}</p>
+        <p className="mt-3 whitespace-pre-line text-[15px] font-medium leading-6 text-slate-300">{current.body}</p>
         <div className="mt-6 flex flex-col gap-2.5">
           <button type="button" onClick={() => dismiss()} className="flex min-h-[48px] w-full items-center justify-center rounded-full bg-[var(--ochi-accent-strong)] text-[15px] font-bold text-[var(--ochi-on-accent-alt)] transition hover:brightness-110">
             {current.button}

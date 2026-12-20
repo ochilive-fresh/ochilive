@@ -167,7 +167,7 @@ export default function DashboardShell({
     };
 
     refreshMessageCount();
-    const timer = window.setInterval(refreshMessageCount, 30000);
+    const timer = window.setInterval(() => { if (!document.hidden) refreshMessageCount(); }, 30000);
 
     return () => {
       ignore = true;

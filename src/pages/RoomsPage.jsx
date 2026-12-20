@@ -97,7 +97,7 @@ export default function RoomsPage() {
       });
     };
     fetchTops();
-    const timer = window.setInterval(fetchTops, 45000);
+    const timer = window.setInterval(() => { if (!document.hidden) fetchTops(); }, 45000);
     return () => { ignore = true; window.clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRooms.map((room) => room.key).join('|')]);
@@ -118,7 +118,7 @@ export default function RoomsPage() {
       });
     };
     fetchCounts();
-    const timer = window.setInterval(fetchCounts, 60000);
+    const timer = window.setInterval(() => { if (!document.hidden) fetchCounts(); }, 60000);
     return () => { ignore = true; window.clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRooms.map((room) => room.key).join('|')]);

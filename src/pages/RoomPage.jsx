@@ -76,7 +76,7 @@ export default function RoomPage() {
       .then((data) => { if (!ignore) setTopPosts(data.top || []); })
       .catch(() => {});
     fetchTop();
-    const timer = setInterval(fetchTop, 45000);
+    const timer = setInterval(() => { if (!document.hidden) fetchTop(); }, 45000);
     return () => { ignore = true; clearInterval(timer); };
   }, [roomKey]);
 
