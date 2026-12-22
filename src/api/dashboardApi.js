@@ -128,43 +128,288 @@ export const uploadVideoPost = async (payload) => {
 
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm', 'm4v', '3gp'];
+const IMAGE_MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' };
+const VIDEO_MIME_BY_EXT = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4v: 'video/x-m4v', '3gp': 'video/3gpp' };
+
+const rawUploadMime = (file) => {
+  const mime = String(file?.type || '').split(';')[0].trim().toLowerCase();
+  return (!mime || mime === 'application/octet-stream' || mime === 'binary/octet-stream') ? '' : mime;
+};
+
+const fileExtension = (file) => String(file?.name || '').split('.').pop()?.toLowerCase() || '';
 
 const detectUploadResourceType = (file) => {
-  const mime = String(file?.type || '').split(';')[0].trim().toLowerCase();
-  const ext = String(file?.name || '').split('.').pop()?.toLowerCase() || '';
+  const mime = rawUploadMime(file);
+  const ext = fileExtension(file);
   return mime.startsWith('video/') || (!mime && VIDEO_EXTENSIONS.includes(ext)) ? 'video' : 'image';
 };
 
-const postFileToCloudinary = (upload, file, onUploadProgress) => {
-  const form = new FormData();
-  form.append('file', file);
-  Object.entries(upload.params || {}).forEach(([key, value]) => form.append(key, String(value)));
-  return axios.post(upload.uploadUrl, form, { onUploadProgress, timeout: 0 }).then((response) => response.data);
+const resolveUploadMime = (file, resourceType) => {
+  const mime = rawUploadMime(file);
+  if (mime) return mime;
+  const ext = fileExtension(file);
+  const byExt = resourceType === 'video' ? VIDEO_MIME_BY_EXT : IMAGE_MIME_BY_EXT;
+  return byExt[ext] || (resourceType === 'video' ? 'video/mp4' : 'image/jpeg');
 };
 
-const directCloudinaryUpload = async (file, { folder, resourceType, maxBytes = MAX_UPLOAD_BYTES, onUploadProgress } = {}) => {
+const putToR2 = async (upload, body, onUploadProgress) => {
+  await axios.put(upload.uploadUrl, body, {
+    headers: { 'Content-Type': upload.contentType },
+    onUploadProgress,
+    timeout: 0,
+    maxBodyLength: Infinity,
+    maxContentLength: Infinity,
+  });
+};
+
+const r2Sign = async (payload) => {
+  const { data } = await api.post('/uploads/r2/sign', payload);
+  const upload = data?.upload;
+  if (!upload?.uploadUrl || !upload?.key) throw new Error('Upload could not be prepared.');
+  return upload;
+};
+
+const COMPRESS_OVER_BYTES = 30 * 1024 * 1024;
+const COMPRESS_MAX_DIM = 1280;
+const COMPRESS_VIDEO_BPS = 2_500_000;
+const COMPRESS_AUDIO_BPS = 128_000;
+
+const waitEvent = (target, eventName, timeoutMs = 20000) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(`Timed out waiting for ${eventName}.`)), timeoutMs);
+  target.addEventListener(eventName, () => { clearTimeout(timer); resolve(); }, { once: true });
+  target.addEventListener('error', () => { clearTimeout(timer); reject(new Error('Media decode failed.')); }, { once: true });
+});
+
+// Re-encodes large videos in-browser to a 720p-class MP4 via canvas +
+// MediaRecorder. Best-effort: returns the original file whenever the browser
+// lacks MP4 MediaRecorder support or any step fails, so uploads never break.
+const compressVideoFile = async (file) => {
+  if (!(file instanceof File) || file.size <= COMPRESS_OVER_BYTES) return file;
+  const mimeType = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4']
+    .find((candidate) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(candidate));
+  if (!mimeType) return file;
+
+  const url = URL.createObjectURL(file);
+  try {
+    const video = document.createElement('video');
+    video.preload = 'auto';
+    video.muted = true;
+    video.playsInline = true;
+    video.src = url;
+    await waitEvent(video, 'loadedmetadata');
+    const duration = video.duration;
+    if (!Number.isFinite(duration) || duration <= 0 || duration > 600) return file;
+
+    const scale = Math.min(1, COMPRESS_MAX_DIM / Math.max(video.videoWidth || 1, video.videoHeight || 1));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(2, Math.round((video.videoWidth || 640) * scale / 2) * 2);
+    canvas.height = Math.max(2, Math.round((video.videoHeight || 360) * scale / 2) * 2);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    const canvasStream = canvas.captureStream(30);
+    const tracks = [...canvasStream.getVideoTracks()];
+
+    // Keep the original audio: decode the file and route it into the recording.
+    // If audio can't be decoded we abort entirely — a silent compressed video
+    // is worse than an uncompressed one with sound.
+    let audioContext = null;
+    let audioSource = null;
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+      audioSource = audioContext.createBufferSource();
+      audioSource.buffer = audioBuffer;
+      const destination = audioContext.createMediaStreamDestination();
+      audioSource.connect(destination);
+      tracks.push(...destination.stream.getAudioTracks());
+    } catch {
+      if (audioContext) { try { await audioContext.close(); } catch { /* noop */ } }
+      URL.revokeObjectURL(url);
+      return file;
+    }
+
+    const stream = new MediaStream(tracks);
+    const recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: COMPRESS_VIDEO_BPS,
+      audioBitsPerSecond: COMPRESS_AUDIO_BPS,
+    });
+    const chunks = [];
+    recorder.ondataavailable = (event) => { if (event.data?.size) chunks.push(event.data); };
+    const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
+
+    const draw = () => {
+      if (video.ended) return;
+      try { ctx.drawImage(video, 0, 0, canvas.width, canvas.height); } catch { /* frame not ready */ }
+      requestAnimationFrame(draw);
+    };
+
+    recorder.start(1000);
+    video.onended = () => {
+      setTimeout(() => { try { if (recorder.state !== 'inactive') recorder.stop(); } catch { /* noop */ } }, 250);
+    };
+    try { audioSource?.start(0); } catch { /* noop */ }
+    video.play().catch(() => { try { recorder.stop(); } catch { /* noop */ } });
+    draw();
+    await stopped;
+
+    const blob = new Blob(chunks, { type: mimeType.split(';')[0] });
+    if (audioContext) { try { await audioContext.close(); } catch { /* noop */ } }
+    URL.revokeObjectURL(url);
+
+    if (!blob.size || blob.size >= file.size * 0.95) return file;
+    const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const baseName = String(file.name || 'video').replace(/\.[a-z0-9]+$/i, '');
+    return new File([blob], `${baseName}.${ext}`, { type: mimeType.split(';')[0] });
+  } catch {
+    try { URL.revokeObjectURL(url); } catch { /* noop */ }
+    return file;
+  }
+};
+
+const probeVideoFile = (file) => new Promise((resolve) => {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.preload = 'metadata';
+  video.muted = true;
+  video.playsInline = true;
+  const done = (value) => { URL.revokeObjectURL(url); resolve(value); };
+  video.onloadedmetadata = () => done({
+    duration: Number.isFinite(video.duration) ? video.duration : null,
+    width: video.videoWidth || null,
+    height: video.videoHeight || null,
+  });
+  video.onerror = () => done({});
+  video.src = url;
+});
+
+const captureVideoThumbnail = (file, atSecond) => new Promise((resolve) => {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.preload = 'auto';
+  video.muted = true;
+  video.playsInline = true;
+  video.crossOrigin = 'anonymous';
+  const done = (value) => { URL.revokeObjectURL(url); resolve(value); };
+  video.onloadeddata = () => {
+    try {
+      video.currentTime = Math.min(Math.max(atSecond || 0.1, 0.05), Math.max(0.05, (video.duration || 1) - 0.05));
+    } catch { done(null); }
+  };
+  video.onseeked = () => {
+    try {
+      const maxW = 720;
+      const scale = video.videoWidth > maxW ? maxW / video.videoWidth : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => done(blob && blob.size > 0 ? blob : null), 'image/jpeg', 0.82);
+    } catch { done(null); }
+  };
+  video.onerror = () => done(null);
+  setTimeout(() => done(null), 15000);
+  video.src = url;
+});
+
+const probeImageFile = (file) => new Promise((resolve) => {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => { URL.revokeObjectURL(url); resolve({ width: img.naturalWidth || null, height: img.naturalHeight || null }); };
+  img.onerror = () => { URL.revokeObjectURL(url); resolve({}); };
+  img.src = url;
+});
+
+const downscaleImageFile = (file, meta) => new Promise((resolve) => {
+  const maxDim = 1600;
+  const w = meta?.width || 0;
+  const h = meta?.height || 0;
+  const needsResize = (w > maxDim || h > maxDim) && w > 0 && h > 0;
+  const needsRecompress = file.size > 3 * 1024 * 1024;
+  if (!needsResize && !needsRecompress) return resolve(file);
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    try {
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || w, img.naturalHeight || h));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round((img.naturalWidth || w) * scale));
+      canvas.height = Math.max(1, Math.round((img.naturalHeight || h) * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      canvas.toBlob((blob) => {
+        if (!blob) return resolve(file);
+        const name = String(file.name || 'image').replace(/\.[a-z0-9]+$/i, '') + (outType === 'image/png' ? '.png' : '.jpg');
+        resolve(new File([blob], name, { type: outType }));
+      }, outType, 0.85);
+    } catch { resolve(file); }
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+  img.src = url;
+});
+
+const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES, onUploadProgress } = {}) => {
   if (!(file instanceof File)) throw new Error('No file provided.');
   if (file.size > maxBytes) {
     const mb = Math.round(maxBytes / (1024 * 1024));
     throw new Error(`Files must be ${mb} MB or smaller.`);
   }
   const type = resourceType || detectUploadResourceType(file);
-  const { data: signData } = await api.post('/uploads/sign', { resourceType: type, folder });
-  const upload = signData?.upload;
-  if (!upload?.uploadUrl) throw new Error('Upload could not be prepared.');
-  const cloudinaryResult = await postFileToCloudinary(upload, file, onUploadProgress);
-  const publicId = cloudinaryResult?.public_id;
-  if (!publicId) throw new Error('Upload did not return a file reference.');
-  const { data } = await api.post('/uploads/finalize', { publicId, resourceType: type });
+  let mime = resolveUploadMime(file, type);
+
+  // Large videos are recompressed in-browser first (best-effort).
+  if (type === 'video') {
+    try { file = await compressVideoFile(file); } catch { /* keep original */ }
+    mime = resolveUploadMime(file, type);
+  }
+
+  // Probe metadata + build a poster frame for videos before touching storage.
+  let meta = {};
+  let thumbBlob = null;
+  try {
+    if (type === 'video') {
+      meta = await probeVideoFile(file);
+      thumbBlob = await captureVideoThumbnail(file, meta.duration ? Math.min(1, meta.duration * 0.1) : 0.5);
+    } else {
+      meta = await probeImageFile(file);
+      file = await downscaleImageFile(file, meta);
+      mime = resolveUploadMime(file, type);
+    }
+  } catch { /* metadata is best-effort */ }
+
+  const mediaUpload = await r2Sign({ kind: 'media', resourceType: type, contentType: mime, fileName: file.name });
+  await putToR2(mediaUpload, file, onUploadProgress);
+
+  let thumbKey;
+  if (thumbBlob) {
+    try {
+      const thumbUpload = await r2Sign({ kind: 'thumb', resourceType: 'image', contentType: 'image/jpeg', fileName: 'thumb.jpg' });
+      const thumbFile = new File([thumbBlob], 'thumb.jpg', { type: 'image/jpeg' });
+      await putToR2(thumbUpload, thumbFile);
+      thumbKey = thumbUpload.key;
+    } catch { /* thumbnail is best-effort */ }
+  }
+
+  const { data } = await api.post('/uploads/r2/finalize', {
+    key: mediaUpload.key,
+    thumbKey,
+    resourceType: type,
+    width: meta.width,
+    height: meta.height,
+    duration: meta.duration,
+  });
   return data;
 };
 
 export const uploadVideoFile = async (form, onUploadProgress) => {
   const file = form instanceof FormData ? form.get('file') : null;
-  const { user } = getStoredSession();
-  const resourceType = file instanceof File ? detectUploadResourceType(file) : 'video';
-  const folder = `ochi-live/${resourceType === 'video' ? 'videos' : 'images'}/${user?.id || 'unknown'}`;
-  return directCloudinaryUpload(file, { folder, resourceType, onUploadProgress });
+  return directR2Upload(file, { onUploadProgress });
 };
 
 export const getDiscoverItems = async () => {
@@ -247,8 +492,7 @@ export const markWelcomeSeen = async () => {
 };
 
 export const updateProfilePicture = async (file) => {
-  const uploaded = await directCloudinaryUpload(file, {
-    folder: 'ochi-live/profile-pictures',
+  const uploaded = await directR2Upload(file, {
     resourceType: 'image',
     maxBytes: 10 * 1024 * 1024,
   });
