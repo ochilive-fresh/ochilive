@@ -4,7 +4,7 @@ import {
   TERMS_VERSION, TERMS_LAST_UPDATED, TERMS_SUMMARY, TERMS_SHORT,
   REQUIRE_SCROLL_TO_ACCEPT,
 } from '../config/terms';
-import { getTermsStatus, acceptTerms } from '../api/termsApi';
+import { getTermsStatus, acceptTerms, describeTermsError } from '../api/termsApi';
 import { getStoredSession, clearSession } from '../utils/session';
 import TermsReader from './TermsReader';
 
@@ -19,7 +19,9 @@ export default function TermsGate() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [declining, setDeclining] = useState(false);
+  const [checkInfo, setCheckInfo] = useState({ attempt: 0, reason: '' });
   const dialogRef = useRef(null);
+  const runCheckRef = useRef(null);
 
   // While the gate is up (checking, required, or error), nothing on the page may play.
   const blocked = authed && state !== 'accepted' && state !== 'idle';
@@ -39,16 +41,69 @@ export default function TermsGate() {
     return () => window.clearInterval(interval);
   }, [blocked]);
 
-  // Check acceptance once per mount when signed in. Guests are never asked.
-  useEffect(() => {
-    if (!authed) { setState('idle'); return undefined; }
-    let ignore = false;
-    setState('checking');
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  const cacheKey = () => `ochi_terms_acceptance:${session.user?.id || ''}:${TERMS_VERSION}`;
+  const readCachedAcceptance = () => {
+    try {
+      const raw = window.localStorage.getItem(cacheKey());
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  };
+  const writeCachedAcceptance = () => {
+    try { window.localStorage.setItem(cacheKey(), JSON.stringify({ acceptedAt: new Date().toISOString() })); } catch { /* storage unavailable */ }
+  };
+
+  // Quiet background re-check after a cached acceptance let the user through.
+  const recheckInBackground = () => {
     getTermsStatus(TERMS_VERSION)
-      .then((data) => { if (!ignore) setState(data?.accepted ? 'accepted' : 'required'); })
-      .catch(() => { if (!ignore) setState('error'); });
-    return () => { ignore = true; };
+      .then((data) => {
+        if (data?.accepted) { writeCachedAcceptance(); return; }
+        setState('required');
+      })
+      .catch(() => { /* still offline — cached acceptance stands until next launch */ });
+  };
+
+  // Check acceptance once per mount when signed in. Guests are never asked.
+  // A sleeping backend can take a while to answer, so retry with backoff and
+  // only show the error after every attempt fails.
+  const runCheck = useCallback(async () => {
+    if (!authed) { setState('idle'); return; }
+    setState('checking');
+    setCheckInfo({ attempt: 0, reason: '' });
+    const backoff = [2000, 4000, 8000, 16000, 32000];
+    let lastError = null;
+    for (let attempt = 0; attempt <= backoff.length; attempt += 1) {
+      if (attempt > 0) {
+        setCheckInfo((info) => ({ ...info, attempt }));
+        await sleep(backoff[attempt - 1]);
+      }
+      try {
+        const data = await getTermsStatus(TERMS_VERSION);
+        if (data?.accepted) { writeCachedAcceptance(); setState('accepted'); return; }
+        setState('required');
+        return;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (readCachedAcceptance()) {
+      setState('accepted');
+      recheckInBackground();
+      return;
+    }
+    setCheckInfo({ attempt: backoff.length + 1, reason: describeTermsError(lastError) });
+    setState('error');
   }, [authed, session.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    runCheckRef.current = runCheck;
+  }, [runCheck]);
+
+  useEffect(() => {
+    runCheckRef.current?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authed, session.user?.id]);
 
   const accept = async () => {
     if (!agreed || saving) return;
@@ -56,6 +111,7 @@ export default function TermsGate() {
     setSaveError('');
     try {
       await acceptTerms(TERMS_VERSION);
+      writeCachedAcceptance();
       setState('accepted');
       window.setTimeout(() => window.dispatchEvent(new Event('ochi-terms-accepted')), 50);
     } catch {
@@ -100,8 +156,9 @@ export default function TermsGate() {
 
   if (state === 'checking') {
     return (
-      <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[var(--ochi-bg)]">
+      <div className="fixed inset-0 z-[80] flex flex-col items-center justify-center gap-3 bg-[var(--ochi-bg)]">
         <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/15 border-t-[var(--ochi-accent)]" aria-label="Checking terms" />
+        {checkInfo.attempt > 0 ? <p className="text-xs text-slate-500">Waking things up…</p> : null}
       </div>
     );
   }
@@ -112,7 +169,8 @@ export default function TermsGate() {
         <div role="alertdialog" aria-modal="true" className="w-full max-w-sm rounded-[24px] border border-white/10 bg-[var(--ochi-surface)] p-6 text-center">
           <h2 className="text-lg font-black text-white">Terms check failed</h2>
           <p className="mt-2 text-sm text-slate-400">We could not verify your agreement status. Check your connection and try again.</p>
-          <button type="button" onClick={() => window.location.reload()} className="mt-5 w-full rounded-full bg-[var(--ochi-accent-strong)] py-3 text-sm font-bold text-[var(--ochi-on-accent)] transition hover:brightness-110">Retry</button>
+          {checkInfo.reason ? <p className="mt-2 text-[11px] text-slate-600">{checkInfo.reason}</p> : null}
+          <button type="button" onClick={() => runCheckRef.current?.()} className="mt-5 w-full rounded-full bg-[var(--ochi-accent-strong)] py-3 text-sm font-bold text-[var(--ochi-on-accent)] transition hover:brightness-110">Retry</button>
         </div>
       </div>
     );
