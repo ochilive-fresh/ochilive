@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
 import io from 'socket.io-client';
+import { SOCKET_URL } from '../config/api';
 
 const readStoredUserId = () => {
   try {
@@ -24,7 +25,7 @@ export const useMessageSocket = (conversationId, callbacks = {}) => {
 
     // Connect if not already connected
     if (!socketRef.current) {
-      socketRef.current = io(import.meta.env.VITE_SOCKET_URL || undefined, {
+      socketRef.current = io(SOCKET_URL, {
         auth: { token },
         reconnection: true,
         reconnectionDelay: 1000,

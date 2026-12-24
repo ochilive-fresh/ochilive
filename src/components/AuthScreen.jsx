@@ -4,13 +4,10 @@ import axios from 'axios';
 import OchiLogo from './OchiLogo';
 import TermsReader from './TermsReader';
 import { persistSession } from '../utils/session';
+import { API_ROOT } from '../config/api';
+import { adaptiveTimeoutMs, withRetry } from '../api/retry';
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
-
-const buildApiUrl = (path) => {
-  const base = API_BASE_URL;
-  return `${base}${base.endsWith('/api') ? '' : '/api'}${path}`;
-};
+const buildApiUrl = (path) => `${API_ROOT}${path}`;
 
 const loginErrorMessage = (error) => {
   const status = error?.response?.status;
@@ -98,7 +95,7 @@ function AuthScreen() {
     setLoading(true);
     setLoginMessage('');
     try {
-      const response = await axios.post(buildApiUrl('/auth/login'), loginForm);
+      const response = await withRetry(() => axios.post(buildApiUrl('/auth/login'), loginForm, { timeout: adaptiveTimeoutMs(15000) }));
       persistSession(response.data.token, response.data.user);
       setLoginMessage(response.data.message);
       navigate(redirectAfterAuth(), { replace: true });
@@ -114,7 +111,7 @@ function AuthScreen() {
     setLoading(true);
     setSignupMessage('');
     try {
-      const response = await axios.post(buildApiUrl('/auth/register'), signupForm);
+      const response = await withRetry(() => axios.post(buildApiUrl('/auth/register'), signupForm, { timeout: adaptiveTimeoutMs(15000) }));
       persistSession(response.data.token, response.data.user);
       navigate(redirectAfterAuth(), { replace: true });
     } catch (error) {
@@ -138,7 +135,11 @@ function AuthScreen() {
     setUsernameStatus({ state: 'checking', message: 'Checking availability...', suggestions: [] });
     const timer = window.setTimeout(async () => {
       try {
-        const response = await axios.get(buildApiUrl('/auth/username-availability'), { params: { username }, signal: controller.signal });
+        const response = await withRetry(() => axios.get(buildApiUrl('/auth/username-availability'), {
+          params: { username },
+          signal: controller.signal,
+          timeout: adaptiveTimeoutMs(15000),
+        }), { retries: 2 });
         const data = response.data;
         setUsernameStatus({
           state: data.available ? 'available' : data.reason === 'reserved' ? 'reserved' : 'taken',
@@ -148,7 +149,7 @@ function AuthScreen() {
       } catch (error) {
         if (error.name !== 'CanceledError' && error.name !== 'AbortError') setUsernameStatus({ state: 'error', message: 'Availability check unavailable. You can still try to continue.', suggestions: [] });
       }
-    }, 400);
+    }, 500);
     return () => {
       window.clearTimeout(timer);
       controller.abort();

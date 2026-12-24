@@ -1,8 +1,7 @@
 import axios from 'axios';
 import { getStoredSession } from '../utils/session';
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
-const API_ROOT = API_BASE_URL.endsWith('/api') ? API_BASE_URL : `${API_BASE_URL}/api`;
+import { API_ROOT } from '../config/api';
 
 const api = axios.create({
   baseURL: API_ROOT,

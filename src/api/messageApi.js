@@ -1,5 +1,5 @@
-const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
-const API_ROOT = API_BASE_URL.endsWith('/api') ? API_BASE_URL : `${API_BASE_URL}/api`;
+import { API_ROOT } from '../config/api';
+
 const API_BASE = `${API_ROOT}/messages`;
 
 const getAuthHeader = () => ({

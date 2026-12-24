@@ -55,10 +55,15 @@ export default function RoomPage() {
 
   useEffect(() => {
     setLoading(true);
-    getRoomPosts(roomKey)
+    const controller = new AbortController();
+    getRoomPosts(roomKey, { signal: controller.signal })
       .then(setRoomData)
-      .catch((requestError) => setError(requestError?.response?.data?.message || 'Unable to load this room.'))
+      .catch((requestError) => {
+        if (requestError?.code === 'ERR_CANCELED') return;
+        setError(requestError?.response?.data?.message || 'Unable to load this room.');
+      })
       .finally(() => setLoading(false));
+    return () => controller.abort();
   }, [roomKey]);
 
   // Stamp "posts seen" while the user is in the room so the Rooms page badge

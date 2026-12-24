@@ -1,19 +1,18 @@
 import axios from 'axios';
 import { getStoredSession, persistSession, clearSession } from '../utils/session';
-
-const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
-const API_ROOT = API_BASE_URL.endsWith('/api') ? API_BASE_URL : `${API_BASE_URL}/api`;
+import { API_ROOT } from '../config/api';
+import { adaptiveTimeoutMs, isRetryableRequestError, markNetworkActivity, sleep, RETRY_DELAYS_MS } from './retry';
 
 const api = axios.create({
   baseURL: API_ROOT,
   headers: { 'Content-Type': 'application/json' },
-  timeout: 30000,
+  timeout: 15000,
 });
 
 const videoApi = axios.create({
   baseURL: API_ROOT,
   headers: { 'Content-Type': 'application/json' },
-  timeout: 30000,
+  timeout: 15000,
 });
 
 const authInterceptor = (config) => {
@@ -29,19 +28,32 @@ const authInterceptor = (config) => {
 api.interceptors.request.use(authInterceptor);
 videoApi.interceptors.request.use(authInterceptor);
 
-const retryOnceOnNetworkError = (instance) => (error) => {
+// First request after a long idle may be waking a sleeping backend — allow
+// up to 60s; everything else gets ~15s before we back off and retry.
+const adaptiveTimeoutInterceptor = (config) => {
+  config.timeout = adaptiveTimeoutMs(config.timeout || 15000);
+  return config;
+};
+
+api.interceptors.request.use(adaptiveTimeoutInterceptor);
+videoApi.interceptors.request.use(adaptiveTimeoutInterceptor);
+
+// Retry failed idempotent requests with backoff (2s, 4s, 8s, 16s).
+const retryWithBackoff = (instance) => async (error) => {
   const config = error?.config;
-  const method = String(config?.method || 'get').toLowerCase();
-  const retryable = !error?.response || error.code === 'ECONNABORTED' || error.code === 'ERR_NETWORK';
-  if (!config || config.__retried || !retryable || (method !== 'get' && method !== 'head')) {
+  if (!config) return Promise.reject(error);
+  const method = String(config.method || 'get').toLowerCase();
+  config.__retryCount = (config.__retryCount || 0) + 1;
+  const maxRetries = RETRY_DELAYS_MS.length;
+  if ((method !== 'get' && method !== 'head') || config.__retryCount > maxRetries || !isRetryableRequestError(error)) {
     return Promise.reject(error);
   }
-  config.__retried = true;
+  await sleep(RETRY_DELAYS_MS[Math.min(config.__retryCount - 1, RETRY_DELAYS_MS.length - 1)]);
   return instance.request(config);
 };
 
-api.interceptors.response.use((response) => response, retryOnceOnNetworkError(api));
-videoApi.interceptors.response.use((response) => response, retryOnceOnNetworkError(videoApi));
+api.interceptors.response.use((response) => { markNetworkActivity(); return response; }, retryWithBackoff(api));
+videoApi.interceptors.response.use((response) => { markNetworkActivity(); return response; }, retryWithBackoff(videoApi));
 
 const handleAuthFailure = (error) => {
   if (error?.response?.status === 401 && error?.response?.data?.code === 'SESSION_ACCOUNT_NOT_FOUND') {
@@ -66,13 +78,16 @@ export const getVideoFeed = async (mode = 'for_you', before) => {
   return data;
 };
 
-export const getVideoFeedPage = async (mode = 'for_you', cursor = null) => {
-  const { data } = await videoApi.get('/videos/', { params: { mode, ...(cursor ? { cursor: JSON.stringify(cursor) } : {}) } });
+export const getVideoFeedPage = async (mode = 'for_you', cursor = null, { limit, signal } = {}) => {
+  const { data } = await videoApi.get('/videos/', {
+    params: { mode, ...(cursor ? { cursor: JSON.stringify(cursor) } : {}), ...(limit ? { limit } : {}) },
+    signal,
+  });
   return data;
 };
 
-export const getVideoById = async (id) => {
-  const { data } = await videoApi.get(`/videos/${encodeURIComponent(id)}`);
+export const getVideoById = async (id, { signal } = {}) => {
+  const { data } = await videoApi.get(`/videos/${encodeURIComponent(id)}`, { signal });
   return data;
 };
 
@@ -557,8 +572,8 @@ export const getActivityFeed = async () => {
   return data;
 };
 
-export const getRooms = async () => {
-  const { data } = await api.get('/rooms');
+export const getRooms = async ({ signal } = {}) => {
+  const { data } = await api.get('/rooms', { signal });
   return data;
 };
 
@@ -582,8 +597,8 @@ export const saveRoomPayoutSettings = async (payload) => {
   return data;
 };
 
-export const getRoomPosts = async (roomKey) => {
-  const { data } = await api.get(`/rooms/${encodeURIComponent(roomKey)}/posts`);
+export const getRoomPosts = async (roomKey, { signal } = {}) => {
+  const { data } = await api.get(`/rooms/${encodeURIComponent(roomKey)}/posts`, { signal });
   return data;
 };
 

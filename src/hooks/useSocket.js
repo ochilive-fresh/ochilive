@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || undefined;
+import { SOCKET_URL } from '../config/api';
 
 function useSocket() {
   const [socket, setSocket] = useState(null);

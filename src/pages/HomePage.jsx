@@ -33,6 +33,7 @@ import { isNetworkAdEnabled } from '../config/adsense';
 import { getServingAds } from '../api/adApi';
 import { FEED_AD_INTERVAL } from '../config/ads';
 import { SHOW_LIVE_TAB } from '../config/features';
+import { isConstrainedConnection } from '../utils/network';
 
 const placeholderImage =
   'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&h=800&fit=crop&q=80';
@@ -42,11 +43,30 @@ const homeTabs = [
   { key: 'for_you', label: 'Feed' },
 ];
 
+// First page is intentionally small so the feed appears quickly on slow
+// connections; scrolling fetches the normal (larger) pages afterwards.
+const FEED_FIRST_PAGE_SIZE = 8;
+
+// Last successfully loaded feed per tab — shown instantly on the next visit
+// while fresh data loads quietly behind it.
+const FEED_CACHE_PREFIX = 'ochi-feed-cache:';
+const readFeedCache = (tab) => {
+  try {
+    const raw = window.localStorage.getItem(`${FEED_CACHE_PREFIX}${tab}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+};
+const writeFeedCache = (tab, items, cursor) => {
+  try {
+    window.localStorage.setItem(`${FEED_CACHE_PREFIX}${tab}`, JSON.stringify({ savedAt: Date.now(), items, cursor }));
+  } catch { /* storage full or unavailable */ }
+};
+
 const getFeedLoadErrorMessage = (error, videoId) => {
   const content = videoId ? 'this post' : 'posts';
   const status = error?.response?.status;
   if (!error?.response || [502, 503, 504].includes(status)) {
-    return "Couldn't reach the server. Please try again.";
+    return "Couldn't reach the server. Slow connection — tap to retry.";
   }
   if (status >= 500) return `Couldn't load ${content} right now. Please try again.`;
   return `Couldn't load ${content}. Please try again.`;
@@ -467,6 +487,7 @@ function HomePage() {
   // events inside useFeedPlayback, so the button always matches reality
   // (browsers force muted autoplay until the first user tap).
   const [feedMuted, setFeedMuted] = useState(true);
+  const [conserveData, setConserveData] = useState(() => isConstrainedConnection());
   const [mediaAspect, setMediaAspect] = useState({});
   const updateMediaAspect = (id, ratio) => {
     const key = String(id);
@@ -625,10 +646,25 @@ function HomePage() {
     setHasMoreFeed(false);
     hasMoreFeedRef.current = false;
     let active = true;
+    const controller = new AbortController();
     const publishedPostId = location.state?.publishedPostId ? String(location.state.publishedPostId) : '';
+
+    // Show the last cached feed instantly while fresh data loads behind it.
+    if (!videoId && activeTab === 'for_you') {
+      const cached = readFeedCache('for_you');
+      if (cached?.items?.length) {
+        setVideos(orderFeedPosts(cached.items));
+        feedCursorRef.current = cached.cursor || null;
+        const cachedMore = Boolean(cached.cursor && (cached.cursor.unseen || cached.cursor.seen || cached.cursor.room));
+        hasMoreFeedRef.current = cachedMore;
+        setHasMoreFeed(cachedMore);
+      }
+    }
+
+    const isFirstPage = !videoId && activeTab === 'for_you';
     const request = videoId
-      ? getVideoById(videoId).then((video) => [video])
-      : getVideoFeedPage(activeTab).then(async (feed) => {
+      ? getVideoById(videoId, { signal: controller.signal }).then((video) => [video])
+      : getVideoFeedPage(activeTab, null, { limit: isFirstPage ? FEED_FIRST_PAGE_SIZE : undefined, signal: controller.signal }).then(async (feed) => {
         const items = Array.isArray(feed) ? feed : (feed?.items || []);
         const nextCursor = Array.isArray(feed) ? null : (feed?.nextCursor || null);
         feedCursorRef.current = nextCursor;
@@ -639,7 +675,7 @@ function HomePage() {
         const existingIndex = items.findIndex((video) => String(video.id) === publishedPostId);
         if (existingIndex >= 0) return [items[existingIndex], ...items.slice(0, existingIndex), ...items.slice(existingIndex + 1)];
         try {
-          const publishedPost = await getVideoById(publishedPostId);
+          const publishedPost = await getVideoById(publishedPostId, { signal: controller.signal });
           return [publishedPost, ...items];
         } catch (requestError) {
           showMessage(requestError?.response?.data?.message || 'Your post was published, but could not be added to For You. You can still find it on your profile.');
@@ -656,6 +692,9 @@ function HomePage() {
         })) : [];
         setVideos(orderFeedPosts(mapped));
         setError('');
+        if (activeTab === 'for_you' && !videoId) {
+          writeFeedCache('for_you', mapped, feedCursorRef.current);
+        }
         if (activeTab === 'for_you' && !videoId && !publishedPostId) {
           try {
             const raw = sessionStorage.getItem('ochi-feed-position') || sessionStorage.getItem('ochi-feed-scroll-restore');
@@ -689,7 +728,7 @@ function HomePage() {
         }
       })
       .catch((requestError) => {
-        if (!active) return;
+        if (!active || requestError?.code === 'ERR_CANCELED') return;
         console.error('[Feed] Failed to load posts', {
           message: requestError?.message,
           status: requestError?.response?.status,
@@ -700,7 +739,7 @@ function HomePage() {
         setError(getFeedLoadErrorMessage(requestError, videoId));
       })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [activeTab, location.state?.publishedPostId, refreshKey, videoId]);
 
   useEffect(() => {
@@ -764,11 +803,21 @@ function HomePage() {
     if (post) startPostTimers(post);
   };
 
+  // Adapt when the connection class changes (e.g. user switches to saver mode).
+  useEffect(() => {
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!conn?.addEventListener) return undefined;
+    const onChange = () => setConserveData(isConstrainedConnection());
+    conn.addEventListener('change', onChange);
+    return () => conn.removeEventListener('change', onChange);
+  }, []);
+
   const playback = useFeedPlayback({
     scrollRootRef: feedScrollRef,
     getMuted: () => feedMutedRef.current,
     onActiveChange: handlePlaybackActive,
     onMutedChange: (_id, muted) => setFeedMuted(muted),
+    conserveData,
   });
   const { pauseAllMedia, resumeActive } = playback;
   const { activeIdRef: playbackActiveIdRef } = playback;
@@ -1519,8 +1568,17 @@ function HomePage() {
       <div className="feed-list -mx-4 sm:mx-0">
       <div key={activeTab}>
       {loading && !videos.length ? (
-        <div className="mt-4 flex min-h-72 items-center justify-center rounded-[28px] border border-white/[0.07] bg-[var(--ochi-surface)]/70">
-          <div className="flex items-center gap-3 text-sm text-slate-400">
+        <div className="mt-4 space-y-4" aria-label="Loading posts">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="feed-post overflow-hidden rounded-[28px] border border-white/[0.07] bg-[var(--ochi-surface)]/70 sm:rounded-[30px]">
+              <div className="aspect-[4/5] w-full animate-pulse bg-white/[0.04] sm:aspect-[3/4]" />
+              <div className="space-y-2 px-4 py-3">
+                <div className="h-3 w-3/4 animate-pulse rounded-full bg-white/[0.06]" />
+                <div className="h-3 w-1/2 animate-pulse rounded-full bg-white/[0.04]" />
+              </div>
+            </div>
+          ))}
+          <div className="flex items-center justify-center gap-3 py-2 text-sm text-slate-400">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-[var(--ochi-accent)]" />
             Finding your next favorite…
           </div>

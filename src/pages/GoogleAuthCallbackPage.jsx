@@ -3,8 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { persistSession } from '../utils/session';
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
-const buildApiUrl = (path) => `${API_BASE_URL}${API_BASE_URL.endsWith('/api') ? '' : '/api'}${path}`;
+import { API_ROOT } from '../config/api';
+
+const buildApiUrl = (path) => `${API_ROOT}${path}`;
 
 function GoogleAuthCallbackPage() {
   const navigate = useNavigate();

@@ -4,13 +4,15 @@ const safePause = (el) => {
   try { el.pause(); } catch { /* ignore */ }
 };
 
-export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMutedChange }) {
+export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMutedChange, conserveData = false }) {
   const videosRef = useRef(new Map());
   const postsRef = useRef(new Map());
   const playGuardRef = useRef(new Map());
   const activeIdRef = useRef(null);
   const observerRef = useRef(null);
   const playTimerRef = useRef(null);
+  const conserveRef = useRef(conserveData);
+  conserveRef.current = conserveData;
   const getMutedRef = useRef(getMuted);
   const onActiveChangeRef = useRef(onActiveChange);
   const onMutedChangeRef = useRef(onMutedChange);
@@ -25,9 +27,11 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     try { el.defaultMuted = muted; } catch { /* ignore */ }
   };
 
-  const playElement = useCallback((id) => {
+  const playElement = useCallback((id, userInitiated = false) => {
     const el = videosRef.current.get(String(id));
     if (!el) return;
+    // On constrained connections never autoplay — the user taps to play.
+    if (conserveRef.current && !userInitiated) return;
     applyMuted(el, Boolean(getMutedRef.current?.()));
     el.play().then(() => {
       if (activeIdRef.current !== String(id)) safePause(el);
@@ -66,10 +70,10 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       safePause(el);
       try { el.currentTime = 0; } catch { /* ignore */ }
       applyMuted(el, true);
-      el.preload = 'metadata';
+      el.preload = conserveRef.current ? 'none' : 'metadata';
     });
     const activeEl = nextId ? videosRef.current.get(nextId) : null;
-    if (activeEl) activeEl.preload = 'auto';
+    if (activeEl) activeEl.preload = conserveRef.current ? 'metadata' : 'auto';
     schedulePlay(nextId);
     onActiveChangeRef.current?.(nextId, prevId);
     if (import.meta.env.DEV) {
@@ -103,7 +107,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       return;
     }
     videosRef.current.set(key, el);
-    el.preload = 'metadata';
+    el.preload = conserveRef.current ? 'none' : 'metadata';
     applyMuted(el, true);
     const fn = () => {
       if (activeIdRef.current !== key) safePause(el);
@@ -185,7 +189,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     if (!el) return;
     if (el.paused) {
       if (activeIdRef.current !== key) setActive(key);
-      else playElement(key);
+      playElement(key, true);
     } else {
       safePause(el);
     }
@@ -196,7 +200,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     const el = videosRef.current.get(key);
     if (!el) return;
     try { el.currentTime = 0; } catch { /* ignore */ }
-    if (activeIdRef.current === key) playElement(key);
+    if (activeIdRef.current === key) playElement(key, true);
   }, [playElement]);
 
   const reload = useCallback((id) => {
@@ -204,8 +208,17 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     const el = videosRef.current.get(key);
     if (!el) return;
     el.load();
-    if (activeIdRef.current === key) playElement(key);
+    if (activeIdRef.current === key) playElement(key, true);
   }, [playElement]);
+
+  // Keep preload hints in sync if the connection class changes mid-session.
+  useEffect(() => {
+    videosRef.current.forEach((el, key) => {
+      el.preload = key === activeIdRef.current
+        ? (conserveData ? 'metadata' : 'auto')
+        : (conserveData ? 'none' : 'metadata');
+    });
+  }, [conserveData]);
 
   const isActive = useCallback((id) => activeIdRef.current === String(id), []);
 

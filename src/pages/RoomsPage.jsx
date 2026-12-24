@@ -13,6 +13,17 @@ import ViewMyWinButton from '../components/claims/ViewMyWinButton';
 import { ROOMS_SUBTITLE } from '../config/rooms';
 
 const PRIZE_COLOR = '#22c55e';
+const ROOMS_CACHE_KEY = 'ochi-rooms-cache';
+const readRoomsCache = () => {
+  try {
+    const raw = window.localStorage.getItem(ROOMS_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+};
+const writeRoomsCache = (data) => {
+  try { window.localStorage.setItem(ROOMS_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data })); } catch { /* ignore */ }
+};
+
 const storySeenKey = (roomKey) => `ochi_room_story_seen_${roomKey}`;
 const postsSeenKey = (roomKey) => `ochi_room_posts_seen_${roomKey}`;
 
@@ -55,7 +66,16 @@ export default function RoomsPage() {
   const session = getStoredSession();
 
   useEffect(() => {
-    getRooms().then(setData).catch((requestError) => setError(requestError?.response?.data?.message || 'Unable to load Ochi Rooms.'));
+    const cached = readRoomsCache();
+    if (cached?.data) setData(cached.data);
+    const controller = new AbortController();
+    getRooms({ signal: controller.signal })
+      .then((result) => { setData(result); writeRoomsCache(result); })
+      .catch((requestError) => {
+        if (requestError?.code === 'ERR_CANCELED') return;
+        setError(requestError?.response?.data?.message || 'Unable to load Ochi Rooms.');
+      });
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
