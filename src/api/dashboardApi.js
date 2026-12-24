@@ -184,7 +184,7 @@ const r2Sign = async (payload) => {
   return upload;
 };
 
-const COMPRESS_OVER_BYTES = 30 * 1024 * 1024;
+const COMPRESS_OVER_BYTES = 15 * 1024 * 1024;
 const COMPRESS_MAX_DIM = 1280;
 const COMPRESS_VIDEO_BPS = 2_500_000;
 const COMPRESS_AUDIO_BPS = 128_000;
@@ -337,6 +337,17 @@ const probeImageFile = (file) => new Promise((resolve) => {
   img.src = url;
 });
 
+let webpSupported = null;
+const supportsWebp = () => {
+  if (webpSupported !== null) return webpSupported;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    webpSupported = canvas.toDataURL('image/webp').startsWith('data:image/webp');
+  } catch { webpSupported = false; }
+  return webpSupported;
+};
+
 const downscaleImageFile = (file, meta) => new Promise((resolve) => {
   const maxDim = 1600;
   const w = meta?.width || 0;
@@ -357,10 +368,13 @@ const downscaleImageFile = (file, meta) => new Promise((resolve) => {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      // Prefer WebP (~30% smaller than JPEG at the same quality) where the
+      // browser supports encoding it; PNG stays PNG only as a fallback.
+      const outType = supportsWebp() ? 'image/webp' : (file.type === 'image/png' ? 'image/png' : 'image/jpeg');
       canvas.toBlob((blob) => {
         if (!blob) return resolve(file);
-        const name = String(file.name || 'image').replace(/\.[a-z0-9]+$/i, '') + (outType === 'image/png' ? '.png' : '.jpg');
+        const ext = outType === 'image/webp' ? 'webp' : outType === 'image/png' ? 'png' : 'jpg';
+        const name = String(file.name || 'image').replace(/\.[a-z0-9]+$/i, '') + '.' + ext;
         resolve(new File([blob], name, { type: outType }));
       }, outType, 0.85);
     } catch { resolve(file); }

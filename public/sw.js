@@ -9,7 +9,8 @@ const CACHE_VERSION = 'v1';
 const PAGES_CACHE = `ochi-pages-${CACHE_VERSION}`;
 const STATIC_CACHE = `ochi-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `ochi-runtime-${CACHE_VERSION}`;
-const KNOWN_CACHES = [PAGES_CACHE, STATIC_CACHE, RUNTIME_CACHE];
+const MEDIA_CACHE = `ochi-media-${CACHE_VERSION}`;
+const KNOWN_CACHES = [PAGES_CACHE, STATIC_CACHE, RUNTIME_CACHE, MEDIA_CACHE];
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -26,7 +27,9 @@ self.addEventListener('activate', (event) => {
 const isApiRequest = (url) =>
   url.pathname.startsWith('/api/') ||
   url.pathname.startsWith('/socket.io') ||
-  url.hostname !== self.location.hostname && !url.hostname.endsWith('.r2.dev');
+  (url.hostname !== self.location.hostname && !url.hostname.endsWith('.r2.dev'));
+
+const isR2MediaRequest = (url) => url.hostname.endsWith('.r2.dev');
 
 // Only cache safe, authenticated-independent content. Anything carrying
 // Authorization or hitting the API is passed straight through.
@@ -84,6 +87,26 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
 
   if (shouldBypass(request, url)) return;
+
+  // R2 media: object keys are immutable (timestamp + random suffix), so images
+  // and thumbnails are safe to cache forever — repeat views cost zero data.
+  // Videos are NOT cached (too large); they stream straight through.
+  if (request.method === 'GET' && isR2MediaRequest(url)) {
+    // Keys always carry a file extension; opaque responses hide content-type.
+    const isImage = /\.(jpe?g|png|webp|gif|avif|heic|heif)$/i.test(url.pathname);
+    if (!isImage) return; // videos and other large media stream through uncached
+    event.respondWith((async () => {
+      const cache = await caches.open(MEDIA_CACHE);
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const response = await fetch(request);
+      if (response.ok || response.type === 'opaque') {
+        cache.put(request, response.clone()).catch(() => {});
+      }
+      return response;
+    })());
+    return;
+  }
 
   // SPA navigations: always try the network first so users get the newest
   // build; fall back to the cached shell when offline.

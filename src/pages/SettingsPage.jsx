@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import { updateProfile } from '../api/dashboardApi';
 import { getTheme, setTheme } from '../utils/theme';
+import { isDataSaverEnabled, setDataSaverEnabled } from '../utils/network';
 
 const sections = [
   {
@@ -69,6 +70,7 @@ const sections = [
     icon: 'sparkles',
     controls: [
       { key: 'themeMode', label: 'Theme', description: 'Dark or light appearance' },
+      { key: 'dataSaver', label: 'Data saver', description: 'Use less mobile data: smaller media, no autoplay, minimal preloading' },
       { key: 'compactMode', label: 'Compact feed', description: 'Reduce vertical spacing in the dashboard', enabled: false },
       { key: 'highContrast', label: 'High contrast', description: 'Improve readability for long sessions', enabled: false },
       { key: 'language', label: 'Language', description: 'English (default)', action: 'Change' },
@@ -192,6 +194,7 @@ function SettingsPage() {
     darkMode: true,
     compactMode: false,
     highContrast: false,
+    dataSaver: isDataSaverEnabled(),
   });
   const [saveMessage, setSaveMessage] = useState('');
   const [editingProfile, setEditingProfile] = useState(false);
@@ -214,7 +217,11 @@ function SettingsPage() {
   );
 
   const handleToggle = (key) => {
-    setSettings((current) => ({ ...current, [key]: !current[key] }));
+    setSettings((current) => {
+      const next = { ...current, [key]: !current[key] };
+      if (key === 'dataSaver') setDataSaverEnabled(next.dataSaver);
+      return next;
+    });
     setSaveMessage('Changes saved locally');
     window.clearTimeout(handleToggle.timeoutId);
     handleToggle.timeoutId = window.setTimeout(() => setSaveMessage(''), 1800);

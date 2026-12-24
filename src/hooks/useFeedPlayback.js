@@ -70,7 +70,9 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       safePause(el);
       try { el.currentTime = 0; } catch { /* ignore */ }
       applyMuted(el, true);
-      el.preload = conserveRef.current ? 'none' : 'metadata';
+      // Mounted-but-inactive videos are the upcoming post — let them buffer
+      // ahead on unconstrained connections so playback starts instantly.
+      el.preload = conserveRef.current ? 'none' : 'auto';
     });
     const activeEl = nextId ? videosRef.current.get(nextId) : null;
     if (activeEl) activeEl.preload = conserveRef.current ? 'metadata' : 'auto';
@@ -107,7 +109,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       return;
     }
     videosRef.current.set(key, el);
-    el.preload = conserveRef.current ? 'none' : 'metadata';
+    el.preload = conserveRef.current ? 'none' : 'auto';
     applyMuted(el, true);
     const fn = () => {
       if (activeIdRef.current !== key) safePause(el);
@@ -216,7 +218,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     videosRef.current.forEach((el, key) => {
       el.preload = key === activeIdRef.current
         ? (conserveData ? 'metadata' : 'auto')
-        : (conserveData ? 'none' : 'metadata');
+        : (conserveData ? 'none' : 'auto');
     });
   }, [conserveData]);
 

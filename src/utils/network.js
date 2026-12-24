@@ -10,6 +10,7 @@ export const getNetworkInfo = () => {
   const downlink = typeof conn.downlink === 'number' ? conn.downlink : null;
   const constrained =
     saveData ||
+    isDataSaverEnabled() ||
     effectiveType === 'slow-2g' ||
     effectiveType === '2g' ||
     (effectiveType === '3g' && downlink !== null && downlink < 1.5);
@@ -17,3 +18,20 @@ export const getNetworkInfo = () => {
 };
 
 export const isConstrainedConnection = () => getNetworkInfo().constrained;
+
+// Manual data-saver override (Settings toggle). Persisted locally and treated
+// exactly like a constrained connection: poster-only media, no autoplay,
+// minimal preloading.
+const DATA_SAVER_KEY = 'ochi-data-saver';
+
+export const isDataSaverEnabled = () => {
+  try { return window.localStorage.getItem(DATA_SAVER_KEY) === '1'; } catch { return false; }
+};
+
+export const setDataSaverEnabled = (enabled) => {
+  try {
+    if (enabled) window.localStorage.setItem(DATA_SAVER_KEY, '1');
+    else window.localStorage.removeItem(DATA_SAVER_KEY);
+  } catch { /* storage unavailable */ }
+  window.dispatchEvent(new CustomEvent('ochi-data-saver-change', { detail: Boolean(enabled) }));
+};

@@ -732,7 +732,8 @@ function HomePage() {
         const more = Boolean(stored.cursor && (stored.cursor.unseen || stored.cursor.seen || stored.cursor.room));
         hasMoreFeedRef.current = more;
         setHasMoreFeed(more);
-        scheduleFeedScrollRestore(stored.activeId, stored.y);
+        // A fresh publish scrolls to the new post instead of the old anchor.
+        if (!publishedPostId) scheduleFeedScrollRestore(stored.activeId, stored.y);
       } else {
         console.debug('[feed-state] no restorable state', { hasState: Boolean(stored), tab: stored?.tab, items: stored?.items?.length });
       }
@@ -767,7 +768,16 @@ function HomePage() {
           ...video,
           liked: typeof video.liked === 'boolean' ? video.liked : likedIds.has(String(video.id)),
         })) : [];
-        setVideos(restoredFeedRef.current ? (current) => mergeFeedCounts(current, mapped) : orderFeedPosts(mapped));
+        setVideos((current) => {
+          const base = restoredFeedRef.current ? mergeFeedCounts(current, mapped) : orderFeedPosts(mapped);
+          // A just-published post always belongs at the very top — the merge
+          // above preserves order (and appends new posts at the end), so move
+          // it explicitly. No-op when it is already first or absent.
+          if (!publishedPostId) return base;
+          const index = base.findIndex((video) => String(video.id) === publishedPostId);
+          if (index <= 0) return base;
+          return [base[index], ...base.slice(0, index), ...base.slice(index + 1)];
+        });
         setError('');
         if (activeTab === 'for_you' && !videoId && !publishedPostId && !restoredFeedRef.current) {
           try {
@@ -878,13 +888,17 @@ function HomePage() {
     if (post) startPostTimers(post);
   };
 
-  // Adapt when the connection class changes (e.g. user switches to saver mode).
+  // Adapt when the connection class changes (e.g. user switches to saver mode)
+  // or the manual data-saver toggle flips.
   useEffect(() => {
     const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    if (!conn?.addEventListener) return undefined;
     const onChange = () => setConserveData(isConstrainedConnection());
-    conn.addEventListener('change', onChange);
-    return () => conn.removeEventListener('change', onChange);
+    conn?.addEventListener?.('change', onChange);
+    window.addEventListener('ochi-data-saver-change', onChange);
+    return () => {
+      conn?.removeEventListener?.('change', onChange);
+      window.removeEventListener('ochi-data-saver-change', onChange);
+    };
   }, []);
 
   const playback = useFeedPlayback({
