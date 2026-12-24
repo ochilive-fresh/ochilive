@@ -187,7 +187,7 @@ const r2Sign = async (payload) => {
 const COMPRESS_OVER_BYTES = 15 * 1024 * 1024;
 const COMPRESS_MAX_DIM = 1280;
 const COMPRESS_VIDEO_BPS = 2_500_000;
-const COMPRESS_AUDIO_BPS = 128_000;
+const COMPRESS_AUDIO_BPS = 96_000;
 
 const waitEvent = (target, eventName, timeoutMs = 20000) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error(`Timed out waiting for ${eventName}.`)), timeoutMs);
@@ -315,13 +315,16 @@ const captureVideoThumbnail = (file, atSecond) => new Promise((resolve) => {
   };
   video.onseeked = () => {
     try {
-      const maxW = 720;
+      // Small poster (~640px WebP ≈ 40-80KB): it is only a loading backdrop —
+      // the video itself covers it as soon as playback starts.
+      const maxW = 640;
       const scale = video.videoWidth > maxW ? maxW / video.videoWidth : 1;
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
       canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
       canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => done(blob && blob.size > 0 ? blob : null), 'image/jpeg', 0.82);
+      const outType = supportsWebp() ? 'image/webp' : 'image/jpeg';
+      canvas.toBlob((blob) => done(blob && blob.size > 0 ? { blob, type: outType } : null), outType, 0.8);
     } catch { done(null); }
   };
   video.onerror = () => done(null);
@@ -440,10 +443,12 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
   }
 
   let thumbKey;
-  if (thumbBlob) {
+  if (thumbBlob?.blob) {
     try {
-      const thumbUpload = await r2Sign({ kind: 'thumb', resourceType: 'image', contentType: 'image/jpeg', fileName: 'thumb.jpg' });
-      const thumbFile = new File([thumbBlob], 'thumb.jpg', { type: 'image/jpeg' });
+      const thumbType = thumbBlob.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+      const thumbName = thumbType === 'image/webp' ? 'thumb.webp' : 'thumb.jpg';
+      const thumbUpload = await r2Sign({ kind: 'thumb', resourceType: 'image', contentType: thumbType, fileName: thumbName });
+      const thumbFile = new File([thumbBlob.blob], thumbName, { type: thumbType });
       await putToR2(thumbUpload, thumbFile);
       thumbKey = thumbUpload.key;
     } catch { /* thumbnail is best-effort */ }
