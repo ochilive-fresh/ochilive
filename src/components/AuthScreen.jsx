@@ -192,13 +192,20 @@ function AuthScreen() {
   );
 
   const termsFooter = (
-    <p className="mt-6 text-center text-xs leading-5 text-slate-500">
-      By continuing, you agree to Ochi&rsquo;s{' '}
-      <button type="button" onClick={() => setReader('terms')} className="font-semibold text-[var(--ochi-accent-light)] transition hover:text-white">terms</button>
-      {' '}and{' '}
-      <button type="button" onClick={() => setReader('privacy')} className="font-semibold text-[var(--ochi-accent-light)] transition hover:text-white">privacy policy</button>
-      .
-    </p>
+    <>
+      <p className="mt-6 text-center text-xs leading-5 text-slate-500">
+        By continuing, you agree to Ochi&rsquo;s{' '}
+        <button type="button" onClick={() => setReader('terms')} className="font-semibold text-[var(--ochi-accent-light)] transition hover:text-white">terms</button>
+        {' '}and{' '}
+        <button type="button" onClick={() => setReader('privacy')} className="font-semibold text-[var(--ochi-accent-light)] transition hover:text-white">privacy policy</button>
+        .
+      </p>
+      <p className="mt-3 text-center text-xs leading-5 text-slate-500">
+        <Link to="/about" className="font-semibold text-[var(--ochi-accent-light)] transition hover:text-white">About</Link>
+        {' · '}
+        <Link to="/contact" className="font-semibold text-[var(--ochi-accent-light)] transition hover:text-white">Contact</Link>
+      </p>
+    </>
   );
 
   if (reader) {

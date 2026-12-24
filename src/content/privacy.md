@@ -217,6 +217,12 @@ Ochi may use cookies, application storage and similar technologies to:
 
 You may be able to control certain cookies through your browser or device settings. Disabling essential technologies may affect some platform features.
 
+## Advertising and Cookies
+
+Ochi displays advertisements to support the platform. Third-party vendors, including Google, may use cookies or similar technologies to serve ads based on your prior visits to this website or other websites.
+
+These vendors may use information about your visits to this and other websites to provide advertisements about goods and services of interest to you. You may opt out of personalized advertising by visiting Google's Ads Settings (https://adssettings.google.com) or by using a browser that supports the DNT (Do Not Track) signal.
+
 ## Children's Privacy
 
 Ochi is not intended for children who are below the minimum age permitted by applicable law or the age requirement displayed during registration.

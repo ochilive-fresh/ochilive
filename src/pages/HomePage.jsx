@@ -28,6 +28,8 @@ import PostActionBar, { PostActionIcon } from '../components/PostActionBar';
 import { getRoomInfo } from '../config/rooms';
 import UserLink from '../components/UserLink';
 import AdCard from '../components/AdCard';
+import NetworkAdSlot from '../components/NetworkAdSlot';
+import { isNetworkAdEnabled } from '../config/adsense';
 import { getServingAds } from '../api/adApi';
 import { FEED_AD_INTERVAL } from '../config/ads';
 import { SHOW_LIVE_TAB } from '../config/features';
@@ -1735,6 +1737,10 @@ function HomePage() {
                       variant="feed"
                       ad={feedAds[feedAdPlan[videoIndex] % feedAds.length]}
                     />
+                  </div>
+                ) : isNetworkAdEnabled('feed') ? (
+                  <div className="feed-post flex items-center justify-center bg-black p-4 sm:p-8" style={{ aspectRatio: '4 / 5' }}>
+                    <NetworkAdSlot placement="feed" className="h-full w-full" />
                   </div>
                 ) : (
                   <div className="feed-post bg-black p-2 sm:p-4" style={{ aspectRatio: '4 / 5' }}>

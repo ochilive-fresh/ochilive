@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import UserLink from './UserLink';
 import AdCard from './AdCard';
+import NetworkAdSlot from './NetworkAdSlot';
+import { isNetworkAdEnabled } from '../config/adsense';
 import { getServingAds } from '../api/adApi';
 import { STORY_AD_INTERVAL, STORY_AD_MAX_SECONDS } from '../config/ads';
 
@@ -67,7 +69,8 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
   const slides = useMemo(() => {
     const base = postSlides;
     const ads = storyAds || [];
-    if (!ads.length || base.length < STORY_AD_INTERVAL + 1) return base;
+    const networkFallback = !ads.length && isNetworkAdEnabled('story');
+    if ((!ads.length && !networkFallback) || base.length < STORY_AD_INTERVAL + 1) return base;
     const items = [];
     let postCount = 0;
     let adSlot = 0;
@@ -75,17 +78,29 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
       postCount += 1;
       items.push(post);
       if (postCount % STORY_AD_INTERVAL === 0 && postCount < base.length) {
-        const ad = ads[adSlot % ads.length];
         adSlot += 1;
-        items.push({
-          __ad: true,
-          id: `story-ad-${ad.id}-${adSlot}`,
-          ad,
-          mediaType: 'video',
-          mediaUrl: ad.mediaUrl,
-          thumbnailUrl: ad.posterUrl || '',
-          text: '',
-        });
+        if (ads.length) {
+          const ad = ads[(adSlot - 1) % ads.length];
+          items.push({
+            __ad: true,
+            id: `story-ad-${ad.id}-${adSlot}`,
+            ad,
+            mediaType: 'video',
+            mediaUrl: ad.mediaUrl,
+            thumbnailUrl: ad.posterUrl || '',
+            text: '',
+          });
+        } else {
+          items.push({
+            __ad: true,
+            __network: true,
+            id: `story-network-ad-${adSlot}`,
+            mediaType: 'network',
+            mediaUrl: '',
+            thumbnailUrl: '',
+            text: '',
+          });
+        }
       }
     });
     return items;
@@ -158,7 +173,7 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
 
   // Auto-advance for text/photo slides; video progress comes from timeupdate
   useEffect(() => {
-    if (!current || paused || current.mediaType === 'video' || isAdSlide) return undefined;
+    if (!current || paused || current.mediaType === 'video' || (isAdSlide && !current.__network)) return undefined;
     const started = Date.now();
     const timer = setInterval(() => {
       const value = Math.min(1, (Date.now() - started) / TEXT_SLIDE_MS);
@@ -271,6 +286,17 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
 
       {/* Header */}
       {isAdSlide ? (
+        current.__network ? (
+          <div className="flex items-center gap-3 px-4 pb-2 pt-3">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold text-white">Ad</span>
+              <span className="block truncate text-xs text-slate-400">{roomLabel}</span>
+            </span>
+            <button type="button" onClick={onClose} aria-label="Close story" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg text-white transition hover:bg-white/20">
+              ✕
+            </button>
+          </div>
+        ) : (
         <div className="flex items-center gap-3 px-4 pb-2 pt-3">
           {current.ad?.logoUrl
             ? <img src={current.ad.logoUrl} alt="" className="h-10 w-10 rounded-full object-cover ring-2 ring-white/30" />
@@ -283,6 +309,7 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
             ✕
           </button>
         </div>
+        )
       ) : (
         <div className="flex items-center gap-3 px-4 pb-2 pt-3">
           <UserLink username={current.creatorUsername} userId={current.creatorId} onNavigate={onClose} className="relative flex min-w-0 flex-1 items-center gap-3 before:absolute before:-inset-y-2 before:-inset-x-1 before:content-['']">
@@ -313,6 +340,11 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
         onPointerLeave={handlePointerUp}
       >
         {isAdSlide ? (
+          current.__network ? (
+            <div className="flex h-full w-full items-center justify-center bg-black p-6">
+              <NetworkAdSlot placement="story" className="w-full max-w-2xl" />
+            </div>
+          ) : (
           <AdCard
             variant="story"
             ad={current.ad}
@@ -328,6 +360,7 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
               window.clearTimeout(adSkipTimer.current);
             }}
           />
+          )
         ) : current.mediaType === 'video' && current.mediaUrl ? (
           <video
             ref={videoRef}

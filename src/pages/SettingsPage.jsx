@@ -31,6 +31,8 @@ const sections = [
       { key: 'commentFilter', label: 'Comment filter', description: 'Filter spammy or offensive language', enabled: true },
       { key: 'terms', label: 'Terms and Conditions', description: 'Read the Ochi terms', action: 'View', path: '/terms' },
       { key: 'privacyPolicy', label: 'Privacy Policy', description: 'How we collect and protect your data', action: 'View', path: '/privacy' },
+      { key: 'about', label: 'About Ochi', description: 'What Ochi is and how it works', action: 'View', path: '/about' },
+      { key: 'contact', label: 'Contact', description: 'Get in touch with the Ochi team', action: 'View', path: '/contact' },
     ],
   },
   {
