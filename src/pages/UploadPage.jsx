@@ -4,6 +4,7 @@ import { Room, RoomEvent, createLocalAudioTrack, createLocalVideoTrack } from 'l
 import DashboardShell from '../components/DashboardShell';
 import { createLiveRoom, endLiveRoom, getLiveRoomHostToken, getProfileSummary, removeLiveRoomParticipant, startLiveRoom, uploadVideoPost, uploadVideoFile } from '../api/dashboardApi';
 import { clearUploadDraft, getUploadDraft, saveUploadDraft } from '../utils/uploadDraft';
+import { API_BASE_URL } from '../config/api';
 import LiveRoomChat from '../components/LiveRoomChat';
 
 /* ---------------------------------------------------------------
@@ -224,6 +225,15 @@ function UploadPage() {
       return 'guest';
     }
   })();
+
+  // Warm the backend quietly when the page opens so the first upload request
+  // doesn't hit a sleeping server.
+  useEffect(() => {
+    try {
+      const base = API_BASE_URL.replace(/\/api\/?$/, '');
+      fetch(`${base}/healthz`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+    } catch { /* best-effort warm-up */ }
+  }, []);
 
   useEffect(() => {
     if (isLiveMode) return undefined;
@@ -753,9 +763,9 @@ function UploadPage() {
     }
   };
 
-  const uploadMediaWithRetry = async (form, onProgress) => {
+  const uploadMediaWithRetry = async (form, onProgress, onStage) => {
     try {
-      return await uploadVideoFile(form, onProgress);
+      return await uploadVideoFile(form, onProgress, onStage);
     } catch (firstError) {
       console.warn('[upload] media upload failed, retrying once', {
         file: mediaFileRef.current ? {
@@ -768,7 +778,10 @@ function UploadPage() {
         response: firstError?.response?.data,
       });
       await new Promise((resolve) => setTimeout(resolve, 1200));
-      return uploadVideoFile(form, onProgress);
+      setStatus('Connection dropped — retrying…');
+      // Keep the retrying status while the second attempt prepares; only
+      // switch back to upload status once bytes are actually moving.
+      return uploadVideoFile(form, onProgress, (stage) => { if (stage === 'upload') onStage?.(stage); });
     }
   };
 
@@ -793,10 +806,9 @@ function UploadPage() {
         if (mediaFileRef.current) {
           const form = new FormData();
           form.append('file', mediaFileRef.current);
-          setStatus('Uploading media...');
           const uploadResp = await uploadMediaWithRetry(form, (event) => {
             if (event.total) setProgress(Math.round((event.loaded / event.total) * 100));
-          });
+          }, (stage) => setStatus(stage === 'upload' ? 'Uploading media...' : 'Preparing media...'));
           mediaUrlToSend = uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
           thumbnailUrlToSend = uploadResp.thumbnailUrl || uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
         } else if (previewUrl.startsWith('blob:') || previewUrl.startsWith('data:')) {
@@ -805,10 +817,9 @@ function UploadPage() {
           const file = new File([blob], `upload_${Date.now()}.${ext}`, { type: blob.type || 'video/webm' });
           const form = new FormData();
           form.append('file', file);
-          setStatus('Uploading media...');
           const uploadResp = await uploadMediaWithRetry(form, (event) => {
             if (event.total) setProgress(Math.round((event.loaded / event.total) * 100));
-          });
+          }, (stage) => setStatus(stage === 'upload' ? 'Uploading media...' : 'Preparing media...'));
           mediaUrlToSend = uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
           thumbnailUrlToSend = uploadResp.thumbnailUrl || uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
         }

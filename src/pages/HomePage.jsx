@@ -47,19 +47,81 @@ const homeTabs = [
 // connections; scrolling fetches the normal (larger) pages afterwards.
 const FEED_FIRST_PAGE_SIZE = 8;
 
-// Last successfully loaded feed per tab — shown instantly on the next visit
-// while fresh data loads quietly behind it.
-const FEED_CACHE_PREFIX = 'ochi-feed-cache:';
-const readFeedCache = (tab) => {
+// Exact feed state (list, order, cursor, active post) kept in sessionStorage
+// so navigating away and back restores the same view. sessionStorage dies
+// with the tab, so a closed/reopened app always starts fresh; entries older
+// than 15 minutes are ignored too.
+const FEED_STATE_KEY = 'ochi-feed-state';
+const FEED_STATE_TTL = 15 * 60 * 1000;
+const readFeedState = () => {
   try {
-    const raw = window.localStorage.getItem(`${FEED_CACHE_PREFIX}${tab}`);
-    return raw ? JSON.parse(raw) : null;
+    const raw = sessionStorage.getItem(FEED_STATE_KEY);
+    if (!raw) return null;
+    const state = JSON.parse(raw);
+    return state && Date.now() - (state.savedAt || 0) < FEED_STATE_TTL ? state : null;
   } catch { return null; }
 };
-const writeFeedCache = (tab, items, cursor) => {
+// Comment threads are the heaviest field; drop them first if the payload
+// would exceed sessionStorage quota. The quiet refresh restores them.
+const slimFeedItems = (items) => (items || []).map(({ commentThread: _commentThread, ...rest }) => rest);
+
+const writeFeedState = (state) => {
   try {
-    window.localStorage.setItem(`${FEED_CACHE_PREFIX}${tab}`, JSON.stringify({ savedAt: Date.now(), items, cursor }));
-  } catch { /* storage full or unavailable */ }
+    sessionStorage.setItem(FEED_STATE_KEY, JSON.stringify(state));
+    return;
+  } catch { /* likely quota — retry without comment threads */ }
+  try {
+    sessionStorage.setItem(FEED_STATE_KEY, JSON.stringify({ ...state, items: slimFeedItems(state.items) }));
+  } catch (error) {
+    console.warn('[feed-state] could not save feed position', error?.message || error);
+  }
+};
+const clearFeedState = () => {
+  try { sessionStorage.removeItem(FEED_STATE_KEY); } catch { /* ignore */ }
+};
+
+// Merge a quiet background refresh into the visible list: update engagement
+// counts only — never reorder or remove what the user is looking at. Genuinely
+// new posts are appended at the end.
+const mergeFeedCounts = (current, fresh) => {
+  const byId = new Map((fresh || []).map((item) => [String(item.id), item]));
+  const merged = (current || []).map((item) => {
+    const next = byId.get(String(item.id));
+    if (!next) return item;
+    return {
+      ...item,
+      likes: next.likes ?? item.likes,
+      comments: next.comments ?? item.comments,
+      views: next.views ?? item.views,
+      liked: typeof next.liked === 'boolean' ? next.liked : item.liked,
+      commentThread: next.commentThread ?? item.commentThread,
+    };
+  });
+  const existing = new Set((current || []).map((item) => String(item.id)));
+  const added = (fresh || []).filter((item) => !existing.has(String(item.id)));
+  return added.length ? [...merged, ...added] : merged;
+};
+
+// Scroll to a post by id once it has rendered, retrying while media above it
+// finishes loading; falls back to the saved pixel offset if the post is gone.
+const scheduleFeedScrollRestore = (postId, fallbackY) => {
+  const apply = () => {
+    if (postId) {
+      const el = document.getElementById(`feed-post-${postId}`);
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        const top = rect.top + window.scrollY;
+        window.scrollTo({ top: Math.max(0, top - (window.innerHeight - rect.height) / 2), behavior: 'auto' });
+        return;
+      }
+    }
+    if (Number.isFinite(fallbackY) && fallbackY > 0) {
+      window.scrollTo({ top: fallbackY, behavior: 'auto' });
+    }
+  };
+  // Retry for several seconds: poster/video metadata keeps changing post
+  // heights after the list first renders, so the anchor settles late.
+  [80, 300, 700, 1200, 2000, 3200].forEach((delay) => window.setTimeout(apply, delay));
 };
 
 const getFeedLoadErrorMessage = (error, videoId) => {
@@ -458,6 +520,9 @@ function HomePage() {
   const [hasMoreFeed, setHasMoreFeed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const feedCursorRef = useRef(null);
+  const restoredFeedRef = useRef(false);
+  const videoIdRef = useRef(videoId);
+  videoIdRef.current = videoId;
   const hasMoreFeedRef = useRef(false);
   const loadingMoreRef = useRef(false);
   const loadMoreSentinelRef = useRef(null);
@@ -469,6 +534,11 @@ function HomePage() {
   const commentOpenerRef = useRef(null);
   const progressBarRefs = useRef({});
   const feedScrollRef = useRef(null);
+  // Scroll position and active post captured while still on the page — at
+  // unmount the DOM is already collapsing, so window.scrollY and the playback
+  // observer can no longer be trusted.
+  const feedScrollYRef = useRef(0);
+  const lastKnownActiveIdRef = useRef(null);
   const postRefCallbacksRef = useRef(new Map());
   const handlersRef = useRef({});
   const viewedIds = useRef(new Set());
@@ -649,15 +719,22 @@ function HomePage() {
     const controller = new AbortController();
     const publishedPostId = location.state?.publishedPostId ? String(location.state.publishedPostId) : '';
 
-    // Show the last cached feed instantly while fresh data loads behind it.
+    // Returning within the same tab session (under 15 min): restore the exact
+    // list and post instead of refetching a reordered feed.
+    restoredFeedRef.current = false;
     if (!videoId && activeTab === 'for_you') {
-      const cached = readFeedCache('for_you');
-      if (cached?.items?.length) {
-        setVideos(orderFeedPosts(cached.items));
-        feedCursorRef.current = cached.cursor || null;
-        const cachedMore = Boolean(cached.cursor && (cached.cursor.unseen || cached.cursor.seen || cached.cursor.room));
-        hasMoreFeedRef.current = cachedMore;
-        setHasMoreFeed(cachedMore);
+      const stored = readFeedState();
+      if (stored?.tab === 'for_you' && stored.items?.length) {
+        restoredFeedRef.current = true;
+        console.debug('[feed-state] restoring', { posts: stored.items.length, activeId: stored.activeId, y: stored.y });
+        setVideos(stored.items);
+        feedCursorRef.current = stored.cursor || null;
+        const more = Boolean(stored.cursor && (stored.cursor.unseen || stored.cursor.seen || stored.cursor.room));
+        hasMoreFeedRef.current = more;
+        setHasMoreFeed(more);
+        scheduleFeedScrollRestore(stored.activeId, stored.y);
+      } else {
+        console.debug('[feed-state] no restorable state', { hasState: Boolean(stored), tab: stored?.tab, items: stored?.items?.length });
       }
     }
 
@@ -690,12 +767,9 @@ function HomePage() {
           ...video,
           liked: typeof video.liked === 'boolean' ? video.liked : likedIds.has(String(video.id)),
         })) : [];
-        setVideos(orderFeedPosts(mapped));
+        setVideos(restoredFeedRef.current ? (current) => mergeFeedCounts(current, mapped) : orderFeedPosts(mapped));
         setError('');
-        if (activeTab === 'for_you' && !videoId) {
-          writeFeedCache('for_you', mapped, feedCursorRef.current);
-        }
-        if (activeTab === 'for_you' && !videoId && !publishedPostId) {
+        if (activeTab === 'for_you' && !videoId && !publishedPostId && !restoredFeedRef.current) {
           try {
             const raw = sessionStorage.getItem('ochi-feed-position') || sessionStorage.getItem('ochi-feed-scroll-restore');
             if (raw) {
@@ -797,6 +871,7 @@ function HomePage() {
 
   const handlePlaybackActive = (id, prevId) => {
     setActiveFeedId(id);
+    if (id) lastKnownActiveIdRef.current = id;
     if (prevId) clearPostTimers(prevId);
     if (!id) return;
     const post = feedVideosRef.current.find((item) => String(item.id) === String(id));
@@ -841,6 +916,7 @@ function HomePage() {
     };
     let scrollTimer = null;
     const onScroll = () => {
+      feedScrollYRef.current = window.scrollY;
       if (scrollTimer) return;
       scrollTimer = window.setTimeout(() => {
         scrollTimer = null;
@@ -860,6 +936,41 @@ function HomePage() {
       if (scrollTimer) window.clearTimeout(scrollTimer);
       save();
     };
+  }, [playbackActiveIdRef]);
+
+  // Persist the exact feed state (list, order, cursor, active post) so
+  // leaving and returning restores the same view; a background refresh only
+  // merges counts. Cleared on fresh starts (tab re-tap, >15 min, new session).
+  const feedStateTimerRef = useRef(null);
+  useEffect(() => {
+    if (videoId || activeTab !== 'for_you' || !videos.length) return undefined;
+    if (feedStateTimerRef.current) window.clearTimeout(feedStateTimerRef.current);
+    feedStateTimerRef.current = window.setTimeout(() => {
+      writeFeedState({
+        tab: 'for_you',
+        items: feedVideosRef.current,
+        cursor: feedCursorRef.current,
+        activeId: playbackActiveIdRef.current || lastKnownActiveIdRef.current,
+        y: Math.round(feedScrollYRef.current),
+        savedAt: Date.now(),
+      });
+    }, 800);
+    return () => window.clearTimeout(feedStateTimerRef.current);
+  }, [videos, activeTab, videoId, playbackActiveIdRef]);
+
+  // Flush the latest state on unmount so the restore is exact. Uses the refs
+  // captured while scrolling — window.scrollY is already collapsing here.
+  useEffect(() => () => {
+    if (!videoIdRef.current && feedTabRef.current === 'for_you' && feedVideosRef.current?.length) {
+      writeFeedState({
+        tab: 'for_you',
+        items: feedVideosRef.current,
+        cursor: feedCursorRef.current,
+        activeId: playbackActiveIdRef.current || lastKnownActiveIdRef.current,
+        y: Math.round(feedScrollYRef.current),
+        savedAt: Date.now(),
+      });
+    }
   }, [playbackActiveIdRef]);
 
   const loadMoreFeed = async () => {
@@ -988,6 +1099,23 @@ function HomePage() {
   };
 
   const handleSelectTab = (tabKey) => {
+    // Tapping the Feed tab while already on it starts a fresh feed from the top.
+    if (tabKey === 'for_you' && activeTab === 'for_you' && !videoId) {
+      clearFeedState();
+      try {
+        sessionStorage.removeItem('ochi-feed-position');
+        sessionStorage.removeItem('ochi-feed-scroll-restore');
+      } catch { /* ignore */ }
+      feedCursorRef.current = null;
+      hasMoreFeedRef.current = false;
+      setHasMoreFeed(false);
+      setVideos([]);
+      setLoading(true);
+      setError('');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      setRefreshKey((key) => key + 1);
+      return;
+    }
     setActiveTab(tabKey);
   };
 
@@ -1392,8 +1520,11 @@ function HomePage() {
     { key: 'rooms', label: 'Rooms' },
   ];
 
+  const preloadUploadPage = () => { import('../pages/UploadPage').catch(() => {}); };
+
   const handleSegmentSelect = (key) => {
     if (key === 'post') {
+      preloadUploadPage();
       if (getStoredSession().token) navigate('/upload');
       else requireAccount('create and share posts');
       return;
@@ -1815,7 +1946,7 @@ function HomePage() {
               <p className="mt-2 text-sm text-slate-400">Discover creators or share a clip to get the conversation started.</p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
                 <button type="button" onClick={() => navigate('/discover')} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]">Explore creators</button>
-                <button type="button" onClick={() => navigate('/upload')} className="rounded-xl bg-[var(--ochi-accent-strong)] px-4 py-2.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)]">Create a post</button>
+                <button type="button" onPointerDown={preloadUploadPage} onClick={() => navigate('/upload')} className="rounded-xl bg-[var(--ochi-accent-strong)] px-4 py-2.5 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)]">Create a post</button>
               </div>
             </div>
           )}
@@ -1836,7 +1967,7 @@ function HomePage() {
           <p className="ochi-kicker">Your next move</p>
           <h3 className="mt-3 text-xl font-semibold tracking-tight text-white">Make a moment of your own.</h3>
           <p className="mt-2 text-sm leading-6 text-slate-400">Drop a clip for the community or start a live set when you’re ready.</p>
-          <button type="button" onClick={() => navigate('/upload')} className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--ochi-accent-strong)] px-4 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:brightness-110">
+          <button type="button" onPointerDown={preloadUploadPage} onClick={() => navigate('/upload')} className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--ochi-accent-strong)] px-4 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:brightness-110">
             <span className="text-lg leading-none">+</span> Create something
           </button>
         </div>

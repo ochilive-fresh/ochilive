@@ -202,6 +202,7 @@ export default function DashboardShell({
                 <Link
                   to="/upload"
                   aria-label="Create a post"
+                  onPointerDown={() => { import('../pages/UploadPage').catch(() => {}); }}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--ochi-accent-strong)] text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)] sm:h-10 sm:w-auto sm:gap-2 sm:px-4"
                 >
                   <Icon name="plus" className="h-5 w-5" />

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getVideoFeed } from '../../api/dashboardApi';
 import UserLink from '../UserLink';
+import TileMedia from '../media/TileMedia';
+import { isVideoUrl } from '../../utils/media';
 
 export default function PopularClipsSection() {
   const [items, setItems] = useState([]);
@@ -58,7 +60,6 @@ export default function PopularClipsSection() {
       ) : items.length ? (
         <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 no-scrollbar sm:mx-0 sm:px-0">
           {items.map((item) => {
-            const thumbnail = item.thumbnailUrl || item.thumbnail || item.poster;
             return (
               <button
                 key={item.id}
@@ -66,7 +67,7 @@ export default function PopularClipsSection() {
                 onClick={() => navigate(item.id ? `/video/${encodeURIComponent(item.id)}` : '/discover/more-popular-clips')}
                 className="group relative aspect-[3/4] w-[62%] shrink-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-[var(--ochi-surface)] text-left sm:w-[calc(33.333%-0.5rem)]"
               >
-                {thumbnail ? <img src={thumbnail} alt={item.title || 'Popular clip'} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /> : null}
+                <TileMedia item={item} isVideo={item.type === 'video' || isVideoUrl(item.mediaUrl || item.thumbnailUrl || '')} />
                 <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/10" />
                 <span className="absolute inset-x-0 bottom-0 p-3">
                   <span className="block truncate text-sm font-semibold text-white">{item.title || 'Untitled clip'}</span>

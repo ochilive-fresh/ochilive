@@ -369,7 +369,7 @@ const downscaleImageFile = (file, meta) => new Promise((resolve) => {
   img.src = url;
 });
 
-const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES, onUploadProgress } = {}) => {
+const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES, onUploadProgress, onStage } = {}) => {
   if (!(file instanceof File)) throw new Error('No file provided.');
   if (file.size > maxBytes) {
     const mb = Math.round(maxBytes / (1024 * 1024));
@@ -378,28 +378,52 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
   const type = resourceType || detectUploadResourceType(file);
   let mime = resolveUploadMime(file, type);
 
+  // Kick off the sign request immediately — it overlaps the (potentially
+  // slow) in-browser compression instead of queueing behind it. If
+  // compression/downscale changes the mime we sign again below.
+  onStage?.('prepare');
+  const earlyMime = mime;
+  const signPromise = r2Sign({ kind: 'media', resourceType: type, contentType: mime, fileName: file.name });
+  signPromise.catch(() => { /* handled when awaited below */ });
+
   // Large videos are recompressed in-browser first (best-effort).
   if (type === 'video') {
     try { file = await compressVideoFile(file); } catch { /* keep original */ }
     mime = resolveUploadMime(file, type);
   }
 
-  // Probe metadata + build a poster frame for videos before touching storage.
+  // Videos: probe metadata + poster frame concurrently with the PUT below —
+  // they only feed /finalize, which runs after the upload anyway.
   let meta = {};
   let thumbBlob = null;
-  try {
-    if (type === 'video') {
-      meta = await probeVideoFile(file);
-      thumbBlob = await captureVideoThumbnail(file, meta.duration ? Math.min(1, meta.duration * 0.1) : 0.5);
-    } else {
+  let probePromise = null;
+  if (type === 'video') {
+    probePromise = (async () => {
+      try {
+        const probed = await probeVideoFile(file);
+        const thumb = await captureVideoThumbnail(file, probed.duration ? Math.min(1, probed.duration * 0.1) : 0.5);
+        return { meta: probed, thumbBlob: thumb };
+      } catch { return { meta: {}, thumbBlob: null }; }
+    })();
+  } else {
+    try {
       meta = await probeImageFile(file);
       file = await downscaleImageFile(file, meta);
       mime = resolveUploadMime(file, type);
-    }
-  } catch { /* metadata is best-effort */ }
+    } catch { /* metadata is best-effort */ }
+  }
 
-  const mediaUpload = await r2Sign({ kind: 'media', resourceType: type, contentType: mime, fileName: file.name });
+  const mediaUpload = mime === earlyMime
+    ? await signPromise
+    : await r2Sign({ kind: 'media', resourceType: type, contentType: mime, fileName: file.name });
+  onStage?.('upload');
   await putToR2(mediaUpload, file, onUploadProgress);
+
+  if (probePromise) {
+    const probed = await probePromise;
+    meta = probed.meta || {};
+    thumbBlob = probed.thumbBlob || null;
+  }
 
   let thumbKey;
   if (thumbBlob) {
@@ -422,9 +446,9 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
   return data;
 };
 
-export const uploadVideoFile = async (form, onUploadProgress) => {
+export const uploadVideoFile = async (form, onUploadProgress, onStage) => {
   const file = form instanceof FormData ? form.get('file') : null;
-  return directR2Upload(file, { onUploadProgress });
+  return directR2Upload(file, { onUploadProgress, onStage });
 };
 
 export const getDiscoverItems = async () => {
