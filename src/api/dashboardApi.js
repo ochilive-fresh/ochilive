@@ -82,10 +82,18 @@ export const getVideoFeed = async (mode = 'for_you', before) => {
 
 export const getVideoFeedPage = async (mode = 'for_you', cursor = null, { limit, signal } = {}) => {
   const params = { mode, ...(cursor ? { cursor: JSON.stringify(cursor) } : {}), ...(limit ? { limit } : {}) };
+  // Requests carrying an AbortSignal must not share the pending cache: the
+  // cached promise belongs to the first caller's controller, so if that caller
+  // unmounts/aborts (e.g. React StrictMode's dev double-mount), every sharer
+  // gets a rejected promise and the feed silently stays empty.
+  if (signal) {
+    const { data } = await videoApi.get('/videos/', { params, signal });
+    return data;
+  }
   const key = getPendingRequestKey('/videos/', 'GET', params);
   const existing = getPendingRequest(key);
   if (existing) return existing;
-  const promise = videoApi.get('/videos/', { params, signal }).then(({ data }) => data);
+  const promise = videoApi.get('/videos/', { params }).then(({ data }) => data);
   setPendingRequest(key, promise);
   return promise;
 };
@@ -393,6 +401,62 @@ const downscaleImageFile = (file, meta) => new Promise((resolve) => {
   img.src = url;
 });
 
+// ===== Cloudinary direct uploads (primary provider when enabled) =====
+// Same flow the app used before R2: ask the backend for a signed upload,
+// POST the file straight to Cloudinary, then /uploads/finalize returns the
+// optimized delivery URLs (q_auto/f_auto transformations are applied by
+// cloudinaryService on the backend).
+const postFileToCloudinary = (upload, file, onUploadProgress) => {
+  const form = new FormData();
+  form.append('file', file);
+  Object.entries(upload.params || {}).forEach(([key, value]) => form.append(key, String(value)));
+  return axios.post(upload.uploadUrl, form, { onUploadProgress, timeout: 0, maxBodyLength: Infinity }).then((response) => response.data);
+};
+
+const directCloudinaryUpload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES, onUploadProgress, onStage } = {}) => {
+  if (!(file instanceof File)) throw new Error('No file provided.');
+  if (file.size > maxBytes) {
+    const mb = Math.round(maxBytes / (1024 * 1024));
+    throw new Error(`Files must be ${mb} MB or smaller.`);
+  }
+  const type = resourceType || detectUploadResourceType(file);
+
+  onStage?.('prepare');
+  let mediaMeta = null;
+  if (type === 'video') {
+    try { file = await compressVideoFile(file); } catch { /* keep original */ }
+    try { mediaMeta = await probeVideoFile(file); } catch { /* metadata is best-effort */ }
+  } else {
+    try {
+      const meta = await probeImageFile(file);
+      file = await downscaleImageFile(file, meta);
+    } catch { /* metadata is best-effort */ }
+  }
+
+  onStage?.('upload');
+  const { data: signData } = await api.post('/uploads/sign', { resourceType: type });
+  const upload = signData?.upload;
+  if (!upload?.uploadUrl) throw new Error('Upload could not be prepared.');
+  const cloudinaryResult = await postFileToCloudinary(upload, file, onUploadProgress);
+  const publicId = cloudinaryResult?.public_id;
+  if (!publicId) throw new Error('Upload did not return a file reference.');
+  const { data } = await api.post('/uploads/finalize', {
+    publicId,
+    resourceType: type,
+    duration: mediaMeta?.duration ?? null,
+    width: mediaMeta?.width ?? null,
+    height: mediaMeta?.height ?? null,
+  });
+  return data;
+};
+
+// Provider switch: VITE_UPLOAD_PROVIDER=cloudinary sends uploads to
+// Cloudinary; anything else keeps the existing R2 direct-upload path (which
+// remains the fallback until the migration is verified).
+const UPLOAD_PROVIDER = String(import.meta.env.VITE_UPLOAD_PROVIDER || 'r2').trim().toLowerCase();
+const directUpload = (file, options) =>
+  UPLOAD_PROVIDER === 'cloudinary' ? directCloudinaryUpload(file, options) : directR2Upload(file, options);
+
 const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES, onUploadProgress, onStage } = {}) => {
   if (!(file instanceof File)) throw new Error('No file provided.');
   if (file.size > maxBytes) {
@@ -474,7 +538,7 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
 
 export const uploadVideoFile = async (form, onUploadProgress, onStage) => {
   const file = form instanceof FormData ? form.get('file') : null;
-  return directR2Upload(file, { onUploadProgress, onStage });
+  return directUpload(file, { onUploadProgress, onStage });
 };
 
 export const getDiscoverItems = async () => {
@@ -557,7 +621,7 @@ export const markWelcomeSeen = async () => {
 };
 
 export const updateProfilePicture = async (file) => {
-  const uploaded = await directR2Upload(file, {
+  const uploaded = await directUpload(file, {
     resourceType: 'image',
     maxBytes: 10 * 1024 * 1024,
   });

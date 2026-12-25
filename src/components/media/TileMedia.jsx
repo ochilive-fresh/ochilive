@@ -12,8 +12,9 @@ const tileText = (item) => {
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAYS = [600, 1500, 3000];
 
-// Use only poster/image candidates. Video files must never be rendered or
-// downloaded as thumbnails.
+// Ordered fallbacks: real poster image -> media URL when it is an image ->
+// first video frame -> neutral text placeholder. Video file URLs are never
+// used as <img> sources.
 const buildTileCandidates = (item, isVideo) => {
   const candidates = [];
   const seen = new Set();
@@ -27,7 +28,9 @@ const buildTileCandidates = (item, isVideo) => {
   if (thumbnail && !isVideoUrl(thumbnail)) push('img', thumbnail);
   const media = String(item.mediaUrl || '');
   if (media) {
-    if (!isVideoUrl(media)) {
+    if (isVideoUrl(media)) {
+      if (isVideo) push('video', media);
+    } else {
       push('img', media);
     }
   }
@@ -100,7 +103,31 @@ export default function TileMedia({ item, isVideo, className = '' }) {
 
   return (
     <span ref={rootRef} className={`block h-full w-full ${className}`}>
-      <img
+      {candidate.kind === 'video' ? (
+        <video
+          key={mediaKey}
+          src={candidate.src}
+          muted
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+          onLoadedMetadata={(event) => {
+            // Seeking a fraction in forces the browser to decode and paint a
+            // real frame — preload="metadata" alone often leaves Safari blank.
+            const video = event.currentTarget;
+            try {
+              if (Number.isFinite(video.duration) && video.duration > 0.3) {
+                video.currentTime = Math.min(0.1, video.duration / 2);
+              }
+            } catch { /* noop */ }
+          }}
+          onLoadedData={() => { loadedRef.current = true; }}
+          onSeeked={() => { loadedRef.current = true; }}
+          onError={handleMediaError}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <img
           key={mediaKey}
           src={candidate.src}
           alt={item.title || 'post media'}
@@ -112,7 +139,8 @@ export default function TileMedia({ item, isVideo, className = '' }) {
           onLoad={() => { loadedRef.current = true; }}
           onError={handleMediaError}
           className="h-full w-full object-cover"
-      />
+        />
+      )}
     </span>
   );
 }

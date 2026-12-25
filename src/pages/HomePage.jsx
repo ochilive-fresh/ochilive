@@ -99,7 +99,9 @@ const mergeFeedCounts = (current, fresh) => {
   });
   const existing = new Set((current || []).map((item) => String(item.id)));
   const added = (fresh || []).filter((item) => !existing.has(String(item.id)));
-  return added.length ? [...merged, ...added] : merged;
+  // Fresh items arrive newest-first; posts missing from the restored list are
+  // newer than everything in it, so they belong at the top — not appended.
+  return added.length ? [...added, ...merged] : merged;
 };
 
 // Scroll to a post by id once it has rendered, retrying while media above it
