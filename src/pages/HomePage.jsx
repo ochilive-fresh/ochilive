@@ -34,7 +34,6 @@ import { getServingAds } from '../api/adApi';
 import { FEED_AD_INTERVAL } from '../config/ads';
 import { SHOW_LIVE_TAB } from '../config/features';
 import { isConstrainedConnection } from '../utils/network';
-import { getOptimizedVideoUrl, getOptimizedImageUrl } from '../utils/cloudinaryVideo';
 
 const placeholderImage =
   'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&h=800&fit=crop&q=80';
@@ -1105,13 +1104,7 @@ function HomePage() {
   const openLogin = () => navigate('/login', { state: { from: location } });
 
   const getPreviewImage = (video) => {
-    // Photo posts serve a full-width image — drop to 480px on constrained
-    // connections (Instagram-style), keep 1080px otherwise. Video thumbnail
-    // URLs are /video/upload/ and pass through this untouched.
-    return getOptimizedImageUrl(
-      video?.optimizedThumbnailUrl || video?.thumbnailUrl || video?.mediaUrl || placeholderImage,
-      { width: conserveData ? 480 : 1080 },
-    );
+    return video?.optimizedThumbnailUrl || video?.thumbnailUrl || video?.mediaUrl || placeholderImage;
   };
 
   const isVideoFileUrl = (url) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(url || ''));
@@ -1671,7 +1664,7 @@ function HomePage() {
       >
         <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-black/30 ring-[1.5px] ring-white">
           {info.avatar
-            ? <img src={getOptimizedImageUrl(info.avatar, { width: 128 })} alt="" className="h-full w-full object-cover" />
+            ? <img src={info.avatar} alt="" className="h-full w-full object-cover" />
             : <span className="text-sm leading-none" aria-hidden="true">{info.emoji || '💀'}</span>}
         </span>
         <span className="max-w-[9rem] truncate whitespace-nowrap sm:max-w-[11rem]">{roomLabelFor(video)}</span>
@@ -1783,7 +1776,7 @@ function HomePage() {
                 ) : isVideoType(video) ? (
                   <FeedVideo
                     videoId={video.id}
-                    src={getOptimizedVideoUrl(video.optimizedMediaUrl || video.mediaUrl || video.thumbnailUrl, { width: conserveData ? 480 : 720 })}
+                    src={video.mediaUrl || video.thumbnailUrl}
                     poster={getPosterImage(video)}
                     registerVideo={playback.registerVideo}
                     progressBarRefs={progressBarRefs}
@@ -1870,7 +1863,7 @@ function HomePage() {
                 <div className={`absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full border border-white/15 bg-black/45 p-1 pr-2 shadow-lg backdrop-blur-xl sm:left-4 sm:top-4 ${overlayFadeClass}`}>
                   <UserLink username={video.creatorUsername} userId={video.creatorId} aria-label={`Open ${video.creatorName || video.creatorUsername || 'creator'}'s profile`} className="relative shrink-0 before:absolute before:-inset-2 before:content-['']">
                     {video.creatorProfilePictureUrl ? (
-                      <img src={getOptimizedImageUrl(video.creatorProfilePictureUrl, { width: 128 })} alt="" className="h-8 w-8 rounded-full object-cover" />
+                      <img src={video.creatorProfilePictureUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
                     ) : (
                       <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ochi-accent-15)] text-xs font-black text-[var(--ochi-accent-light)]">
                         {(video.creatorName || video.creatorUsername || 'O').charAt(0).toUpperCase()}
@@ -2080,7 +2073,7 @@ function HomePage() {
                 </div>
               ) : isVideoType(activeCommentVideo) && activeCommentVideo.mediaUrl ? (
                 <video
-                  src={getOptimizedVideoUrl(activeCommentVideo.mediaUrl, { width: conserveData ? 480 : 720 })}
+                  src={activeCommentVideo.mediaUrl}
                   poster={activeCommentVideo.thumbnailUrl || undefined}
                   controls
                   playsInline

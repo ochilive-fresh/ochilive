@@ -450,16 +450,22 @@ const directCloudinaryUpload = async (file, { resourceType, maxBytes = MAX_UPLOA
   return data;
 };
 
-// Provider switch: VITE_UPLOAD_PROVIDER=cloudinary sends uploads to
-// Cloudinary; anything else keeps the existing R2 direct-upload path (which
-// remains the fallback until the migration is verified). Production builds
-// default to Cloudinary so uploads keep working even if the Vercel env var
-// is missing; local dev still defaults to R2 unless .env overrides it.
-const UPLOAD_PROVIDER = String(
-  import.meta.env.VITE_UPLOAD_PROVIDER || (import.meta.env.PROD ? 'cloudinary' : 'r2')
-).trim().toLowerCase();
-const directUpload = (file, options) =>
-  UPLOAD_PROVIDER === 'cloudinary' ? directCloudinaryUpload(file, options) : directR2Upload(file, options);
+// Provider switch: the backend's MEDIA_PROVIDER setting decides where
+// uploads go (GET /uploads/provider). Cloudinary is the default; the R2
+// direct-upload path stays in the bundle but is only used when the backend
+// reports provider=r2. If the lookup fails we fall back to Cloudinary so a
+// missing env var can never break uploads.
+let uploadProviderPromise = null;
+const getUploadProvider = () => {
+  if (!uploadProviderPromise) {
+    uploadProviderPromise = api.get('/uploads/provider')
+      .then(({ data }) => (String(data?.provider || '').trim().toLowerCase() === 'r2' ? 'r2' : 'cloudinary'))
+      .catch(() => 'cloudinary');
+  }
+  return uploadProviderPromise;
+};
+const directUpload = async (file, options) =>
+  (await getUploadProvider()) === 'r2' ? directR2Upload(file, options) : directCloudinaryUpload(file, options);
 
 const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES, onUploadProgress, onStage } = {}) => {
   if (!(file instanceof File)) throw new Error('No file provided.');
