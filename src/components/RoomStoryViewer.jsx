@@ -259,7 +259,7 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
     if (deltaY > 80) onClose();
   };
 
-  // Preload the upcoming ad video while the slide before it plays.
+  // Keep the existing ad preloading behavior unchanged.
   const nextSlide = slides[index + 1];
   const preloadAd = nextSlide?.__ad ? nextSlide.ad : null;
 

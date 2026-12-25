@@ -52,6 +52,15 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     if (!id) return;
     playTimerRef.current = window.setTimeout(() => {
       playTimerRef.current = null;
+      if (activeIdRef.current !== String(id)) return;
+      const el = videosRef.current.get(String(id));
+      if (!el) return;
+      const savedSrc = el.dataset.feedSrc || el.getAttribute('src');
+      if (savedSrc) {
+        el.dataset.feedSrc = savedSrc;
+        el.setAttribute('src', savedSrc);
+        try { el.load(); } catch { /* ignore */ }
+      }
       if (activeIdRef.current === String(id)) playElement(id);
     }, 150);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -65,18 +74,30 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       return;
     }
     activeIdRef.current = nextId;
+    const orderedKeys = [...postsRef.current.keys()];
+    const activeIndex = nextId ? orderedKeys.indexOf(nextId) : -1;
     videosRef.current.forEach((el, key) => {
+      const index = orderedKeys.indexOf(key);
+      const distance = activeIndex >= 0 && index >= 0 ? Math.abs(index - activeIndex) : 999;
+      if (key !== nextId && key !== nextId && distance > 1) {
+        safePause(el);
+        try { el.currentTime = 0; } catch { /* ignore */ }
+        applyMuted(el, true);
+        el.removeAttribute('src');
+        el.load();
+        el.preload = 'none';
+        return;
+      }
       if (key === nextId) return;
       safePause(el);
       try { el.currentTime = 0; } catch { /* ignore */ }
       applyMuted(el, true);
-      // Mounted-but-inactive videos are the upcoming post — fetch metadata
-      // only (poster's already loaded); the full download starts when it
-      // becomes active. Saves mobile data on posts never reached.
       el.preload = conserveRef.current ? 'none' : 'metadata';
     });
     const activeEl = nextId ? videosRef.current.get(nextId) : null;
-    if (activeEl) activeEl.preload = conserveRef.current ? 'metadata' : 'auto';
+    if (activeEl) {
+      activeEl.preload = conserveRef.current ? 'none' : 'auto';
+    }
     schedulePlay(nextId);
     onActiveChangeRef.current?.(nextId, prevId);
     if (import.meta.env.DEV) {
@@ -110,6 +131,8 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       return;
     }
     videosRef.current.set(key, el);
+    const initialSrc = el.getAttribute('src');
+    if (initialSrc) el.dataset.feedSrc = initialSrc;
     el.preload = conserveRef.current ? 'none' : 'metadata';
     applyMuted(el, true);
     const fn = () => {
@@ -157,7 +180,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       entries.forEach((entry) => {
         const id = entry.target.dataset.feedMediaId;
         if (!id) return;
-        if (entry.isIntersecting && (!best || entry.intersectionRatio > best.ratio)) {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.6 && (!best || entry.intersectionRatio > best.ratio)) {
           best = { id, ratio: entry.intersectionRatio };
         }
         if (!entry.isIntersecting && activeIdRef.current === id) {
@@ -165,7 +188,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
         }
       });
       if (best) setActive(best.id);
-    }, { root, rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+    }, { root, rootMargin: '-45% 0px -45% 0px', threshold: [0, 0.25, 0.5, 0.6, 0.75, 1] });
     observerRef.current = observer;
     postsRef.current.forEach((el) => observer.observe(el));
     return () => {

@@ -63,7 +63,14 @@ export function ConversationList({ embedded = false }) {
     .catch(() => {})
     .finally(() => setLoading(false));
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (!(sessionStorage.getItem('ochi_token') || localStorage.getItem('ochi_token'))) return undefined;
+    load();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) load();
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Refetch when returning to the tab / app so previews stay fresh.
   useEffect(() => {

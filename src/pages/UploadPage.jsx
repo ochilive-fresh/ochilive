@@ -226,14 +226,20 @@ function UploadPage() {
     }
   })();
 
-  // Warm the backend quietly when the page opens so the first upload request
-  // doesn't hit a sleeping server.
   useEffect(() => {
+    const token = sessionStorage.getItem('ochi_token') || localStorage.getItem('ochi_token');
+    if (!token || document.hidden) return undefined;
     try {
+      if (sessionStorage.getItem('ochi-health-pinged') === '1') return undefined;
+      sessionStorage.setItem('ochi-health-pinged', '1');
       const base = API_BASE_URL.replace(/\/api\/?$/, '');
       fetch(`${base}/healthz`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
-    } catch { /* best-effort warm-up */ }
+    } catch {
+      // Best-effort only.
+    }
+    return undefined;
   }, []);
+
 
   useEffect(() => {
     if (isLiveMode) return undefined;

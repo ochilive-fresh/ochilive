@@ -2,6 +2,7 @@ import axios from 'axios';
 import { getStoredSession, persistSession, clearSession } from '../utils/session';
 import { API_ROOT } from '../config/api';
 import { adaptiveTimeoutMs, isRetryableRequestError, markNetworkActivity, sleep, RETRY_DELAYS_MS } from './retry';
+import { getPendingRequestKey, getPendingRequest, setPendingRequest } from '../utils/pendingRequests';
 
 const api = axios.create({
   baseURL: API_ROOT,
@@ -14,6 +15,7 @@ const videoApi = axios.create({
   headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 });
+
 
 const authInterceptor = (config) => {
   const { token, user } = getStoredSession();
@@ -79,11 +81,13 @@ export const getVideoFeed = async (mode = 'for_you', before) => {
 };
 
 export const getVideoFeedPage = async (mode = 'for_you', cursor = null, { limit, signal } = {}) => {
-  const { data } = await videoApi.get('/videos/', {
-    params: { mode, ...(cursor ? { cursor: JSON.stringify(cursor) } : {}), ...(limit ? { limit } : {}) },
-    signal,
-  });
-  return data;
+  const params = { mode, ...(cursor ? { cursor: JSON.stringify(cursor) } : {}), ...(limit ? { limit } : {}) };
+  const key = getPendingRequestKey('/videos/', 'GET', params);
+  const existing = getPendingRequest(key);
+  if (existing) return existing;
+  const promise = videoApi.get('/videos/', { params, signal }).then(({ data }) => data);
+  setPendingRequest(key, promise);
+  return promise;
 };
 
 export const getVideoById = async (id, { signal } = {}) => {
@@ -169,7 +173,10 @@ const resolveUploadMime = (file, resourceType) => {
 
 const putToR2 = async (upload, body, onUploadProgress) => {
   await axios.put(upload.uploadUrl, body, {
-    headers: { 'Content-Type': upload.contentType },
+    headers: {
+      'Content-Type': upload.contentType,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    },
     onUploadProgress,
     timeout: 0,
     maxBodyLength: Infinity,

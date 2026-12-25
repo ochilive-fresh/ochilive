@@ -151,9 +151,19 @@ function NotificationsPage() {
     const refresh = () => messageApi.getUnreadCount()
       .then((data) => { if (!ignore) setMessageUnread(Number(data?.unreadCount || 0)); })
       .catch(() => {});
+    let failures = 0;
+    let timer = null;
+    const schedule = () => {
+      timer = window.setTimeout(() => {
+        if (!document.hidden) {
+          refresh().then(() => { failures = 0; }).catch(() => { failures += 1; });
+        }
+        schedule();
+      }, Math.min(60000 * (2 ** failures), 300000));
+    };
     refresh();
-    const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 30000);
-    return () => { ignore = true; window.clearInterval(timer); };
+    schedule();
+    return () => { ignore = true; if (timer) window.clearTimeout(timer); };
   }, []);
 
   const selectTab = (key) => {

@@ -1,4 +1,5 @@
 import { API_ROOT } from '../config/api';
+import { sharePendingFetch } from '../utils/pendingRequests';
 
 const API_BASE = `${API_ROOT}/messages`;
 
@@ -55,10 +56,11 @@ export const messageApi = {
 
   // Get conversations with optional tab filter
   getConversations: async (tab = 'messages') => {
-    const response = await fetchJson(`${API_BASE}/conversations?tab=${tab}`, {
-      headers: getAuthHeader(),
+    const url = `${API_BASE}/conversations?tab=${tab}`;
+    return sharePendingFetch(url, async () => {
+      const response = await fetchJson(url, { headers: getAuthHeader() });
+      return response.json();
     });
-    return response.json();
   },
 
   // Get or create a direct conversation with a user

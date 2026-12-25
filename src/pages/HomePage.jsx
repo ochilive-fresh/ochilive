@@ -1102,13 +1102,13 @@ function HomePage() {
   const openLogin = () => navigate('/login', { state: { from: location } });
 
   const getPreviewImage = (video) => {
-    return video?.thumbnailUrl || video?.mediaUrl || placeholderImage;
+    return video?.optimizedThumbnailUrl || video?.thumbnailUrl || video?.mediaUrl || placeholderImage;
   };
 
   const isVideoFileUrl = (url) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(url || ''));
 
   const getPosterImage = (video) => {
-    const thumbnail = video?.thumbnailUrl;
+    const thumbnail = video?.optimizedThumbnailUrl || video?.thumbnailUrl;
     return thumbnail && !isVideoFileUrl(thumbnail) ? thumbnail : null;
   };
 
@@ -1774,7 +1774,7 @@ function HomePage() {
                 ) : isVideoType(video) ? (
                   <FeedVideo
                     videoId={video.id}
-                    src={video.mediaUrl || video.thumbnailUrl}
+                    src={video.optimizedMediaUrl || video.mediaUrl || video.thumbnailUrl}
                     poster={getPosterImage(video)}
                     registerVideo={playback.registerVideo}
                     progressBarRefs={progressBarRefs}

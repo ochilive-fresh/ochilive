@@ -13,7 +13,7 @@ export const getNetworkInfo = () => {
     isDataSaverEnabled() ||
     effectiveType === 'slow-2g' ||
     effectiveType === '2g' ||
-    (effectiveType === '3g' && downlink !== null && downlink < 1.5);
+    effectiveType === '3g';
   return { effectiveType, saveData, downlink, constrained };
 };
 
