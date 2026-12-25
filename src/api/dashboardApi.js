@@ -452,8 +452,12 @@ const directCloudinaryUpload = async (file, { resourceType, maxBytes = MAX_UPLOA
 
 // Provider switch: VITE_UPLOAD_PROVIDER=cloudinary sends uploads to
 // Cloudinary; anything else keeps the existing R2 direct-upload path (which
-// remains the fallback until the migration is verified).
-const UPLOAD_PROVIDER = String(import.meta.env.VITE_UPLOAD_PROVIDER || 'r2').trim().toLowerCase();
+// remains the fallback until the migration is verified). Production builds
+// default to Cloudinary so uploads keep working even if the Vercel env var
+// is missing; local dev still defaults to R2 unless .env overrides it.
+const UPLOAD_PROVIDER = String(
+  import.meta.env.VITE_UPLOAD_PROVIDER || (import.meta.env.PROD ? 'cloudinary' : 'r2')
+).trim().toLowerCase();
 const directUpload = (file, options) =>
   UPLOAD_PROVIDER === 'cloudinary' ? directCloudinaryUpload(file, options) : directR2Upload(file, options);
 
