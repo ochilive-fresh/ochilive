@@ -260,9 +260,13 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
         resumeActive();
       }
     };
+    // Connectivity dropped mid-playback: the element keeps its currentTime,
+    // so play() resumes from where it stopped instead of restarting.
+    const onOnline = () => resumeActive();
     const onPageHide = () => pauseAllMedia();
     const onTermsAccepted = () => resumeActive();
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onOnline);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('ochi-terms-accepted', onTermsAccepted);
     const videos = videosRef.current;
@@ -270,6 +274,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     const guards = playGuardRef.current;
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onOnline);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('ochi-terms-accepted', onTermsAccepted);
       videos.forEach((el) => {

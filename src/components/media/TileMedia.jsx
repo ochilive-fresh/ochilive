@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isVideoUrl } from '../../utils/media';
+import { getOptimizedVideoUrl } from '../../utils/cloudinaryVideo';
 
 const tileText = (item) => {
   const source = String(item.description || item.title || item.text || '').trim();
@@ -29,7 +30,9 @@ const buildTileCandidates = (item, isVideo) => {
   const media = String(item.mediaUrl || '');
   if (media) {
     if (isVideoUrl(media)) {
-      if (isVideo) push('video', media);
+      // Grid tiles only need a first-frame preview — the 480px variant is
+      // plenty and keeps profile/discover grids cheap on mobile data.
+      if (isVideo) push('video', getOptimizedVideoUrl(media, { width: 480 }));
     } else {
       push('img', media);
     }

@@ -10,6 +10,7 @@ import RoomStoryViewer from '../components/RoomStoryViewer';
 import AdCard from '../components/AdCard';
 import NetworkAdSlot from '../components/NetworkAdSlot';
 import { isNetworkAdEnabled } from '../config/adsense';
+import { getOptimizedVideoUrl } from '../utils/cloudinaryVideo';
 import RoomInfoButton from '../components/RoomInfoButton';
 import UserLink from '../components/UserLink';
 import { ROOM_AD_INTERVAL } from '../config/ads';
@@ -534,7 +535,7 @@ export default function RoomPage() {
                   </UserLink>
                 </div>
                 {post.mediaUrl ? (
-                  post.mediaType === 'video' ? <video src={post.mediaUrl} poster={post.thumbnailUrl} controls playsInline className="mt-3 max-h-[70vh] w-full bg-black object-contain" /> : <img src={post.mediaUrl} alt={post.text || 'Room post'} className="mt-3 max-h-[70vh] w-full object-contain" />
+                  post.mediaType === 'video' ? <video src={getOptimizedVideoUrl(post.mediaUrl)} poster={post.thumbnailUrl} controls playsInline className="mt-3 max-h-[70vh] w-full bg-black object-contain" /> : <img src={post.mediaUrl} alt={post.text || 'Room post'} className="mt-3 max-h-[70vh] w-full object-contain" />
                 ) : null}
                 {post.text ? <p className="whitespace-pre-wrap px-4 py-4 text-[15px] font-semibold leading-6 text-slate-100">{post.text}</p> : null}
                 <div className="flex items-center gap-5 border-t border-white/[0.07] px-4 py-3">

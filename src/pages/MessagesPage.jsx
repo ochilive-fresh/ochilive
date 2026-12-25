@@ -6,6 +6,7 @@ import { messageApi } from '../api/messageApi';
 import { useMessageSocket } from '../hooks/useMessageSocket';
 import { getStoredSession } from '../utils/session';
 import { uploadVideoFile } from '../api/dashboardApi';
+import { getOptimizedVideoUrl } from '../utils/cloudinaryVideo';
 
 const me = () => getStoredSession().user || {};
 const sameId = (a, b) => String(a || '') === String(b || '');
@@ -364,7 +365,7 @@ function ChatView({ conversationId }) {
                   {hasMedia && (isImage || isVideo) ? (
                     isImage
                       ? <img src={msg.mediaUrl} alt="" className="mb-1 max-h-64 rounded-lg object-cover" />
-                      : <video src={msg.mediaUrl} poster={msg.mediaThumbnail || undefined} muted playsInline preload="metadata" className="mb-1 max-h-64 rounded-lg bg-black object-contain" />
+                      : <video src={getOptimizedVideoUrl(msg.mediaUrl)} poster={msg.mediaThumbnail || undefined} muted playsInline preload="metadata" className="mb-1 max-h-64 rounded-lg bg-black object-contain" />
                   ) : null}
                   {msg.text ? <span className="whitespace-pre-wrap break-words">{msg.text}</span> : null}
                   <span className={`float-right ml-2 mt-1 text-[10px] leading-none ${mine ? 'text-[var(--ochi-on-accent-muted)]' : 'text-slate-400'}`}>{fmtTime(msg.createdAt)}</span>
