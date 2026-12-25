@@ -8,8 +8,14 @@ export const getNetworkInfo = () => {
   const effectiveType = conn.effectiveType || '';
   const saveData = Boolean(conn.saveData);
   const downlink = typeof conn.downlink === 'number' ? conn.downlink : null;
+  // Cellular counts as constrained even on "4g": every autoplayed video is
+  // metered data, so poster-only + tap-to-play is the right default there.
+  // (navigator.connection.type is Chromium-only; Safari/iOS lacks the whole
+  // API, which is why the manual Settings toggle still matters.)
+  const onCellular = conn.type === 'cellular';
   const constrained =
     saveData ||
+    onCellular ||
     isDataSaverEnabled() ||
     effectiveType === 'slow-2g' ||
     effectiveType === '2g' ||

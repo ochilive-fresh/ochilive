@@ -92,7 +92,10 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       safePause(el);
       try { el.currentTime = 0; } catch { /* ignore */ }
       applyMuted(el, true);
-      el.preload = conserveRef.current ? 'none' : 'metadata';
+      // Non-active videos download nothing — not even metadata. The next
+      // post is NOT preloaded; playback starts fetching when it becomes
+      // active (schedulePlay restores src + play() triggers the fetch).
+      el.preload = 'none';
     });
     const activeEl = nextId ? videosRef.current.get(nextId) : null;
     if (activeEl) {
@@ -133,7 +136,8 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     videosRef.current.set(key, el);
     const initialSrc = el.getAttribute('src');
     if (initialSrc) el.dataset.feedSrc = initialSrc;
-    el.preload = conserveRef.current ? 'none' : 'metadata';
+    // Only the on-screen video may fetch; everything else waits for activation.
+    el.preload = key === activeIdRef.current ? (conserveRef.current ? 'none' : 'auto') : 'none';
     applyMuted(el, true);
     const fn = () => {
       if (activeIdRef.current !== key) safePause(el);
@@ -241,8 +245,8 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
   useEffect(() => {
     videosRef.current.forEach((el, key) => {
       el.preload = key === activeIdRef.current
-        ? (conserveData ? 'metadata' : 'auto')
-        : (conserveData ? 'none' : 'metadata');
+        ? (conserveData ? 'none' : 'auto')
+        : 'none';
     });
   }, [conserveData]);
 

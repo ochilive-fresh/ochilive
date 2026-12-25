@@ -414,7 +414,7 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
         poster={poster || undefined}
         muted
         playsInline
-        preload="metadata"
+        preload="none"
         className={`absolute inset-0 h-full w-full bg-black transition-opacity duration-300 ${fitClass} ${loadState === 'ready' ? 'opacity-100' : 'opacity-0'}`}
         onLoadStart={handleLoadStart}
         onLoadedMetadata={handleLoadedMetadata}
