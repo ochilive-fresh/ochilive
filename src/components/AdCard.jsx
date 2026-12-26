@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { trackAdEvents } from '../api/adApi';
+import { getCloudinaryPosterUrl, getCloudinaryVideoUrl } from '../utils/cloudinaryVideo';
 
 // Paid ads are https-only (enforced server-side); relative paths are allowed for house/fallback ads.
 const isAllowedAdUrl = (url) => /^https:\/\//i.test(String(url || '')) || String(url || '').startsWith('/');
@@ -216,8 +217,8 @@ const FeedAd = ({ ad }) => {
         {showVideo ? (
           <video
             ref={videoRef}
-            src={ad.mediaUrl}
-            poster={ad.posterUrl || undefined}
+            src={getCloudinaryVideoUrl(ad.mediaUrl)}
+            poster={getCloudinaryPosterUrl(ad.posterUrl || ad.mediaUrl) || undefined}
             muted={muted}
             loop
             playsInline
@@ -245,7 +246,7 @@ const FeedAd = ({ ad }) => {
             onError={() => setFailed(true)}
           />
         ) : ad?.posterUrl ? (
-          <img src={ad.posterUrl} alt="" className="absolute inset-0 h-full w-full object-contain" />
+          <img src={getCloudinaryPosterUrl(ad.posterUrl)} alt="" className="absolute inset-0 h-full w-full object-contain" />
         ) : null}
 
         <span className="absolute left-3 top-3 z-20 rounded-full border border-white/10 bg-black/55 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-white backdrop-blur-md">
@@ -320,13 +321,13 @@ const StoryAd = ({
   return (
     <div className="relative flex h-full w-full items-center justify-center bg-black">
       {ad?.posterUrl && !started ? (
-        <img src={ad.posterUrl} alt="" className="absolute inset-0 h-full w-full object-contain" />
+        <img src={getCloudinaryPosterUrl(ad.posterUrl)} alt="" className="absolute inset-0 h-full w-full object-contain" />
       ) : null}
       <video
         ref={videoRef}
         key={ad?.id}
-        src={ad?.mediaUrl}
-        poster={ad?.posterUrl || undefined}
+        src={getCloudinaryVideoUrl(ad?.mediaUrl)}
+        poster={getCloudinaryPosterUrl(ad?.posterUrl || ad?.mediaUrl) || undefined}
         muted={muted}
         playsInline
         preload="auto"

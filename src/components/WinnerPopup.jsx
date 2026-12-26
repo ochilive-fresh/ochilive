@@ -5,6 +5,7 @@ import { getStoredSession } from '../utils/session';
 import { WINNER_POPUP_NOTE } from '../config/winnerPopup';
 import { CLAIM_SUBMITTED_LABEL } from '../config/prizeClaims';
 import ClaimPrizeSheet from './claims/ClaimPrizeSheet';
+import { getCloudinaryPosterUrl, getCloudinaryVideoUrl } from '../utils/cloudinaryVideo';
 
 const SHOW_WIN_EVENT = 'ochi:show-my-win';
 const seenKey = (id) => `ochi_win_seen_${id}`;
@@ -250,7 +251,7 @@ export default function WinnerPopup() {
               <>
                 {postUrl ? (
                   win.postMediaType === 'video'
-                    ? <video src={win.postMediaUrl} poster={win.postThumbnailUrl} muted playsInline preload="metadata" className="h-36 w-full bg-black object-cover" />
+                    ? <video src={getCloudinaryVideoUrl(win.postMediaUrl)} poster={getCloudinaryPosterUrl(win.postThumbnailUrl || win.postMediaUrl)} muted playsInline preload="metadata" className="h-36 w-full bg-black object-cover" />
                     : <img src={postUrl} alt="" className="h-36 w-full object-cover" />
                 ) : null}
                 <div className="px-4 py-3">

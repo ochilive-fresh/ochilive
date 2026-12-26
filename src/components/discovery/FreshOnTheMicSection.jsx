@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getDiscoverItems } from '../../api/dashboardApi';
 import UserLink from '../UserLink';
+import { getCloudinaryPosterUrl } from '../../utils/cloudinaryVideo';
 
 export default function FreshOnTheMicSection() {
   const [items, setItems] = useState([]);
@@ -42,7 +43,7 @@ export default function FreshOnTheMicSection() {
             <UserLink key={item.id || item.username} username={item.username} userId={item.creatorId || item.userId} className="group flex w-[76px] shrink-0 flex-col items-center gap-2 text-center">
               <span className="rounded-full bg-gradient-to-br from-[var(--ochi-accent)] to-[var(--ochi-accent-light)] p-[2px] transition group-hover:scale-105">
                 <span className="flex h-[68px] w-[68px] items-center justify-center overflow-hidden rounded-full border-[3px] border-[var(--ochi-bg)] bg-[var(--ochi-surface-raised)] text-lg font-semibold text-slate-200">
-                  {item.avatar || item.poster ? <img src={item.avatar || item.poster} alt="" loading="lazy" className="h-full w-full object-cover" /> : String(item.title || item.username || 'O').slice(0, 1).toUpperCase()}
+                  {item.avatar || item.poster ? <img src={getCloudinaryPosterUrl(item.avatar || item.poster)} alt="" loading="lazy" className="h-full w-full object-cover" /> : String(item.title || item.username || 'O').slice(0, 1).toUpperCase()}
                 </span>
               </span>
               <span className="w-full truncate text-[11px] font-medium text-slate-300">{item.title || `@${item.username}`}</span>

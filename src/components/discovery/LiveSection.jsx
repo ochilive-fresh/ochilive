@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getVideoFeed } from '../../api/dashboardApi';
 import UserLink from '../UserLink';
+import { getCloudinaryPosterUrl } from '../../utils/cloudinaryVideo';
 
 function Thumb({ src, title }) {
   return (
@@ -78,7 +79,7 @@ export default function LiveSection({ compact = false }) {
                 className="group overflow-hidden rounded-2xl border border-white/[0.08] bg-[var(--ochi-surface)] text-left shadow-[0_16px_40px_rgba(2,6,23,0.22)] transition duration-200 hover:-translate-y-1 hover:border-white/20 focus:outline-none focus:ring-2 focus:ring-[var(--ochi-accent-light)]/60"
               >
                 <div className="relative">
-                  <Thumb src={thumbnail} title={it.title || 'Live comedy'} />
+                  <Thumb src={getCloudinaryPosterUrl(thumbnail)} title={it.title || 'Live comedy'} />
                   <span className="absolute left-3 top-3 rounded-full bg-[var(--ochi-accent-strong)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--ochi-on-accent)] shadow-lg">
                     Live
                   </span>

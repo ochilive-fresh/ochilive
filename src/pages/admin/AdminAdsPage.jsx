@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getCloudinaryPosterUrl, getCloudinaryVideoUrl } from '../../utils/cloudinaryVideo';
 import DashboardShell from '../../components/DashboardShell';
 import AdminTabs from './AdminTabs';
 import {
@@ -327,7 +328,7 @@ function AdminAdsPage() {
               <div className="flex flex-wrap items-center gap-3">
                 {form.mediaUrl ? (
                   form.mediaType === 'video'
-                    ? <video src={form.mediaUrl} poster={form.posterUrl || undefined} muted playsInline className="h-20 w-14 rounded-xl bg-black object-contain" />
+                    ? <video src={getCloudinaryVideoUrl(form.mediaUrl)} poster={getCloudinaryPosterUrl(form.posterUrl || form.mediaUrl) || undefined} muted playsInline className="h-20 w-14 rounded-xl bg-black object-contain" />
                     : <img src={form.mediaUrl} alt="" className="h-20 w-14 rounded-xl bg-black object-contain" />
                 ) : <span className="flex h-20 w-14 items-center justify-center rounded-xl bg-white/[0.06] text-[10px] text-slate-500">None</span>}
                 <button type="button" onClick={() => mediaInputRef.current?.click()} disabled={Boolean(uploading)} className="rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.08] disabled:opacity-50">

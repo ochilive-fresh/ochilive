@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import DashboardShell from '../../components/DashboardShell';
 import AdminTabs from './AdminTabs';
 import UserLink from '../../components/UserLink';
+import { getCloudinaryPosterUrl } from '../../utils/cloudinaryVideo';
 import {
   getAdminCommunityRooms,
   updateAdminCommunityRoom,
@@ -168,9 +169,9 @@ function PostCard({ post, busy, onLikes, onToggleHidden, onTogglePin, onDelete }
       <div className="flex items-start gap-3">
         <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/[0.08] bg-black/30">
           {post.mediaType === 'photo' && post.mediaUrl ? (
-            <img src={post.mediaUrl} alt="" className="h-full w-full object-cover" />
+            <img src={getCloudinaryPosterUrl(post.mediaUrl)} alt="" className="h-full w-full object-cover" />
           ) : post.mediaType === 'video' && (post.thumbnailUrl || post.mediaUrl) ? (
-            <img src={post.thumbnailUrl || post.mediaUrl} alt="" className="h-full w-full object-cover" />
+            <img src={getCloudinaryPosterUrl(post.thumbnailUrl || post.mediaUrl)} alt="" className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-[9px] font-bold uppercase tracking-wider text-slate-500">{mediaLabel(post)}</div>
           )}

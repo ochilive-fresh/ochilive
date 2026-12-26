@@ -5,6 +5,7 @@ import NetworkAdSlot from './NetworkAdSlot';
 import { isNetworkAdEnabled } from '../config/adsense';
 import { getServingAds } from '../api/adApi';
 import { STORY_AD_INTERVAL, STORY_AD_MAX_SECONDS } from '../config/ads';
+import { getCloudinaryPosterUrl, getCloudinaryVideoUrl } from '../utils/cloudinaryVideo';
 
 const VIDEO_CAP_SECONDS = 30;
 const TEXT_SLIDE_MS = 5000;
@@ -365,8 +366,8 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
           <video
             ref={videoRef}
             key={current.id}
-            src={current.mediaUrl}
-            poster={current.thumbnailUrl || undefined}
+            src={getCloudinaryVideoUrl(current.mediaUrl)}
+            poster={getCloudinaryPosterUrl(current.thumbnailUrl || current.mediaUrl) || undefined}
             muted={muted}
             playsInline
             className="h-full w-full object-contain"
@@ -383,8 +384,8 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
 
         {preloadAd ? (
           <video
-            src={preloadAd.mediaUrl}
-            poster={preloadAd.posterUrl || undefined}
+            src={getCloudinaryVideoUrl(preloadAd.mediaUrl)}
+            poster={getCloudinaryPosterUrl(preloadAd.posterUrl || preloadAd.mediaUrl) || undefined}
             muted
             playsInline
             preload="auto"

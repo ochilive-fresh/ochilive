@@ -33,7 +33,7 @@ import { isNetworkAdEnabled } from '../config/adsense';
 import { getServingAds } from '../api/adApi';
 import { FEED_AD_INTERVAL } from '../config/ads';
 import { SHOW_LIVE_TAB } from '../config/features';
-import { getFeedVideoPosterUrl, getOptimizedVideoUrl, getUntransformedVideoUrl } from '../utils/cloudinaryVideo';
+import { getCloudinaryPosterUrl, getCloudinaryVideoUrl } from '../utils/cloudinaryVideo';
 
 const placeholderImage =
   'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&h=800&fit=crop&q=80';
@@ -279,7 +279,7 @@ const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPo
         {mountMedia || ad?.mediaUrl ? (
           <video
             ref={setVideoElement}
-            src={ad?.mediaUrl || undefined}
+            src={getCloudinaryVideoUrl(ad?.mediaUrl) || undefined}
             muted
             loop={Boolean(ad?.mediaUrl)}
             playsInline
@@ -302,29 +302,23 @@ const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPo
   );
 };
 
-const FeedVideo = memo(function FeedVideo({ videoId, src, originalSrc, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry, mountMedia = true, isActive = false, onRatio }) {
+const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry, mountMedia = true, isActive = false, onRatio }) {
   const [loadState, setLoadState] = useState('idle');
   const [mediaRatio, setMediaRatio] = useState(null);
   const [boxRatio, setBoxRatio] = useState(null);
-  const [useOriginalSrc, setUseOriginalSrc] = useState(false);
   const boxRef = useRef(null);
   const retryCount = useRef(0);
   const retryTimer = useRef(null);
   const spinnerTimer = useRef(null);
   const loadWatchdogRef = useRef(null);
-  const fallbackAttemptedRef = useRef(false);
   const videoRef = useRef(null);
   const videoIdRef = useRef(videoId);
   const isActiveRef = useRef(isActive);
   videoIdRef.current = videoId;
   isActiveRef.current = isActive;
-  const displaySrc = useOriginalSrc && originalSrc ? originalSrc : src;
-
   useEffect(() => {
-    fallbackAttemptedRef.current = false;
-    setUseOriginalSrc(false);
     retryCount.current = 0;
-  }, [src, originalSrc]);
+  }, [src]);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -373,12 +367,9 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, originalSrc, poster, r
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !displaySrc) return;
-    video.dataset.feedSrc = displaySrc;
-    if (!useOriginalSrc) return;
-    video.load();
-    onRetry?.(videoIdRef.current);
-  }, [displaySrc, onRetry, useOriginalSrc]);
+    if (!video || !src) return;
+    video.dataset.feedSrc = src;
+  }, [src]);
 
   const handleLoadStart = () => {
     setLoadState('loading');
@@ -392,10 +383,11 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, originalSrc, poster, r
       loadWatchdogRef.current = null;
       if (!isActiveRef.current) return;
       clearSpinnerTimer();
-      if (!fallbackAttemptedRef.current && originalSrc && src !== originalSrc) {
-        fallbackAttemptedRef.current = true;
+      if (retryCount.current < 2) {
+        const attempt = retryCount.current + 1;
+        retryCount.current = attempt;
         setLoadState('loading');
-        setUseOriginalSrc(true);
+        retryTimer.current = window.setTimeout(() => onRetry?.(videoIdRef.current), 500 * attempt);
         return;
       }
       setLoadState('error');
@@ -423,12 +415,6 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, originalSrc, poster, r
     clearLoadWatchdog();
     // Code 1 = aborted: caused by scrolling or pausing, not a real failure.
     if (mediaError?.code === 1) return;
-    if (!fallbackAttemptedRef.current && originalSrc && src !== originalSrc) {
-      fallbackAttemptedRef.current = true;
-      setLoadState('loading');
-      setUseOriginalSrc(true);
-      return;
-    }
     if (!mediaError) return;
     // Only surface real errors on the post that is actually active.
     if (!isActive) {
@@ -503,7 +489,7 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, originalSrc, poster, r
       ) : null}
       <video
         ref={setVideoElement}
-        src={isActive ? displaySrc : undefined}
+        src={isActive ? src : undefined}
         poster={poster || undefined}
         muted
         playsInline
@@ -1208,11 +1194,11 @@ function HomePage() {
   const openLogin = () => navigate('/login', { state: { from: location } });
 
   const getPreviewImage = (video) => {
-    return video?.optimizedThumbnailUrl || video?.thumbnailUrl || video?.mediaUrl || placeholderImage;
+    return getCloudinaryPosterUrl(video?.optimizedThumbnailUrl || video?.thumbnailUrl || video?.mediaUrl || placeholderImage);
   };
 
   const getPosterImage = (video) => {
-    return getFeedVideoPosterUrl(video?.mediaUrl || video?.optimizedMediaUrl || video?.thumbnailUrl);
+    return getCloudinaryPosterUrl(video?.mediaUrl || video?.optimizedMediaUrl || video?.thumbnailUrl);
   };
 
   const handleSelectTab = (tabKey) => {
@@ -1879,8 +1865,7 @@ function HomePage() {
                   <FeedVideoErrorBoundary key={video.id} poster={getPosterImage(video)}>
                     <FeedVideo
                       videoId={video.id}
-                      src={getOptimizedVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
-                      originalSrc={getUntransformedVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
+                      src={getCloudinaryVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
                       poster={getPosterImage(video)}
                       registerVideo={playback.registerVideo}
                       progressBarRefs={progressBarRefs}
@@ -2178,8 +2163,8 @@ function HomePage() {
                 </div>
               ) : isVideoType(activeCommentVideo) && activeCommentVideo.mediaUrl ? (
                 <video
-                  src={activeCommentVideo.mediaUrl}
-                  poster={activeCommentVideo.thumbnailUrl || undefined}
+                  src={getCloudinaryVideoUrl(activeCommentVideo.mediaUrl)}
+                  poster={getCloudinaryPosterUrl(activeCommentVideo.thumbnailUrl || activeCommentVideo.mediaUrl) || undefined}
                   controls
                   playsInline
                   preload="metadata"

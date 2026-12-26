@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { getCloudinaryPosterUrl, getCloudinaryVideoUrl } from '../../utils/cloudinaryVideo';
 
 const isVideoUrl = (url) => {
   const value = String(url || '').toLowerCase();
@@ -28,6 +29,7 @@ function ContentTile({ item }) {
   let thumbnail = String(item.thumbnailUrl || '');
   if (isVideoUrl(thumbnail)) thumbnail = '';
   if (!thumbnail && !isVideo) thumbnail = mediaUrl;
+  if (thumbnail) thumbnail = getCloudinaryPosterUrl(thumbnail);
   const hasMedia = Boolean(thumbnail);
   const showVideoFrame = isVideo && !hasMedia && Boolean(mediaUrl);
   const views = compactCount(item.views);
@@ -46,7 +48,7 @@ function ContentTile({ item }) {
       {hasMedia ? (
         <img src={thumbnail} alt={item.title || 'post media'} loading="lazy" className="h-full w-full object-cover" />
       ) : showVideoFrame ? (
-        <video src={mediaUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" aria-hidden="true" />
+        <video src={getCloudinaryVideoUrl(mediaUrl)} poster={getCloudinaryPosterUrl(mediaUrl)} muted playsInline preload="metadata" className="h-full w-full object-cover" aria-hidden="true" />
       ) : (
         <span className="flex h-full w-full items-center justify-center px-3 text-center text-[13px] font-semibold leading-5 text-slate-300">
           {tileText(item)}
