@@ -8,7 +8,9 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
   const videosRef = useRef(new Map());
   const postsRef = useRef(new Map());
   const playGuardRef = useRef(new Map());
+  const retryPendingRef = useRef(new Set());
   const activeIdRef = useRef(null);
+  const visibleRatiosRef = useRef(new Map());
   const observerRef = useRef(null);
   const playTimerRef = useRef(null);
   const conserveRef = useRef(conserveData);
@@ -28,18 +30,35 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
   };
 
   const playElement = useCallback((id) => {
-    const el = videosRef.current.get(String(id));
+    const key = String(id);
+    const el = videosRef.current.get(key);
     if (!el) return;
     applyMuted(el, Boolean(getMutedRef.current?.()));
-    el.play().then(() => {
-      if (activeIdRef.current !== String(id)) safePause(el);
-    }).catch(() => {
-      if (activeIdRef.current !== String(id)) return;
+    const handlePlayFailure = () => {
+      if (activeIdRef.current !== key) return;
       if (!el.muted) {
-        applyMuted(el, true);
-        el.play().catch(() => undefined);
+        videosRef.current.forEach((video) => applyMuted(video, true));
+        onMutedChangeRef.current?.(key, true);
+        try {
+          Promise.resolve(el.play()).then(() => {
+            retryPendingRef.current.delete(key);
+            if (activeIdRef.current !== key) safePause(el);
+          }).catch(() => retryPendingRef.current.add(key));
+        } catch {
+          retryPendingRef.current.add(key);
+        }
+        return;
       }
-    });
+      retryPendingRef.current.add(key);
+    };
+    try {
+      Promise.resolve(el.play()).then(() => {
+        retryPendingRef.current.delete(key);
+        if (activeIdRef.current !== key) safePause(el);
+      }).catch(handlePlayFailure);
+    } catch {
+      handlePlayFailure();
+    }
   }, []);
 
   const schedulePlay = useCallback((id) => {
@@ -74,18 +93,25 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     activeIdRef.current = nextId;
     const orderedKeys = [...postsRef.current.keys()];
     const activeIndex = nextId ? orderedKeys.indexOf(nextId) : -1;
+    const nextVideoId = activeIndex < 0
+      ? null
+      : orderedKeys.slice(activeIndex + 1).find((key) => videosRef.current.has(key));
     videosRef.current.forEach((el, key) => {
-      const index = orderedKeys.indexOf(key);
-      const distance = activeIndex >= 0 && index >= 0 ? Math.abs(index - activeIndex) : nextId ? 999 : 0;
       if (key !== nextId) {
         safePause(el);
       }
-      if (distance > 2) {
+      const shouldLoad = key === nextId || key === nextVideoId;
+      const savedSrc = el.dataset.feedSrc || el.getAttribute('src');
+      if (shouldLoad && savedSrc && el.getAttribute('src') !== savedSrc) {
+        el.setAttribute('src', savedSrc);
+        el.load();
+      } else if (!shouldLoad && el.hasAttribute('src')) {
         el.removeAttribute('src');
         el.load();
       }
-      el.preload = key === nextId ? 'auto' : distance === 1 && !conserveRef.current ? 'metadata' : 'none';
+      el.preload = key === nextId ? 'auto' : key === nextVideoId && !conserveRef.current ? 'metadata' : 'none';
     });
+    retryPendingRef.current.delete(prevId);
     schedulePlay(nextId);
     onActiveChangeRef.current?.(nextId, prevId);
     if (import.meta.env.DEV) {
@@ -105,6 +131,8 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       if (old && old !== el) {
         old.removeEventListener('play', guard.fn);
         old.removeEventListener('volumechange', guard.muteFn);
+        old.removeEventListener('loadeddata', guard.retryFn);
+        old.removeEventListener('canplay', guard.retryFn);
       }
     }
     if (!el) {
@@ -113,8 +141,11 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       if (existing && g) {
         existing.removeEventListener('play', g.fn);
         existing.removeEventListener('volumechange', g.muteFn);
+        existing.removeEventListener('loadeddata', g.retryFn);
+        existing.removeEventListener('canplay', g.retryFn);
       }
       playGuardRef.current.delete(key);
+      retryPendingRef.current.delete(key);
       videosRef.current.delete(key);
       return;
     }
@@ -123,16 +154,18 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     if (initialSrc) el.dataset.feedSrc = initialSrc;
     const orderedKeys = [...postsRef.current.keys()];
     const activeIndex = orderedKeys.indexOf(activeIdRef.current);
-    const index = orderedKeys.indexOf(key);
-    const distance = activeIndex >= 0 && index >= 0 ? Math.abs(index - activeIndex) : 0;
+    const nextVideoId = activeIndex < 0
+      ? null
+      : orderedKeys.slice(activeIndex + 1).find((postKey) => videosRef.current.has(postKey));
+    const shouldLoad = key === activeIdRef.current || key === nextVideoId;
     el.preload = key === activeIdRef.current
       ? 'auto'
-      : distance === 1 && !conserveRef.current ? 'metadata' : 'none';
-    if (distance > 2) {
+      : key === nextVideoId && !conserveRef.current ? 'metadata' : 'none';
+    if (!shouldLoad && el.hasAttribute('src')) {
       el.removeAttribute('src');
       el.load();
     }
-    applyMuted(el, true);
+    applyMuted(el, Boolean(getMutedRef.current?.()));
     const fn = () => {
       if (activeIdRef.current !== key) safePause(el);
     };
@@ -140,13 +173,23 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     // button always reflects what the viewer actually hears — including when
     // the browser forces muted playback after rejecting unmuted autoplay.
     const muteFn = () => {
-      if (activeIdRef.current === key) onMutedChangeRef.current?.(key, el.muted);
+      if (activeIdRef.current !== key) return;
+      videosRef.current.forEach((video) => {
+        if (video !== el) applyMuted(video, el.muted);
+      });
+      onMutedChangeRef.current?.(key, el.muted);
     };
-    playGuardRef.current.set(key, { fn, muteFn });
+    const retryFn = () => {
+      if (activeIdRef.current !== key || !retryPendingRef.current.has(key)) return;
+      retryPendingRef.current.delete(key);
+      playElement(key);
+    };
+    playGuardRef.current.set(key, { fn, muteFn, retryFn });
     el.addEventListener('play', fn);
     el.addEventListener('volumechange', muteFn);
-    // Keep nearby players mounted so scrolling back can reuse their source.
-    // If this is already the active post, setActive ran before the video mounted.
+    el.addEventListener('loadeddata', retryFn);
+    el.addEventListener('canplay', retryFn);
+    // The active post may be selected before its video element mounts.
     if (activeIdRef.current === key) playElement(key);
   }, [playElement]);
 
@@ -157,6 +200,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       const prev = postsRef.current.get(key);
       if (prev) observerRef.current?.unobserve(prev);
       postsRef.current.delete(key);
+      visibleRatiosRef.current.delete(key);
       return;
     }
     postsRef.current.set(key, el);
@@ -174,29 +218,32 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     if (typeof IntersectionObserver === 'undefined') return undefined;
     const root = scrollRootRef?.current ?? null;
     const observer = new IntersectionObserver((entries) => {
-      let best = null;
       entries.forEach((entry) => {
         const id = entry.target.dataset.feedMediaId;
         if (!id) return;
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.6 && (!best || entry.intersectionRatio > best.ratio)) {
-          best = { id, ratio: entry.intersectionRatio };
-        }
-        if (!entry.isIntersecting && activeIdRef.current === id) {
-          setActive(null);
-        }
+        if (entry.isIntersecting && entry.intersectionRatio > 0) visibleRatiosRef.current.set(id, entry.intersectionRatio);
+        else visibleRatiosRef.current.delete(id);
       });
-      if (best) setActive(best.id);
-    }, { root, rootMargin: '-45% 0px -45% 0px', threshold: [0, 0.25, 0.5, 0.6, 0.75, 1] });
+      const best = [...visibleRatiosRef.current.entries()]
+        .sort((a, b) => b[1] - a[1])[0];
+      setActive(best?.[0] ?? null);
+    }, { root, threshold: [0, 0.25, 0.5, 0.75, 1] });
     observerRef.current = observer;
     postsRef.current.forEach((el) => observer.observe(el));
     return () => {
       observerRef.current = null;
       observer.disconnect();
+      visibleRatiosRef.current.clear();
     };
   }, [scrollRootRef, setActive]);
 
   const pauseAllMedia = useCallback(() => {
     videosRef.current.forEach((el) => safePause(el));
+  }, []);
+
+  const pause = useCallback((id) => {
+    const el = videosRef.current.get(String(id));
+    if (el) safePause(el);
   }, []);
 
   const resumeActive = useCallback(() => {
@@ -206,18 +253,6 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
   const setAllMuted = useCallback((muted) => {
     videosRef.current.forEach((el) => { applyMuted(el, muted); });
   }, []);
-
-  const togglePlayback = useCallback((id) => {
-    const key = String(id);
-    const el = videosRef.current.get(key);
-    if (!el) return;
-    if (el.paused) {
-      if (activeIdRef.current !== key) setActive(key);
-      playElement(key);
-    } else {
-      safePause(el);
-    }
-  }, [playElement, setActive]);
 
   const replay = useCallback((id) => {
     const key = String(id);
@@ -240,11 +275,12 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     videosRef.current.forEach((el, key) => {
       const orderedKeys = [...postsRef.current.keys()];
       const activeIndex = orderedKeys.indexOf(activeIdRef.current);
-      const index = orderedKeys.indexOf(key);
-      const distance = activeIndex >= 0 && index >= 0 ? Math.abs(index - activeIndex) : 0;
+      const nextVideoId = activeIndex < 0
+        ? null
+        : orderedKeys.slice(activeIndex + 1).find((postKey) => videosRef.current.has(postKey));
       el.preload = key === activeIdRef.current
         ? 'auto'
-        : distance === 1 && !conserveData ? 'metadata' : 'none';
+        : key === nextVideoId && !conserveData ? 'metadata' : 'none';
     });
   }, [conserveData]);
 
@@ -282,6 +318,8 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       videos.clear();
       posts.clear();
       guards.clear();
+      retryPendingRef.current.clear();
+      visibleRatiosRef.current.clear();
       activeIdRef.current = null;
       if (playTimerRef.current) {
         window.clearTimeout(playTimerRef.current);
@@ -296,9 +334,9 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     registerPost,
     setActive,
     pauseAllMedia,
+    pause,
     resumeActive,
     setAllMuted,
-    togglePlayback,
     replay,
     reload,
     isActive,

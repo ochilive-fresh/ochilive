@@ -66,6 +66,38 @@ const readFeedState = () => {
 // would exceed sessionStorage quota. The quiet refresh restores them.
 const slimFeedItems = (items) => (items || []).map(({ commentThread: _commentThread, ...rest }) => rest);
 
+const isR2MediaUrl = (value) => {
+  if (!value) return false;
+  try {
+    const host = new URL(String(value), window.location.origin).hostname.toLowerCase();
+    return host === 'media.ochilive.cc' ||
+      host.endsWith('.r2.dev') ||
+      host === 'r2.cloudflarestorage.com' ||
+      host.endsWith('.r2.cloudflarestorage.com');
+  } catch {
+    return false;
+  }
+};
+
+const isAllowedFeedPost = (post) => {
+  const mediaUrls = [
+    post?.mediaUrl,
+    post?.optimizedMediaUrl,
+    post?.thumbnailUrl,
+    post?.optimizedThumbnailUrl,
+  ].filter(Boolean);
+  if (mediaUrls.some(isR2MediaUrl)) return false;
+  if (!mediaUrls.length) return true;
+  const primaryMediaUrl = post?.mediaUrl || post?.optimizedMediaUrl || post?.thumbnailUrl || post?.optimizedThumbnailUrl;
+  try {
+    return new URL(String(primaryMediaUrl), window.location.origin).hostname.toLowerCase() === 'res.cloudinary.com';
+  } catch {
+    return false;
+  }
+};
+
+const filterFeedPosts = (items) => (Array.isArray(items) ? items : []).filter(isAllowedFeedPost);
+
 const writeFeedState = (state) => {
   try {
     sessionStorage.setItem(FEED_STATE_KEY, JSON.stringify(state));
@@ -620,9 +652,7 @@ function HomePage() {
   const seenCacheRef = useRef({ key: '', ids: new Set() });
   const feedTabRef = useRef(activeTab);
   feedTabRef.current = activeTab;
-  // Actual muted state of the active video — kept in sync via volumechange
-  // events inside useFeedPlayback, so the button always matches reality
-  // (browsers force muted autoplay until the first user tap).
+  // Shared muted state for every video in the feed.
   const [feedMuted, setFeedMuted] = useState(true);
   const [conserveData, setConserveData] = useState(() => isConstrainedConnection());
   const [mediaAspect, setMediaAspect] = useState({});
@@ -794,7 +824,7 @@ function HomePage() {
       if (stored?.tab === 'for_you' && stored.items?.length) {
         restoredFeedRef.current = true;
         console.debug('[feed-state] restoring', { posts: stored.items.length, activeId: stored.activeId, y: stored.y });
-        setVideos(stored.items);
+        setVideos(filterFeedPosts(stored.items));
         feedCursorRef.current = stored.cursor || null;
         const more = Boolean(stored.cursor && (stored.cursor.unseen || stored.cursor.seen || stored.cursor.room));
         hasMoreFeedRef.current = more;
@@ -831,10 +861,10 @@ function HomePage() {
       .then((data) => {
         if (!active) return;
         const likedIds = readLikedVideoIds();
-        const mapped = Array.isArray(data) ? data.map((video) => ({
+        const mapped = filterFeedPosts(data).map((video) => ({
           ...video,
           liked: typeof video.liked === 'boolean' ? video.liked : likedIds.has(String(video.id)),
-        })) : [];
+        }));
         setVideos((current) => {
           const base = restoredFeedRef.current ? mergeFeedCounts(current, mapped) : orderFeedPosts(mapped);
           // A just-published post always belongs at the very top — the merge
@@ -972,7 +1002,10 @@ function HomePage() {
     scrollRootRef: feedScrollRef,
     getMuted: () => feedMutedRef.current,
     onActiveChange: handlePlaybackActive,
-    onMutedChange: (_id, muted) => setFeedMuted(muted),
+    onMutedChange: (_id, muted) => {
+      feedMutedRef.current = muted;
+      setFeedMuted(muted);
+    },
     conserveData,
   });
   const { pauseAllMedia, resumeActive } = playback;
@@ -1062,7 +1095,7 @@ function HomePage() {
     setLoadingMore(true);
     try {
       const feed = await getVideoFeedPage(activeTab, cursor);
-      const items = Array.isArray(feed) ? feed : (feed?.items || []);
+      const items = filterFeedPosts(Array.isArray(feed) ? feed : (feed?.items || []));
       const nextCursor = Array.isArray(feed) ? null : (feed?.nextCursor || null);
       feedCursorRef.current = nextCursor;
       const more = Boolean(nextCursor && (nextCursor.unseen || nextCursor.seen || nextCursor.room));
@@ -1299,7 +1332,7 @@ function HomePage() {
 
     const pendingTap = window.setTimeout(() => {
       tapTimers.current.delete(video.id);
-      playback.togglePlayback(video.id);
+      playback.pause(video.id);
     }, 320);
     tapTimers.current.set(video.id, pendingTap);
   };
@@ -1685,11 +1718,14 @@ function HomePage() {
     videos.forEach((video) => videoByKey.set(`post:${video.id}`, video));
     const isMediaKey = (key) => key.startsWith('ad-slot:') || isVideoType(videoByKey.get(key));
     const activeIndex = activeFeedKey == null ? 0 : feedOrderKeys.indexOf(activeFeedKey);
-    feedOrderKeys.forEach((key, index) => {
-      if (isMediaKey(key) && Math.abs(index - Math.max(activeIndex, 0)) <= 2) {
-        allowed.add(key);
-      }
-    });
+    if (activeIndex < 0) {
+      feedOrderKeys.filter(isMediaKey).slice(0, 2).forEach((key) => allowed.add(key));
+    } else {
+      const activeKey = feedOrderKeys[activeIndex];
+      if (isMediaKey(activeKey)) allowed.add(activeKey);
+      const nextMediaKey = feedOrderKeys.slice(activeIndex + 1).find(isMediaKey);
+      if (nextMediaKey) allowed.add(nextMediaKey);
+    }
     return allowed;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feedOrderKeys, activeFeedKey, videos]);
