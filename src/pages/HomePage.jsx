@@ -34,6 +34,7 @@ import { getServingAds } from '../api/adApi';
 import { FEED_AD_INTERVAL } from '../config/ads';
 import { SHOW_LIVE_TAB } from '../config/features';
 import { isConstrainedConnection } from '../utils/network';
+import { getOptimizedVideoUrl, getUntransformedVideoUrl } from '../utils/cloudinaryVideo';
 
 const placeholderImage =
   'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&h=800&fit=crop&q=80';
@@ -270,16 +271,29 @@ const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPo
   );
 };
 
-const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry, mountMedia = true, isActive = false, onRatio }) {
+const FeedVideo = memo(function FeedVideo({ videoId, src, originalSrc, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry, mountMedia = true, isActive = false, onRatio }) {
   const [loadState, setLoadState] = useState('idle');
   const [mediaRatio, setMediaRatio] = useState(null);
   const [boxRatio, setBoxRatio] = useState(null);
+  const [useOriginalSrc, setUseOriginalSrc] = useState(false);
   const boxRef = useRef(null);
   const retryCount = useRef(0);
   const retryTimer = useRef(null);
   const spinnerTimer = useRef(null);
+  const loadWatchdogRef = useRef(null);
+  const fallbackAttemptedRef = useRef(false);
+  const videoRef = useRef(null);
   const videoIdRef = useRef(videoId);
+  const isActiveRef = useRef(isActive);
   videoIdRef.current = videoId;
+  isActiveRef.current = isActive;
+  const displaySrc = useOriginalSrc && originalSrc ? originalSrc : src;
+
+  useEffect(() => {
+    fallbackAttemptedRef.current = false;
+    setUseOriginalSrc(false);
+    retryCount.current = 0;
+  }, [src, originalSrc]);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -301,21 +315,60 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
     }
   };
 
+  const clearLoadWatchdog = () => {
+    if (loadWatchdogRef.current) {
+      window.clearTimeout(loadWatchdogRef.current);
+      loadWatchdogRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (isActive) return;
+    clearSpinnerTimer();
+    clearLoadWatchdog();
+    setLoadState((current) => (current === 'ready' ? current : 'idle'));
+  }, [isActive]);
+
   useEffect(() => () => {
     clearSpinnerTimer();
+    clearLoadWatchdog();
     if (retryTimer.current) window.clearTimeout(retryTimer.current);
   }, []);
 
   const setVideoElement = useCallback((node) => {
+    videoRef.current = node;
     registerVideo?.(videoIdRef.current, node);
   }, [registerVideo]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !displaySrc) return;
+    video.dataset.feedSrc = displaySrc;
+    if (!useOriginalSrc) return;
+    video.load();
+    onRetry?.(videoIdRef.current);
+  }, [displaySrc, onRetry, useOriginalSrc]);
 
   const handleLoadStart = () => {
     setLoadState('loading');
     clearSpinnerTimer();
+    clearLoadWatchdog();
     spinnerTimer.current = window.setTimeout(() => {
+      spinnerTimer.current = null;
       setLoadState((current) => (current === 'loading' ? 'buffering' : current));
     }, 700);
+    loadWatchdogRef.current = window.setTimeout(() => {
+      loadWatchdogRef.current = null;
+      if (!isActiveRef.current) return;
+      clearSpinnerTimer();
+      if (!fallbackAttemptedRef.current && originalSrc && src !== originalSrc) {
+        fallbackAttemptedRef.current = true;
+        setLoadState('loading');
+        setUseOriginalSrc(true);
+        return;
+      }
+      setLoadState('error');
+    }, 15000);
   };
 
   const handleLoadedMetadata = (event) => {
@@ -328,6 +381,7 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
 
   const handleCanPlay = () => {
     clearSpinnerTimer();
+    clearLoadWatchdog();
     retryCount.current = 0;
     setLoadState('ready');
   };
@@ -335,8 +389,16 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
   const handleError = (event) => {
     const mediaError = event.currentTarget?.error;
     clearSpinnerTimer();
+    clearLoadWatchdog();
     // Code 1 = aborted: caused by scrolling or pausing, not a real failure.
-    if (!mediaError || mediaError.code === 1) return;
+    if (mediaError?.code === 1) return;
+    if (!fallbackAttemptedRef.current && originalSrc && src !== originalSrc) {
+      fallbackAttemptedRef.current = true;
+      setLoadState('loading');
+      setUseOriginalSrc(true);
+      return;
+    }
+    if (!mediaError) return;
     // Only surface real errors on the post that is actually active.
     if (!isActive) {
       setLoadState('idle');
@@ -374,16 +436,16 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
   const fitClass = fit === 'cover' ? 'object-cover' : 'object-contain';
 
   if (!mountMedia) {
-    return (
+    return poster ? (
       <img
-        src={poster || src}
+        src={poster}
         alt=""
         aria-hidden="true"
         loading="lazy"
         decoding="async"
         className="absolute inset-0 h-full w-full bg-black object-cover"
       />
-    );
+    ) : null;
   }
 
   return (
@@ -410,15 +472,18 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
       ) : null}
       <video
         ref={setVideoElement}
-        src={src}
+        src={displaySrc}
         poster={poster || undefined}
         muted
         playsInline
+        autoPlay={isActive}
         preload="none"
         className={`absolute inset-0 h-full w-full bg-black transition-opacity duration-300 ${fitClass} ${loadState === 'ready' ? 'opacity-100' : 'opacity-0'}`}
         onLoadStart={handleLoadStart}
+        onWaiting={handleLoadStart}
         onLoadedMetadata={handleLoadedMetadata}
         onCanPlay={handleCanPlay}
+        onPlaying={handleCanPlay}
         onError={handleError}
         onTimeUpdate={handleTimeUpdate}
         onEnded={() => onEnded?.(videoIdRef.current)}
@@ -1619,14 +1684,12 @@ function HomePage() {
     const videoByKey = new Map();
     videos.forEach((video) => videoByKey.set(`post:${video.id}`, video));
     const isMediaKey = (key) => key.startsWith('ad-slot:') || isVideoType(videoByKey.get(key));
-    const activeIndex = activeFeedKey == null ? -1 : feedOrderKeys.indexOf(activeFeedKey);
-    const start = activeIndex >= 0 ? activeIndex : 0;
-    const upcoming = feedOrderKeys
-      .map((key, index) => ({ key, index }))
-      .filter(({ key, index }) => index >= start && isMediaKey(key))
-      .map(({ key }) => key);
-    if (upcoming[0]) allowed.add(upcoming[0]);
-    if (upcoming[1]) allowed.add(upcoming[1]);
+    const activeIndex = activeFeedKey == null ? 0 : feedOrderKeys.indexOf(activeFeedKey);
+    feedOrderKeys.forEach((key, index) => {
+      if (isMediaKey(key) && Math.abs(index - Math.max(activeIndex, 0)) <= 2) {
+        allowed.add(key);
+      }
+    });
     return allowed;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feedOrderKeys, activeFeedKey, videos]);
@@ -1776,7 +1839,8 @@ function HomePage() {
                 ) : isVideoType(video) ? (
                   <FeedVideo
                     videoId={video.id}
-                    src={video.mediaUrl || video.thumbnailUrl}
+                    src={getOptimizedVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
+                    originalSrc={getUntransformedVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
                     poster={getPosterImage(video)}
                     registerVideo={playback.registerVideo}
                     progressBarRefs={progressBarRefs}

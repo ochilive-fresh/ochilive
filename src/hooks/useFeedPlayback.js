@@ -27,11 +27,9 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     try { el.defaultMuted = muted; } catch { /* ignore */ }
   };
 
-  const playElement = useCallback((id, userInitiated = false) => {
+  const playElement = useCallback((id) => {
     const el = videosRef.current.get(String(id));
     if (!el) return;
-    // On constrained connections never autoplay — the user taps to play.
-    if (conserveRef.current && !userInitiated) return;
     applyMuted(el, Boolean(getMutedRef.current?.()));
     el.play().then(() => {
       if (activeIdRef.current !== String(id)) safePause(el);
@@ -56,7 +54,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       const el = videosRef.current.get(String(id));
       if (!el) return;
       const savedSrc = el.dataset.feedSrc || el.getAttribute('src');
-      if (savedSrc) {
+      if (savedSrc && el.getAttribute('src') !== savedSrc) {
         el.dataset.feedSrc = savedSrc;
         el.setAttribute('src', savedSrc);
         try { el.load(); } catch { /* ignore */ }
@@ -78,29 +76,16 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     const activeIndex = nextId ? orderedKeys.indexOf(nextId) : -1;
     videosRef.current.forEach((el, key) => {
       const index = orderedKeys.indexOf(key);
-      const distance = activeIndex >= 0 && index >= 0 ? Math.abs(index - activeIndex) : 999;
-      if (key !== nextId && key !== nextId && distance > 1) {
+      const distance = activeIndex >= 0 && index >= 0 ? Math.abs(index - activeIndex) : nextId ? 999 : 0;
+      if (key !== nextId) {
         safePause(el);
-        try { el.currentTime = 0; } catch { /* ignore */ }
-        applyMuted(el, true);
+      }
+      if (distance > 2) {
         el.removeAttribute('src');
         el.load();
-        el.preload = 'none';
-        return;
       }
-      if (key === nextId) return;
-      safePause(el);
-      try { el.currentTime = 0; } catch { /* ignore */ }
-      applyMuted(el, true);
-      // Non-active videos download nothing — not even metadata. The next
-      // post is NOT preloaded; playback starts fetching when it becomes
-      // active (schedulePlay restores src + play() triggers the fetch).
-      el.preload = 'none';
+      el.preload = key === nextId ? 'auto' : distance === 1 && !conserveRef.current ? 'metadata' : 'none';
     });
-    const activeEl = nextId ? videosRef.current.get(nextId) : null;
-    if (activeEl) {
-      activeEl.preload = conserveRef.current ? 'none' : 'auto';
-    }
     schedulePlay(nextId);
     onActiveChangeRef.current?.(nextId, prevId);
     if (import.meta.env.DEV) {
@@ -136,8 +121,17 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     videosRef.current.set(key, el);
     const initialSrc = el.getAttribute('src');
     if (initialSrc) el.dataset.feedSrc = initialSrc;
-    // Only the on-screen video may fetch; everything else waits for activation.
-    el.preload = key === activeIdRef.current ? (conserveRef.current ? 'none' : 'auto') : 'none';
+    const orderedKeys = [...postsRef.current.keys()];
+    const activeIndex = orderedKeys.indexOf(activeIdRef.current);
+    const index = orderedKeys.indexOf(key);
+    const distance = activeIndex >= 0 && index >= 0 ? Math.abs(index - activeIndex) : 0;
+    el.preload = key === activeIdRef.current
+      ? 'auto'
+      : distance === 1 && !conserveRef.current ? 'metadata' : 'none';
+    if (distance > 2) {
+      el.removeAttribute('src');
+      el.load();
+    }
     applyMuted(el, true);
     const fn = () => {
       if (activeIdRef.current !== key) safePause(el);
@@ -151,8 +145,8 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     playGuardRef.current.set(key, { fn, muteFn });
     el.addEventListener('play', fn);
     el.addEventListener('volumechange', muteFn);
-    // Videos mount lazily (active + next post only). If this element belongs to
-    // the already-active post, start playback now — setActive ran before mount.
+    // Keep nearby players mounted so scrolling back can reuse their source.
+    // If this is already the active post, setActive ran before the video mounted.
     if (activeIdRef.current === key) playElement(key);
   }, [playElement]);
 
@@ -219,7 +213,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     if (!el) return;
     if (el.paused) {
       if (activeIdRef.current !== key) setActive(key);
-      playElement(key, true);
+      playElement(key);
     } else {
       safePause(el);
     }
@@ -230,7 +224,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     const el = videosRef.current.get(key);
     if (!el) return;
     try { el.currentTime = 0; } catch { /* ignore */ }
-    if (activeIdRef.current === key) playElement(key, true);
+    if (activeIdRef.current === key) playElement(key);
   }, [playElement]);
 
   const reload = useCallback((id) => {
@@ -238,15 +232,19 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     const el = videosRef.current.get(key);
     if (!el) return;
     el.load();
-    if (activeIdRef.current === key) playElement(key, true);
+    if (activeIdRef.current === key) playElement(key);
   }, [playElement]);
 
   // Keep preload hints in sync if the connection class changes mid-session.
   useEffect(() => {
     videosRef.current.forEach((el, key) => {
+      const orderedKeys = [...postsRef.current.keys()];
+      const activeIndex = orderedKeys.indexOf(activeIdRef.current);
+      const index = orderedKeys.indexOf(key);
+      const distance = activeIndex >= 0 && index >= 0 ? Math.abs(index - activeIndex) : 0;
       el.preload = key === activeIdRef.current
-        ? (conserveData ? 'none' : 'auto')
-        : 'none';
+        ? 'auto'
+        : distance === 1 && !conserveData ? 'metadata' : 'none';
     });
   }, [conserveData]);
 

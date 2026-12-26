@@ -8,8 +8,8 @@ export const getNetworkInfo = () => {
   const effectiveType = conn.effectiveType || '';
   const saveData = Boolean(conn.saveData);
   const downlink = typeof conn.downlink === 'number' ? conn.downlink : null;
-  // Cellular counts as constrained even on "4g": every autoplayed video is
-  // metered data, so poster-only + tap-to-play is the right default there.
+  // Cellular counts as constrained even on "4g": keep the next video from
+  // preloading metadata while allowing the active clip to autoplay.
   // (navigator.connection.type is Chromium-only; Safari/iOS lacks the whole
   // API, which is why the manual Settings toggle still matters.)
   const onCellular = conn.type === 'cellular';
@@ -26,8 +26,8 @@ export const getNetworkInfo = () => {
 export const isConstrainedConnection = () => getNetworkInfo().constrained;
 
 // Manual data-saver override (Settings toggle). Persisted locally and treated
-// exactly like a constrained connection: poster-only media, no autoplay,
-// minimal preloading.
+// like a constrained connection: autoplay only the active clip and skip
+// metadata preloading for the next one.
 const DATA_SAVER_KEY = 'ochi-data-saver';
 
 export const isDataSaverEnabled = () => {
