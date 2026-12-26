@@ -33,8 +33,7 @@ import { isNetworkAdEnabled } from '../config/adsense';
 import { getServingAds } from '../api/adApi';
 import { FEED_AD_INTERVAL } from '../config/ads';
 import { SHOW_LIVE_TAB } from '../config/features';
-import { isConstrainedConnection } from '../utils/network';
-import { getOptimizedVideoUrl, getUntransformedVideoUrl } from '../utils/cloudinaryVideo';
+import { getFeedVideoPosterUrl, getOptimizedVideoUrl, getUntransformedVideoUrl } from '../utils/cloudinaryVideo';
 
 const placeholderImage =
   'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&h=800&fit=crop&q=80';
@@ -504,7 +503,7 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, originalSrc, poster, r
       ) : null}
       <video
         ref={setVideoElement}
-        src={displaySrc}
+        src={isActive ? displaySrc : undefined}
         poster={poster || undefined}
         muted
         playsInline
@@ -676,7 +675,6 @@ function HomePage() {
   feedTabRef.current = activeTab;
   // Shared muted state for every video in the feed.
   const [feedMuted, setFeedMuted] = useState(true);
-  const [conserveData, setConserveData] = useState(() => isConstrainedConnection());
   const [mediaAspect, setMediaAspect] = useState({});
   const updateMediaAspect = (id, ratio) => {
     const key = String(id);
@@ -1007,19 +1005,6 @@ function HomePage() {
     if (post) startPostTimers(post);
   };
 
-  // Adapt when the connection class changes (e.g. user switches to saver mode)
-  // or the manual data-saver toggle flips.
-  useEffect(() => {
-    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    const onChange = () => setConserveData(isConstrainedConnection());
-    conn?.addEventListener?.('change', onChange);
-    window.addEventListener('ochi-data-saver-change', onChange);
-    return () => {
-      conn?.removeEventListener?.('change', onChange);
-      window.removeEventListener('ochi-data-saver-change', onChange);
-    };
-  }, []);
-
   const playback = useFeedPlayback({
     scrollRootRef: feedScrollRef,
     getMuted: () => feedMutedRef.current,
@@ -1028,7 +1013,6 @@ function HomePage() {
       feedMutedRef.current = muted;
       setFeedMuted(muted);
     },
-    conserveData,
   });
   const { pauseAllMedia, resumeActive } = playback;
   const { activeIdRef: playbackActiveIdRef } = playback;
@@ -1227,11 +1211,8 @@ function HomePage() {
     return video?.optimizedThumbnailUrl || video?.thumbnailUrl || video?.mediaUrl || placeholderImage;
   };
 
-  const isVideoFileUrl = (url) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(url || ''));
-
   const getPosterImage = (video) => {
-    const thumbnail = video?.optimizedThumbnailUrl || video?.thumbnailUrl;
-    return thumbnail && !isVideoFileUrl(thumbnail) ? thumbnail : null;
+    return getFeedVideoPosterUrl(video?.mediaUrl || video?.optimizedMediaUrl || video?.thumbnailUrl);
   };
 
   const handleSelectTab = (tabKey) => {

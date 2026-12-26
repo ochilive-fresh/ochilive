@@ -4,7 +4,7 @@ const safePause = (el) => {
   try { el.pause(); } catch { /* ignore */ }
 };
 
-export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMutedChange, conserveData = false }) {
+export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMutedChange }) {
   const videosRef = useRef(new Map());
   const postsRef = useRef(new Map());
   const playGuardRef = useRef(new Map());
@@ -13,8 +13,6 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
   const visibleRatiosRef = useRef(new Map());
   const observerRef = useRef(null);
   const playTimerRef = useRef(null);
-  const conserveRef = useRef(conserveData);
-  conserveRef.current = conserveData;
   const getMutedRef = useRef(getMuted);
   const onActiveChangeRef = useRef(onActiveChange);
   const onMutedChangeRef = useRef(onMutedChange);
@@ -91,16 +89,11 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       return;
     }
     activeIdRef.current = nextId;
-    const orderedKeys = [...postsRef.current.keys()];
-    const activeIndex = nextId ? orderedKeys.indexOf(nextId) : -1;
-    const nextVideoId = activeIndex < 0
-      ? null
-      : orderedKeys.slice(activeIndex + 1).find((key) => videosRef.current.has(key));
     videosRef.current.forEach((el, key) => {
       if (key !== nextId) {
         safePause(el);
       }
-      const shouldLoad = key === nextId || key === nextVideoId;
+      const shouldLoad = key === nextId;
       const savedSrc = el.dataset.feedSrc || el.getAttribute('src');
       if (shouldLoad && savedSrc && el.getAttribute('src') !== savedSrc) {
         el.setAttribute('src', savedSrc);
@@ -109,7 +102,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
         el.removeAttribute('src');
         el.load();
       }
-      el.preload = key === nextId ? 'auto' : key === nextVideoId && !conserveRef.current ? 'metadata' : 'none';
+      el.preload = 'none';
     });
     retryPendingRef.current.delete(prevId);
     schedulePlay(nextId);
@@ -152,15 +145,8 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     videosRef.current.set(key, el);
     const initialSrc = el.getAttribute('src');
     if (initialSrc) el.dataset.feedSrc = initialSrc;
-    const orderedKeys = [...postsRef.current.keys()];
-    const activeIndex = orderedKeys.indexOf(activeIdRef.current);
-    const nextVideoId = activeIndex < 0
-      ? null
-      : orderedKeys.slice(activeIndex + 1).find((postKey) => videosRef.current.has(postKey));
-    const shouldLoad = key === activeIdRef.current || key === nextVideoId;
-    el.preload = key === activeIdRef.current
-      ? 'auto'
-      : key === nextVideoId && !conserveRef.current ? 'metadata' : 'none';
+    const shouldLoad = key === activeIdRef.current;
+    el.preload = 'none';
     if (!shouldLoad && el.hasAttribute('src')) {
       el.removeAttribute('src');
       el.load();
@@ -269,20 +255,6 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     el.load();
     if (activeIdRef.current === key) playElement(key);
   }, [playElement]);
-
-  // Keep preload hints in sync if the connection class changes mid-session.
-  useEffect(() => {
-    videosRef.current.forEach((el, key) => {
-      const orderedKeys = [...postsRef.current.keys()];
-      const activeIndex = orderedKeys.indexOf(activeIdRef.current);
-      const nextVideoId = activeIndex < 0
-        ? null
-        : orderedKeys.slice(activeIndex + 1).find((postKey) => videosRef.current.has(postKey));
-      el.preload = key === activeIdRef.current
-        ? 'auto'
-        : key === nextVideoId && !conserveData ? 'metadata' : 'none';
-    });
-  }, [conserveData]);
 
   const isActive = useCallback((id) => activeIdRef.current === String(id), []);
 
