@@ -1,4 +1,4 @@
-﻿import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+﻿import { Component, Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import { useFeedPlayback } from '../hooks/useFeedPlayback';
@@ -542,6 +542,28 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, originalSrc, poster, r
     </div>
   );
 });
+
+class FeedVideoErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error) {
+    console.error('[feed-video] Failed to render video item', error);
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return this.props.poster
+      ? <img src={this.props.poster} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full bg-black object-cover" />
+      : <div aria-hidden="true" className="absolute inset-0 bg-black" />;
+  }
+}
 
 const formatPostDate = (value) => {
   const timestamp = new Date(value).getTime();
@@ -1716,7 +1738,7 @@ function HomePage() {
     const allowed = new Set();
     const videoByKey = new Map();
     videos.forEach((video) => videoByKey.set(`post:${video.id}`, video));
-    const isMediaKey = (key) => key.startsWith('ad-slot:') || isVideoType(videoByKey.get(key));
+    const isMediaKey = (key) => typeof key === 'string' && (key.startsWith('ad-slot:') || isVideoType(videoByKey.get(key)));
     const activeIndex = activeFeedKey == null ? 0 : feedOrderKeys.indexOf(activeFeedKey);
     if (activeIndex < 0) {
       feedOrderKeys.filter(isMediaKey).slice(0, 2).forEach((key) => allowed.add(key));
@@ -1832,7 +1854,7 @@ function HomePage() {
       ) : error && !videos.length ? (
         <div role="alert" className="mt-4 rounded-[28px] border border-white/[0.08] bg-[var(--ochi-surface)] p-6 text-slate-100 sm:p-8">
           <span className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ochi-accent-10)] text-lg text-[var(--ochi-accent-light)]">!</span>
-          <p className="text-lg font-semibold text-white">{videoId ? 'This post is no longer available.' : 'The room didn’t load.'}</p>
+          <p className="text-lg font-semibold text-white">{videoId ? 'This post is no longer available.' : 'The feed didn’t load.'}</p>
           <p className="mt-2 text-sm text-slate-400">{error}</p>
           <div className="mt-5 flex flex-wrap gap-2">
             <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="rounded-full bg-[var(--ochi-accent-strong)] px-4 py-2 text-sm font-semibold text-[var(--ochi-on-accent)] transition hover:bg-[var(--ochi-accent-hover)]">Try again</button>
@@ -1873,22 +1895,24 @@ function HomePage() {
                     <p className="whitespace-pre-wrap break-words text-lg font-bold leading-7 text-white sm:text-xl">{video.text || video.description}</p>
                   </div>
                 ) : isVideoType(video) ? (
-                  <FeedVideo
-                    videoId={video.id}
-                    src={getOptimizedVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
-                    originalSrc={getUntransformedVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
-                    poster={getPosterImage(video)}
-                    registerVideo={playback.registerVideo}
-                    progressBarRefs={progressBarRefs}
-                    onEnded={feedVideoEnded}
-                    onTap={feedVideoTap}
-                    onHoldStart={feedVideoHoldStart}
-                    onHoldEnd={feedVideoHoldEnd}
-                    onRetry={playback.reload}
-                    mountMedia={allowedFeedKeys.has(`post:${video.id}`)}
-                    isActive={activeFeedKey === `post:${video.id}`}
-                    onRatio={updateMediaAspect}
-                  />
+                  <FeedVideoErrorBoundary key={video.id} poster={getPosterImage(video)}>
+                    <FeedVideo
+                      videoId={video.id}
+                      src={getOptimizedVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
+                      originalSrc={getUntransformedVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
+                      poster={getPosterImage(video)}
+                      registerVideo={playback.registerVideo}
+                      progressBarRefs={progressBarRefs}
+                      onEnded={feedVideoEnded}
+                      onTap={feedVideoTap}
+                      onHoldStart={feedVideoHoldStart}
+                      onHoldEnd={feedVideoHoldEnd}
+                      onRetry={playback.reload}
+                      mountMedia={allowedFeedKeys.has(`post:${video.id}`)}
+                      isActive={activeFeedKey === `post:${video.id}`}
+                      onRatio={updateMediaAspect}
+                    />
+                  </FeedVideoErrorBoundary>
                 ) : (
                   <>
                     <img
