@@ -63,10 +63,15 @@ export default function WinnerPopup() {
   const dialogRef = useRef(null);
   const queueRef = useRef([]);
   const currentRef = useRef(null);
+  const queuedWinIdsRef = useRef(new Set());
   const session = getStoredSession();
 
-  useEffect(() => { queueRef.current = queue; }, [queue]);
-  useEffect(() => { currentRef.current = current; }, [current]);
+  useEffect(() => {
+    queueRef.current = queue;
+    currentRef.current = current;
+    queuedWinIdsRef.current = new Set(queue.map((win) => win.id));
+    if (current?.id) queuedWinIdsRef.current.add(current.id);
+  }, [queue, current]);
 
   const fetchWins = useCallback(async ({ manual = false } = {}) => {
     if (!session.token) { devLog('not shown: no session token'); return; }
@@ -79,7 +84,11 @@ export default function WinnerPopup() {
     }
     if (!Array.isArray(wins) || !wins.length) { devLog('not shown: no wins returned for this user'); return; }
 
-    const queued = new Set(queueRef.current.map((w) => w.id));
+    const queued = new Set([
+      ...queuedWinIdsRef.current,
+      ...queueRef.current.map((w) => w.id),
+      ...(currentRef.current?.id ? [currentRef.current.id] : []),
+    ]);
     const candidates = manual
       ? wins // "View my win" reopens any in-window win, claimed or not
       : wins.filter((w) => w.claimable !== false && !isLocallySeen(w.id));
@@ -96,6 +105,7 @@ export default function WinnerPopup() {
     }
     const fresh = candidates.filter((w) => !queued.has(w.id) && w.id !== currentRef.current?.id);
     if (!fresh.length) { devLog(manual ? 'manual open: already showing' : 'not shown: all wins already queued/seen'); return; }
+    fresh.forEach((win) => queuedWinIdsRef.current.add(win.id));
     devLog(`${manual ? 'manual open' : 'auto show'}: ${fresh.map((w) => w.id).join(', ')}`);
     setQueue((q) => [...q, ...fresh]);
   }, [session.token]);
@@ -142,6 +152,7 @@ export default function WinnerPopup() {
   const close = useCallback((win, action) => {
     if (!win) return;
     markSeen(win);
+    queuedWinIdsRef.current.delete(win.id);
     setQueue((q) => q.filter((w) => w.id !== win.id));
     setCurrent(null);
     if (action === 'post' && win.postId) {
@@ -299,7 +310,7 @@ export default function WinnerPopup() {
           <p className="pt-1 text-center text-[13px] leading-5 text-slate-400">{WINNER_POPUP_NOTE}</p>
         </div>
       </div>
-      <ClaimPrizeSheet open={claimOpen} onClose={() => { setClaimOpen(false); fetchWins({ manual: true }); }} preferredWinnerId={win.id} />
+      <ClaimPrizeSheet open={claimOpen} onClose={() => { setClaimOpen(false); fetchWins(); }} preferredWinnerId={win.id} />
       <style>{`
         @keyframes winner-pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
         @keyframes winner-bounce { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }

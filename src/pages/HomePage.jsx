@@ -33,7 +33,7 @@ import { isNetworkAdEnabled } from '../config/adsense';
 import { getServingAds } from '../api/adApi';
 import { FEED_AD_INTERVAL } from '../config/ads';
 import { SHOW_LIVE_TAB } from '../config/features';
-import { getCloudinaryVideoUrl } from '../utils/cloudinaryVideo';
+import { getCloudinaryPosterUrl, getCloudinaryVideoUrl } from '../utils/cloudinaryVideo';
 
 const placeholderImage =
   'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&h=800&fit=crop&q=80';
@@ -64,38 +64,6 @@ const readFeedState = () => {
 // Comment threads are the heaviest field; drop them first if the payload
 // would exceed sessionStorage quota. The quiet refresh restores them.
 const slimFeedItems = (items) => (items || []).map(({ commentThread: _commentThread, ...rest }) => rest);
-
-const isR2MediaUrl = (value) => {
-  if (!value) return false;
-  try {
-    const host = new URL(String(value), window.location.origin).hostname.toLowerCase();
-    return host === 'media.ochilive.cc' ||
-      host.endsWith('.r2.dev') ||
-      host === 'r2.cloudflarestorage.com' ||
-      host.endsWith('.r2.cloudflarestorage.com');
-  } catch {
-    return false;
-  }
-};
-
-const isAllowedFeedPost = (post) => {
-  const mediaUrls = [
-    post?.mediaUrl,
-    post?.optimizedMediaUrl,
-    post?.thumbnailUrl,
-    post?.optimizedThumbnailUrl,
-  ].filter(Boolean);
-  if (mediaUrls.some(isR2MediaUrl)) return false;
-  if (!mediaUrls.length) return true;
-  const primaryMediaUrl = post?.mediaUrl || post?.optimizedMediaUrl || post?.thumbnailUrl || post?.optimizedThumbnailUrl;
-  try {
-    return new URL(String(primaryMediaUrl), window.location.origin).hostname.toLowerCase() === 'res.cloudinary.com';
-  } catch {
-    return false;
-  }
-};
-
-const filterFeedPosts = (items) => (Array.isArray(items) ? items : []).filter(isAllowedFeedPost);
 
 const writeFeedState = (state) => {
   try {
@@ -832,7 +800,7 @@ function HomePage() {
       if (stored?.tab === 'for_you' && stored.items?.length) {
         restoredFeedRef.current = true;
         console.debug('[feed-state] restoring', { posts: stored.items.length, activeId: stored.activeId, y: stored.y });
-        setVideos(filterFeedPosts(stored.items));
+        setVideos(stored.items);
         feedCursorRef.current = stored.cursor || null;
         const more = Boolean(stored.cursor && (stored.cursor.unseen || stored.cursor.seen || stored.cursor.room));
         hasMoreFeedRef.current = more;
@@ -869,7 +837,7 @@ function HomePage() {
       .then((data) => {
         if (!active) return;
         const likedIds = readLikedVideoIds();
-        const mapped = filterFeedPosts(data).map((video) => ({
+        const mapped = (Array.isArray(data) ? data : []).map((video) => ({
           ...video,
           liked: typeof video.liked === 'boolean' ? video.liked : likedIds.has(String(video.id)),
         }));
@@ -1091,7 +1059,7 @@ function HomePage() {
     setLoadingMore(true);
     try {
       const feed = await getVideoFeedPage(activeTab, cursor);
-      const items = filterFeedPosts(Array.isArray(feed) ? feed : (feed?.items || []));
+      const items = Array.isArray(feed) ? feed : (feed?.items || []);
       const nextCursor = Array.isArray(feed) ? null : (feed?.nextCursor || null);
       feedCursorRef.current = nextCursor;
       const more = Boolean(nextCursor && (nextCursor.unseen || nextCursor.seen || nextCursor.room));
@@ -1201,8 +1169,18 @@ function HomePage() {
     return video?.optimizedThumbnailUrl || video?.thumbnailUrl || (isVideoType(video) ? placeholderImage : video?.mediaUrl || placeholderImage);
   };
 
+  const isVideoFileUrl = (url) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(url || '')) || String(url || '').includes('/video/upload/');
+
   const getPosterImage = (video) => {
-    return video?.thumbnailUrl || video?.optimizedThumbnailUrl || undefined;
+    const candidates = [video?.optimizedThumbnailUrl, video?.thumbnailUrl];
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+      // Cloudinary video URLs become a generated JPEG poster; other video
+      // URLs (e.g. R2 fallback thumbnails) are useless as <video> posters.
+      const poster = getCloudinaryPosterUrl(candidate);
+      if (poster && (!isVideoFileUrl(poster) || /\.jpe?g(\?|#|$)/i.test(poster))) return poster;
+    }
+    return undefined;
   };
 
   const handleSelectTab = (tabKey) => {
@@ -1325,7 +1303,7 @@ function HomePage() {
 
     const pendingTap = window.setTimeout(() => {
       tapTimers.current.delete(video.id);
-      playback.pause(video.id);
+      playback.togglePlayback(video.id);
     }, 320);
     tapTimers.current.set(video.id, pendingTap);
   };
@@ -1897,7 +1875,7 @@ function HomePage() {
                   <FeedVideoErrorBoundary key={video.id} poster={getPosterImage(video)}>
                     <FeedVideo
                       videoId={video.id}
-                      src={video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl}
+                      src={getCloudinaryVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
                       poster={getPosterImage(video)}
                       registerVideo={playback.registerVideo}
                       progressBarRefs={progressBarRefs}
@@ -2195,7 +2173,7 @@ function HomePage() {
                 </div>
               ) : isVideoType(activeCommentVideo) && activeCommentVideo.mediaUrl ? (
                 <video
-                  src={activeCommentVideo.mediaUrl}
+                  src={getCloudinaryVideoUrl(activeCommentVideo.mediaUrl)}
                   poster={activeCommentVideo.thumbnailUrl || undefined}
                   controls
                   playsInline

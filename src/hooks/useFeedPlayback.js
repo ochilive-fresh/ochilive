@@ -10,7 +10,6 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
   const playGuardRef = useRef(new Map());
   const retryPendingRef = useRef(new Set());
   const activeIdRef = useRef(null);
-  const visibleRatiosRef = useRef(new Map());
   const observerRef = useRef(null);
   const playTimerRef = useRef(null);
   const getMutedRef = useRef(getMuted);
@@ -186,7 +185,6 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       const prev = postsRef.current.get(key);
       if (prev) observerRef.current?.unobserve(prev);
       postsRef.current.delete(key);
-      visibleRatiosRef.current.delete(key);
       return;
     }
     postsRef.current.set(key, el);
@@ -204,22 +202,24 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     if (typeof IntersectionObserver === 'undefined') return undefined;
     const root = scrollRootRef?.current ?? null;
     const observer = new IntersectionObserver((entries) => {
+      let best = null;
       entries.forEach((entry) => {
         const id = entry.target.dataset.feedMediaId;
         if (!id) return;
-        if (entry.isIntersecting && entry.intersectionRatio > 0) visibleRatiosRef.current.set(id, entry.intersectionRatio);
-        else visibleRatiosRef.current.delete(id);
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.6 && (!best || entry.intersectionRatio > best.ratio)) {
+          best = { id, ratio: entry.intersectionRatio };
+        }
+        if (!entry.isIntersecting && activeIdRef.current === id) {
+          setActive(null);
+        }
       });
-      const best = [...visibleRatiosRef.current.entries()]
-        .sort((a, b) => b[1] - a[1])[0];
-      setActive(best?.[0] ?? null);
-    }, { root, threshold: [0, 0.25, 0.5, 0.75, 1] });
+      if (best) setActive(best.id);
+    }, { root, rootMargin: '-45% 0px -45% 0px', threshold: [0, 0.25, 0.5, 0.6, 0.75, 1] });
     observerRef.current = observer;
     postsRef.current.forEach((el) => observer.observe(el));
     return () => {
       observerRef.current = null;
       observer.disconnect();
-      visibleRatiosRef.current.clear();
     };
   }, [scrollRootRef, setActive]);
 
@@ -231,6 +231,18 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     const el = videosRef.current.get(String(id));
     if (el) safePause(el);
   }, []);
+
+  const togglePlayback = useCallback((id) => {
+    const key = String(id);
+    const el = videosRef.current.get(key);
+    if (!el) return;
+    if (el.paused) {
+      if (activeIdRef.current !== key) setActive(key);
+      playElement(key);
+    } else {
+      safePause(el);
+    }
+  }, [playElement, setActive]);
 
   const resumeActive = useCallback(() => {
     if (activeIdRef.current) playElement(activeIdRef.current);
@@ -291,7 +303,6 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       posts.clear();
       guards.clear();
       retryPendingRef.current.clear();
-      visibleRatiosRef.current.clear();
       activeIdRef.current = null;
       if (playTimerRef.current) {
         window.clearTimeout(playTimerRef.current);
@@ -307,6 +318,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     setActive,
     pauseAllMedia,
     pause,
+    togglePlayback,
     resumeActive,
     setAllMuted,
     replay,
