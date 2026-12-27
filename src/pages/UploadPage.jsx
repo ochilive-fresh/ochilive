@@ -824,7 +824,7 @@ function UploadPage() {
           form.append('file', mediaFileRef.current);
           const uploadResp = await uploadMediaWithRetry(form, (event) => {
             if (event.total) setProgress(Math.round((event.loaded / event.total) * 100));
-          }, (stage) => setStatus(stage === 'upload' ? 'Uploading media...' : 'Preparing media...'));
+          }, (stage) => setStatus(stage === 'upload' ? 'Uploading media...' : stage === 'compress' ? 'Compressing video...' : 'Preparing media...'));
           mediaUrlToSend = uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
           thumbnailUrlToSend = uploadResp.thumbnailUrl || (previewType === 'video' ? '' : uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend);
         } else if (previewUrl.startsWith('blob:') || previewUrl.startsWith('data:')) {
@@ -835,7 +835,7 @@ function UploadPage() {
           form.append('file', file);
           const uploadResp = await uploadMediaWithRetry(form, (event) => {
             if (event.total) setProgress(Math.round((event.loaded / event.total) * 100));
-          }, (stage) => setStatus(stage === 'upload' ? 'Uploading media...' : 'Preparing media...'));
+          }, (stage) => setStatus(stage === 'upload' ? 'Uploading media...' : stage === 'compress' ? 'Compressing video...' : 'Preparing media...'));
           mediaUrlToSend = uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
           thumbnailUrlToSend = uploadResp.thumbnailUrl || (previewType === 'video' ? '' : uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend);
         }

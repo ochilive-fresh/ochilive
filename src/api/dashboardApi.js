@@ -153,7 +153,16 @@ export const uploadVideoPost = async (payload) => {
   return data;
 };
 
-const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+// Upload ceiling: generous on purpose — a video must never be rejected just
+// because it could not be squeezed small. Viewer-side data saving is a goal,
+// not a gate.
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+// Videos at or under this size in a browser-playable container upload as-is;
+// re-encoding them would only add minutes of "Preparing" for no benefit.
+const PASS_THROUGH_MAX_BYTES = 25 * 1024 * 1024;
+const COMPRESS_MAX_DIM = 720;
+const COMPRESS_VIDEO_BPS = 1_200_000;
+const COMPRESS_AUDIO_BPS = 128_000;
 const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm', 'm4v', '3gp'];
 const IMAGE_MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' };
 const VIDEO_MIME_BY_EXT = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4v: 'video/x-m4v', '3gp': 'video/3gpp' };
@@ -201,11 +210,6 @@ const r2Sign = async (payload) => {
   if (!upload?.uploadUrl || !upload?.key) throw new Error('Upload could not be prepared.');
   return upload;
 };
-
-const COMPRESS_OVER_BYTES = 1.5 * 1024 * 1024;
-const COMPRESS_MAX_DIM = 720;
-const COMPRESS_VIDEO_BPS = 600_000;
-const COMPRESS_AUDIO_BPS = 96_000;
 
 // Uploads fail for very different reasons — tag them so the UI can show the
 // real cause instead of a generic "connection dropped" for everything.
@@ -258,7 +262,7 @@ const compressVideoFile = async (file) => {
     await waitEvent(video, 'loadedmetadata');
     const duration = video.duration;
     if (!Number.isFinite(duration) || duration <= 0 || duration > 600) return file;
-    if (file.size <= COMPRESS_OVER_BYTES && Math.max(video.videoWidth, video.videoHeight) <= COMPRESS_MAX_DIM) return file;
+    if (file.size <= 3 * 1024 * 1024 && Math.max(video.videoWidth, video.videoHeight) <= COMPRESS_MAX_DIM) return file;
 
     const scale = Math.min(1, COMPRESS_MAX_DIM / Math.max(video.videoWidth || 1, video.videoHeight || 1));
     const canvas = document.createElement('canvas');
@@ -346,6 +350,31 @@ const compressVideoFile = async (file) => {
     try { URL.revokeObjectURL(url); } catch { /* noop */ }
     return file;
   }
+};
+
+const PLAYABLE_VIDEO_EXTENSIONS = new Set(['mp4', 'm4v', 'webm']);
+const isPlayableContainer = (file) => {
+  const mime = String(file?.type || '').split(';')[0].trim().toLowerCase();
+  if (mime === 'video/mp4' || mime === 'video/webm') return true;
+  const ext = String(file?.name || '').split('.').pop()?.toLowerCase() || '';
+  return PLAYABLE_VIDEO_EXTENSIONS.has(ext);
+};
+
+// Decides whether a picked video needs re-encoding. Ready-to-play files under
+// PASS_THROUGH_MAX_BYTES upload untouched — re-encoding them would only add
+// minutes of "Preparing" for no benefit. Everything else gets ONE bounded
+// re-encode attempt; any failure falls back to the original file, so an
+// upload is never rejected just because compression did not help.
+const prepareVideoForUpload = async (file, onStage) => {
+  if (!(file instanceof File)) return file;
+  if (file.size <= PASS_THROUGH_MAX_BYTES && isPlayableContainer(file)) return file;
+  onStage?.('compress');
+  try {
+    const compressed = await compressVideoFile(file);
+    // Only swap when the result is a genuinely different, smaller file.
+    if (compressed !== file && compressed.size < file.size) return compressed;
+  } catch { /* fall through to the original */ }
+  return file;
 };
 
 const probeVideoFile = (file) => new Promise((resolve) => {
@@ -457,16 +486,20 @@ const postFileToCloudinary = (upload, file, onUploadProgress) => {
 
 const directCloudinaryUpload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES, onUploadProgress, onStage } = {}) => {
   if (!(file instanceof File)) throw new Error('No file provided.');
-  if (file.size > maxBytes) {
+  const type = resourceType || detectUploadResourceType(file);
+  if (type !== 'video' && file.size > maxBytes) {
     const mb = Math.round(maxBytes / (1024 * 1024));
     throw new Error(`Files must be ${mb} MB or smaller.`);
   }
-  const type = resourceType || detectUploadResourceType(file);
 
   onStage?.('prepare');
   let mediaMeta = null;
   if (type === 'video') {
-    try { file = await compressVideoFile(file); } catch { /* keep original */ }
+    file = await prepareVideoForUpload(file, onStage);
+    if (file.size > maxBytes) {
+      const mb = Math.round(maxBytes / (1024 * 1024));
+      throw new Error(`This video is too large — the limit is ${mb} MB. Try a shorter clip.`);
+    }
     try { mediaMeta = await probeVideoFile(file); } catch { /* metadata is best-effort */ }
   } else {
     try {
@@ -515,13 +548,14 @@ const directUpload = async (file, options) =>
 
 const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES, onUploadProgress, onStage } = {}) => {
   if (!(file instanceof File)) throw new Error('No file provided.');
-  if (file.size > maxBytes) {
+  const type = resourceType || detectUploadResourceType(file);
+  // Videos get a compression attempt before the ceiling applies — a big file
+  // that compresses under the limit is fine; only what stays too big fails.
+  if (type !== 'video' && file.size > maxBytes) {
     const mb = Math.round(maxBytes / (1024 * 1024));
     throw uploadError('too_large', `This file is too large — the limit is ${mb} MB.`);
   }
-  const type = resourceType || detectUploadResourceType(file);
   let mime = resolveUploadMime(file, type);
-  const originalVideoFile = type === 'video' ? file : null;
 
   // Kick off the sign request immediately — it overlaps the (potentially
   // slow) in-browser compression instead of queueing behind it. If
@@ -531,17 +565,13 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
   const signPromise = r2Sign({ kind: 'media', resourceType: type, contentType: mime, fileName: file.name });
   signPromise.catch(() => { /* handled when awaited below */ });
 
-  // Recompress R2 videos before signing the upload.
+  // Prepare the video: ready MP4/WebM files pass through untouched; bigger or
+  // unsupported files get one bounded re-encode, with the original as fallback.
   if (type === 'video') {
-    file = await compressVideoFile(file);
-    if (file === originalVideoFile) {
-      const sourceMeta = await probeVideoFile(file);
-      if (!sourceMeta.width || !sourceMeta.height) {
-        throw uploadError('unsupported', 'This video could not be read by your browser. Try exporting it as MP4 (H.264) and upload again.');
-      }
-      if (file.size > COMPRESS_OVER_BYTES || Math.max(sourceMeta.width, sourceMeta.height) > COMPRESS_MAX_DIM) {
-        throw uploadError('unsupported', 'This video could not be compressed enough for upload. Try a shorter clip or an MP4/H.264 version.');
-      }
+    file = await prepareVideoForUpload(file, onStage);
+    if (file.size > maxBytes) {
+      const mb = Math.round(maxBytes / (1024 * 1024));
+      throw uploadError('too_large', `This video is too large — the limit is ${mb} MB. Try a shorter clip.`);
     }
     mime = resolveUploadMime(file, type);
   }
