@@ -770,25 +770,35 @@ function UploadPage() {
   };
 
   const uploadMediaWithRetry = async (form, onProgress, onStage) => {
-    try {
-      return await uploadVideoFile(form, onProgress, onStage);
-    } catch (firstError) {
-      console.warn('[upload] media upload failed, retrying once', {
-        file: mediaFileRef.current ? {
-          name: mediaFileRef.current.name,
-          type: mediaFileRef.current.type,
-          size: mediaFileRef.current.size,
-        } : { previewType, previewSize: previewUrl?.length },
-        error: firstError?.message,
-        status: firstError?.response?.status,
-        response: firstError?.response?.data,
-      });
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      setStatus('Connection dropped — retrying…');
-      // Keep the retrying status while the second attempt prepares; only
-      // switch back to upload status once bytes are actually moving.
-      return uploadVideoFile(form, onProgress, (stage) => { if (stage === 'upload') onStage?.(stage); });
+    const logFailure = (error, attempt) => console.warn(`[upload] media upload failed (attempt ${attempt})`, {
+      file: mediaFileRef.current ? {
+        name: mediaFileRef.current.name,
+        type: mediaFileRef.current.type,
+        size: mediaFileRef.current.size,
+      } : { previewType, previewSize: previewUrl?.length },
+      uploadCode: error?.uploadCode || null,
+      retryable: error?.retryable ?? null,
+      error: error?.message,
+      status: error?.response?.status,
+      response: error?.response?.data,
+    });
+    // Deterministic failures (too large, unreadable/unsupported video,
+    // server rejection) fail identically on retry — don't waste minutes
+    // re-compressing. Only network drops and 5xx get retried, with backoff.
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await uploadVideoFile(form, onProgress, onStage);
+      } catch (error) {
+        logFailure(error, attempt);
+        const status = Number(error?.response?.status || 0);
+        const retryable = error?.retryable === true || (!error?.response && !error?.uploadCode) || status >= 500;
+        if (!retryable || attempt === maxAttempts) throw error;
+        setStatus(attempt === 1 ? 'Connection dropped — retrying…' : 'Still retrying…');
+        await new Promise((resolve) => setTimeout(resolve, 1200 * attempt));
+      }
     }
+    throw new Error('Upload failed.');
   };
 
   const handlePublish = async () => {
@@ -830,6 +840,12 @@ function UploadPage() {
           thumbnailUrlToSend = uploadResp.thumbnailUrl || (previewType === 'video' ? '' : uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend);
         }
 
+        // Never publish a broken post: the media URL must be a real hosted
+        // URL, not an empty value or a local blob/data URL.
+        if (!mediaUrlToSend || mediaUrlToSend.startsWith('blob:') || mediaUrlToSend.startsWith('data:')) {
+          throw new Error('The upload finished but did not return a media URL. Please try again.');
+        }
+
         setProgress(100);
         setStatus('Publishing your post...');
         const publishResponse = await uploadVideoPost({
@@ -865,7 +881,7 @@ function UploadPage() {
         status: error?.response?.status,
         response: error?.response?.data,
       });
-      setStatus("Couldn't upload. Tap to retry.");
+      setStatus(error?.userMessage || error?.response?.data?.message || "Couldn't upload. Tap to retry.");
     } finally {
       publishInFlightRef.current = false;
       setUploading(false);

@@ -186,7 +186,10 @@ const putToR2 = async (upload, body, onUploadProgress) => {
       'Cache-Control': 'public, max-age=31536000, immutable',
     },
     onUploadProgress,
-    timeout: 0,
+    // Never hang forever: compressed uploads are small, so 3 minutes is
+    // generous even on a poor connection. A stall surfaces as a normal
+    // retryable network error instead of an infinite "retrying" state.
+    timeout: 180000,
     maxBodyLength: Infinity,
     maxContentLength: Infinity,
   });
@@ -203,6 +206,32 @@ const COMPRESS_OVER_BYTES = 1.5 * 1024 * 1024;
 const COMPRESS_MAX_DIM = 720;
 const COMPRESS_VIDEO_BPS = 600_000;
 const COMPRESS_AUDIO_BPS = 96_000;
+
+// Uploads fail for very different reasons — tag them so the UI can show the
+// real cause instead of a generic "connection dropped" for everything.
+const uploadError = (code, userMessage, { retryable = false } = {}) => {
+  const error = new Error(userMessage);
+  error.uploadCode = code;
+  error.userMessage = userMessage;
+  error.retryable = retryable;
+  return error;
+};
+
+// Normalize axios/network failures into classified upload errors so callers
+// can retry only what is actually retryable and show the real reason.
+const asUploadError = (error) => {
+  if (error?.uploadCode) return error;
+  const status = error?.response?.status;
+  if (status) {
+    const serverMessage = error.response?.data?.message;
+    return uploadError(
+      status >= 500 ? 'server' : 'rejected',
+      serverMessage || `Upload failed (error ${status}). Please try again.`,
+      { retryable: status >= 500 },
+    );
+  }
+  return uploadError('network', 'Connection lost during upload. Check your connection and try again.', { retryable: true });
+};
 
 const waitEvent = (target, eventName, timeoutMs = 20000) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error(`Timed out waiting for ${eventName}.`)), timeoutMs);
@@ -277,6 +306,12 @@ const compressVideoFile = async (file) => {
       requestAnimationFrame(draw);
     };
 
+    // Compression runs at real-time speed, so cap it: if the recording stalls
+    // (background tab, decoder hang) bail out instead of hanging forever.
+    const capMs = Math.min(Math.max(duration * 1500 + 45000, 90000), 8 * 60 * 1000);
+    let played = false;
+    video.addEventListener('playing', () => { played = true; }, { once: true });
+
     recorder.start(1000);
     video.onended = () => {
       setTimeout(() => { try { if (recorder.state !== 'inactive') recorder.stop(); } catch { /* noop */ } }, 250);
@@ -284,13 +319,26 @@ const compressVideoFile = async (file) => {
     try { audioSource?.start(0); } catch { /* noop */ }
     video.play().catch(() => { try { recorder.stop(); } catch { /* noop */ } });
     draw();
-    await stopped;
+    let timedOut = false;
+    let capTimer = null;
+    try {
+      await Promise.race([
+        stopped,
+        new Promise((resolve) => { capTimer = setTimeout(() => { timedOut = true; resolve(); }, capMs); }),
+      ]);
+    } finally {
+      if (capTimer) clearTimeout(capTimer);
+    }
+    if (timedOut) { try { if (recorder.state !== 'inactive') recorder.stop(); } catch { /* noop */ } }
 
     const blob = new Blob(chunks, { type: mimeType.split(';')[0] });
     if (audioContext) { try { await audioContext.close(); } catch { /* noop */ } }
     URL.revokeObjectURL(url);
 
-    if (!blob.size || blob.size >= file.size * 0.95) return file;
+    // Guard against uploading a broken file: if playback never started or the
+    // recorder produced a stub, keep the original and let the caller decide.
+    const minBlobBytes = Math.max(32768, Math.round(duration * 8000));
+    if (!played || timedOut || blob.size < minBlobBytes || blob.size >= file.size * 0.95) return file;
     const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
     const baseName = String(file.name || 'video').replace(/\.[a-z0-9]+$/i, '');
     return new File([blob], `${baseName}.${ext}`, { type: mimeType.split(';')[0] });
@@ -469,7 +517,7 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
   if (!(file instanceof File)) throw new Error('No file provided.');
   if (file.size > maxBytes) {
     const mb = Math.round(maxBytes / (1024 * 1024));
-    throw new Error(`Files must be ${mb} MB or smaller.`);
+    throw uploadError('too_large', `This file is too large — the limit is ${mb} MB.`);
   }
   const type = resourceType || detectUploadResourceType(file);
   let mime = resolveUploadMime(file, type);
@@ -488,9 +536,11 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
     file = await compressVideoFile(file);
     if (file === originalVideoFile) {
       const sourceMeta = await probeVideoFile(file);
-      if (!sourceMeta.width || !sourceMeta.height) throw new Error('Unable to verify video dimensions for R2 upload.');
+      if (!sourceMeta.width || !sourceMeta.height) {
+        throw uploadError('unsupported', 'This video could not be read by your browser. Try exporting it as MP4 (H.264) and upload again.');
+      }
       if (file.size > COMPRESS_OVER_BYTES || Math.max(sourceMeta.width, sourceMeta.height) > COMPRESS_MAX_DIM) {
-        throw new Error('This video could not be compressed to the required size for R2 upload. Try a shorter or smaller video.');
+        throw uploadError('unsupported', 'This video could not be compressed enough for upload. Try a shorter clip or an MP4/H.264 version.');
       }
     }
     mime = resolveUploadMime(file, type);
@@ -509,7 +559,10 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
         if (!thumb?.blob) throw new Error('No first-frame thumbnail was produced.');
         return { meta: probed, thumbBlob: thumb };
       } catch (error) {
-        throw new Error('Unable to prepare the video thumbnail for R2 upload.', { cause: error });
+        // A missing poster is not worth failing the whole upload — the post
+        // falls back to the video itself until playback starts.
+        console.warn('[upload] video thumbnail preparation failed', { message: error?.message });
+        return { meta: {}, thumbBlob: null };
       }
     })();
   } else {
@@ -520,11 +573,20 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
     } catch { /* metadata is best-effort */ }
   }
 
-  const mediaUpload = mime === earlyMime
-    ? await signPromise
-    : await r2Sign({ kind: 'media', resourceType: type, contentType: mime, fileName: file.name });
+  let mediaUpload;
+  try {
+    mediaUpload = mime === earlyMime
+      ? await signPromise
+      : await r2Sign({ kind: 'media', resourceType: type, contentType: mime, fileName: file.name });
+  } catch (error) {
+    throw asUploadError(error);
+  }
   onStage?.('upload');
-  await putToR2(mediaUpload, file, onUploadProgress);
+  try {
+    await putToR2(mediaUpload, file, onUploadProgress);
+  } catch (error) {
+    throw asUploadError(error);
+  }
 
   if (probePromise) {
     const probed = await probePromise;
@@ -542,18 +604,24 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
       await putToR2(thumbUpload, thumbFile);
       thumbKey = thumbUpload.key;
     } catch (error) {
-      throw new Error('Unable to upload the video thumbnail to R2.', { cause: error });
+      // Thumbnail is best-effort: the post still works without it.
+      console.warn('[upload] video thumbnail upload failed', { message: error?.message });
     }
   }
 
-  const { data } = await api.post('/uploads/r2/finalize', {
-    key: mediaUpload.key,
-    thumbKey,
-    resourceType: type,
-    width: meta.width,
-    height: meta.height,
-    duration: meta.duration,
-  });
+  let data;
+  try {
+    ({ data } = await api.post('/uploads/r2/finalize', {
+      key: mediaUpload.key,
+      thumbKey,
+      resourceType: type,
+      width: meta.width,
+      height: meta.height,
+      duration: meta.duration,
+    }));
+  } catch (error) {
+    throw asUploadError(error);
+  }
   return data;
 };
 

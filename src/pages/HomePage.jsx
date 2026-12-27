@@ -270,8 +270,9 @@ const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPo
   );
 };
 
-const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry, mountMedia = true, isActive = false, onRatio }) {
+const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry, onReadyPlayback, onPlayRequest, mountMedia = true, isActive = false, onRatio }) {
   const [loadState, setLoadState] = useState('idle');
+  const [isPlaying, setIsPlaying] = useState(false);
   const [mediaRatio, setMediaRatio] = useState(null);
   const [boxRatio, setBoxRatio] = useState(null);
   const boxRef = useRef(null);
@@ -368,6 +369,7 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
       setMediaRatio(videoWidth / videoHeight);
       onRatio?.(videoIdRef.current, `${videoWidth} / ${videoHeight}`);
     }
+    if (isActiveRef.current) onReadyPlayback?.();
   };
 
   const handleCanPlay = () => {
@@ -375,6 +377,7 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
     clearLoadWatchdog();
     retryCount.current = 0;
     setLoadState('ready');
+    if (isActiveRef.current) onReadyPlayback?.();
   };
 
   const handleError = (event) => {
@@ -468,7 +471,8 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
         onWaiting={handleLoadStart}
         onLoadedMetadata={handleLoadedMetadata}
         onCanPlay={handleCanPlay}
-        onPlaying={handleCanPlay}
+        onPlaying={() => { setIsPlaying(true); handleCanPlay(); }}
+        onPause={() => setIsPlaying(false)}
         onError={handleError}
         onTimeUpdate={handleTimeUpdate}
         onEnded={() => onEnded?.(videoIdRef.current)}
@@ -481,6 +485,18 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-label="Loading video" />
         </div>
+      ) : null}
+      {isActive && !isPlaying && loadState !== 'error' ? (
+        <button
+          type="button"
+          aria-label="Play video"
+          onClick={(event) => { event.stopPropagation(); onPlayRequest?.(videoIdRef.current); }}
+          className="absolute inset-0 z-10 flex items-center justify-center bg-black/30 transition hover:bg-black/40"
+        >
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm">
+            <svg viewBox="0 0 24 24" fill="currentColor" className="ml-1 h-8 w-8 text-white" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5z" /></svg>
+          </span>
+        </button>
       ) : null}
       {loadState === 'error' ? (
         <button
@@ -974,6 +990,15 @@ function HomePage() {
   });
   const { pauseAllMedia, resumeActive } = playback;
   const { activeIdRef: playbackActiveIdRef } = playback;
+
+  // If the browser blocked autoplay (e.g. iOS Low Power Mode), the first
+  // touch anywhere is a user gesture — use it to start the active video
+  // instead of leaving it stuck on a still frame.
+  useEffect(() => {
+    const onPointerDown = () => resumeActive();
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [resumeActive]);
 
   feedVideosRef.current = videos;
   feedMutedRef.current = feedMuted;
@@ -1884,6 +1909,8 @@ function HomePage() {
                       onHoldStart={feedVideoHoldStart}
                       onHoldEnd={feedVideoHoldEnd}
                       onRetry={playback.reload}
+                      onReadyPlayback={resumeActive}
+                      onPlayRequest={playback.togglePlayback}
                       mountMedia={allowedFeedKeys.has(`post:${video.id}`)}
                       isActive={activeFeedKey === `post:${video.id}`}
                       onRatio={updateMediaAspect}

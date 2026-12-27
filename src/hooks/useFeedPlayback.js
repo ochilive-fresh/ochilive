@@ -9,6 +9,8 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
   const postsRef = useRef(new Map());
   const playGuardRef = useRef(new Map());
   const retryPendingRef = useRef(new Set());
+  const playAttemptsRef = useRef(new Map());
+  const userPausedRef = useRef(new Set());
   const activeIdRef = useRef(null);
   const observerRef = useRef(null);
   const playTimerRef = useRef(null);
@@ -36,21 +38,30 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       if (!el.muted) {
         videosRef.current.forEach((video) => applyMuted(video, true));
         onMutedChangeRef.current?.(key, true);
-        try {
-          Promise.resolve(el.play()).then(() => {
-            retryPendingRef.current.delete(key);
-            if (activeIdRef.current !== key) safePause(el);
-          }).catch(() => retryPendingRef.current.add(key));
-        } catch {
-          retryPendingRef.current.add(key);
-        }
-        return;
       }
       retryPendingRef.current.add(key);
+      // Timed retries cover the case where loadeddata/canplay already fired
+      // before the rejection (e.g. a revisited video) — without them the
+      // element would sit paused forever waiting for an event that never
+      // comes again.
+      const attempt = playAttemptsRef.current.get(key) || 0;
+      if (attempt < 4) {
+        playAttemptsRef.current.set(key, attempt + 1);
+        window.setTimeout(() => {
+          if (activeIdRef.current !== key || !el.isConnected) return;
+          if (!el.paused && !el.ended) {
+            playAttemptsRef.current.delete(key);
+            return;
+          }
+          playElement(key);
+        }, 500 * (attempt + 1));
+      }
     };
     try {
       Promise.resolve(el.play()).then(() => {
         retryPendingRef.current.delete(key);
+        playAttemptsRef.current.delete(key);
+        userPausedRef.current.delete(key);
         if (activeIdRef.current !== key) safePause(el);
       }).catch(handlePlayFailure);
     } catch {
@@ -104,6 +115,8 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       el.preload = 'none';
     });
     retryPendingRef.current.delete(prevId);
+    playAttemptsRef.current.clear();
+    userPausedRef.current.clear();
     schedulePlay(nextId);
     onActiveChangeRef.current?.(nextId, prevId);
     if (import.meta.env.DEV) {
@@ -138,6 +151,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       }
       playGuardRef.current.delete(key);
       retryPendingRef.current.delete(key);
+      playAttemptsRef.current.delete(key);
       videosRef.current.delete(key);
       return;
     }
@@ -206,7 +220,10 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       entries.forEach((entry) => {
         const id = entry.target.dataset.feedMediaId;
         if (!id) return;
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.6 && (!best || entry.intersectionRatio > best.ratio)) {
+        // The root margin shrinks the detection area to the center strip, so
+        // intersectionRatio can never reach a high absolute value — pick the
+        // most-visible post that actually intersects the strip instead.
+        if (entry.isIntersecting && (!best || entry.intersectionRatio > best.ratio)) {
           best = { id, ratio: entry.intersectionRatio };
         }
         if (!entry.isIntersecting && activeIdRef.current === id) {
@@ -214,7 +231,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
         }
       });
       if (best) setActive(best.id);
-    }, { root, rootMargin: '-45% 0px -45% 0px', threshold: [0, 0.25, 0.5, 0.6, 0.75, 1] });
+    }, { root, rootMargin: '-45% 0px -45% 0px', threshold: [0, 0.25, 0.5, 0.75, 1] });
     observerRef.current = observer;
     postsRef.current.forEach((el) => observer.observe(el));
     return () => {
@@ -237,15 +254,20 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     const el = videosRef.current.get(key);
     if (!el) return;
     if (el.paused) {
+      userPausedRef.current.delete(key);
       if (activeIdRef.current !== key) setActive(key);
       playElement(key);
     } else {
+      userPausedRef.current.add(key);
       safePause(el);
     }
   }, [playElement, setActive]);
 
   const resumeActive = useCallback(() => {
-    if (activeIdRef.current) playElement(activeIdRef.current);
+    const id = activeIdRef.current;
+    // A video the viewer explicitly paused stays paused — only blocked or
+    // stalled autoplay is resumed by gestures/ready events.
+    if (id && !userPausedRef.current.has(id)) playElement(id);
   }, [playElement]);
 
   const setAllMuted = useCallback((muted) => {
@@ -303,6 +325,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       posts.clear();
       guards.clear();
       retryPendingRef.current.clear();
+      playAttemptsRef.current.clear();
       activeIdRef.current = null;
       if (playTimerRef.current) {
         window.clearTimeout(playTimerRef.current);
