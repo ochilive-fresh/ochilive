@@ -202,6 +202,7 @@ export default function WinnerPopup() {
   const postUrl = win.postMediaUrl || win.postThumbnailUrl || '';
   const claimStatus = win.claim?.status || '';
   const canClaim = win.claimable !== false && win.prizeClaimAllowed !== false && !win.disqualified && claimStatus !== 'pending' && claimStatus !== 'paid';
+  const postUnavailable = win.postDeleted || win.postHidden;
 
   return (
     <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" role="presentation">
@@ -240,12 +241,14 @@ export default function WinnerPopup() {
 
           <button
             type="button"
-            onClick={() => { if (!win.postDeleted) close(win, 'post'); }}
-            disabled={win.postDeleted}
+            onClick={() => { if (!postUnavailable) close(win, 'post'); }}
+            disabled={postUnavailable}
             className="mt-2 w-full overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] text-left transition enabled:hover:border-white/25 disabled:cursor-default"
           >
-            {win.postDeleted ? (
-              <div className="flex h-28 items-center justify-center text-sm font-semibold text-slate-500">Post removed</div>
+            {postUnavailable ? (
+              <div className="flex h-28 items-center justify-center text-sm font-semibold text-slate-500">
+                {win.postHidden ? 'Winning post hidden' : 'Post removed'}
+              </div>
             ) : (
               <>
                 {postUrl ? (
@@ -265,7 +268,7 @@ export default function WinnerPopup() {
         </div>
 
         <div className="space-y-2.5 border-t border-white/[0.07] px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          {!win.postDeleted && !win.disqualified ? (
+          {!postUnavailable && !win.disqualified ? (
             <button type="button" onClick={() => close(win, 'post')} className="flex min-h-[48px] w-full items-center justify-center rounded-full border border-white/15 px-3 text-center text-[13px] font-bold leading-tight text-slate-200 transition hover:bg-white/[0.06]">
               View my winning post
             </button>

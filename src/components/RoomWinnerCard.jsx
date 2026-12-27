@@ -23,6 +23,13 @@ const WinnerAvatar = ({ winner }) => {
 };
 
 const PostPreview = ({ winner, roomKey, onOpen }) => {
+  if (winner.postHidden) {
+    return (
+      <span className="text-xs italic text-slate-500">
+        {winner.postText ? `Winning post hidden: ${winner.postText}` : 'Winning post hidden'}
+      </span>
+    );
+  }
   if (winner.postDeleted || !winner.post) {
     return <span className="text-xs italic text-slate-500">Post removed</span>;
   }
@@ -57,7 +64,7 @@ export default function RoomWinnerCard({ winner, roomKey, roomLabel, history = [
   if (!winner) return null;
 
   const openPost = () => {
-    if (winner.postDeleted || !winner.post?.id) return;
+    if (winner.postDeleted || winner.postHidden || !winner.post?.id) return;
     navigate(`/rooms/${roomKey}?post=${encodeURIComponent(winner.post.id)}`);
   };
 

@@ -16,7 +16,7 @@ export default function LatestWinnerCard({ winner, roomKey, roomLabel }) {
   const navigate = useNavigate();
   if (!winner) return null;
 
-  const canOpenPost = !winner.postDeleted && Boolean(winner.post?.id);
+  const canOpenPost = !winner.postDeleted && !winner.postHidden && Boolean(winner.post?.id);
   const openPost = () => {
     if (!canOpenPost) return;
     navigate(`/rooms/${roomKey}?post=${encodeURIComponent(winner.post.id)}`);
