@@ -33,7 +33,7 @@ import { isNetworkAdEnabled } from '../config/adsense';
 import { getServingAds } from '../api/adApi';
 import { FEED_AD_INTERVAL } from '../config/ads';
 import { SHOW_LIVE_TAB } from '../config/features';
-import { getCloudinaryPosterUrl, getCloudinaryVideoUrl } from '../utils/cloudinaryVideo';
+import { getCloudinaryVideoUrl } from '../utils/cloudinaryVideo';
 
 const placeholderImage =
   'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&h=800&fit=crop&q=80';
@@ -621,6 +621,8 @@ function HomePage() {
   const [replyTarget, setReplyTarget] = useState(null);
   const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [commentError, setCommentError] = useState('');
+  const [commentLoadError, setCommentLoadError] = useState('');
+  const [commentThreadLoading, setCommentThreadLoading] = useState(false);
   const [pendingLikes, setPendingLikes] = useState(() => new Set());
   const [likePopIds, setLikePopIds] = useState(() => new Set());
   const [hasMoreFeed, setHasMoreFeed] = useState(false);
@@ -945,6 +947,8 @@ function HomePage() {
     const params = new URLSearchParams(location.search);
     setScrollToCommentId(params.get('comment'));
     setCommentSheetVideoId(videoId);
+    setCommentError('');
+    setCommentLoadError('');
     navigate(location.pathname, { replace: true });
   }, [location.pathname, location.search, navigate, videoId, videos]);
 
@@ -1194,11 +1198,11 @@ function HomePage() {
   const openLogin = () => navigate('/login', { state: { from: location } });
 
   const getPreviewImage = (video) => {
-    return getCloudinaryPosterUrl(video?.optimizedThumbnailUrl || video?.thumbnailUrl || video?.mediaUrl || placeholderImage);
+    return video?.optimizedThumbnailUrl || video?.thumbnailUrl || (isVideoType(video) ? placeholderImage : video?.mediaUrl || placeholderImage);
   };
 
   const getPosterImage = (video) => {
-    return getCloudinaryPosterUrl(video?.mediaUrl || video?.optimizedMediaUrl || video?.thumbnailUrl);
+    return video?.thumbnailUrl || video?.optimizedThumbnailUrl || undefined;
   };
 
   const handleSelectTab = (tabKey) => {
@@ -1421,6 +1425,9 @@ function HomePage() {
     setCommentDraft('');
     setReplyTarget(null);
     setCommentError('');
+    setCommentLoadError('');
+    setCommentLoadError('');
+    setCommentThreadLoading(false);
   };
 
   const handleCloseComments = () => {
@@ -1428,6 +1435,8 @@ function HomePage() {
     setCommentDraft('');
     setReplyTarget(null);
     setCommentError('');
+    setCommentLoadError('');
+    setCommentThreadLoading(false);
   };
 
   const handleSubmitComment = async () => {
@@ -1471,7 +1480,30 @@ function HomePage() {
 
   const activeCommentVideo = videos.find((video) => video.id === commentSheetVideoId) || null;
   const activeCommentVideoId = activeCommentVideo?.id;
+  const activeCommentIsRoomPost = Boolean(activeCommentVideo?.isRoomPost);
   const activeCommentThread = buildCommentTree(activeCommentVideo?.commentThread);
+  const hasActiveCommentThread = Array.isArray(activeCommentVideo?.commentThread);
+
+  useEffect(() => {
+    if (!commentSheetVideoId || !activeCommentVideoId || activeCommentIsRoomPost || hasActiveCommentThread) return undefined;
+    let active = true;
+    setCommentThreadLoading(true);
+    getVideoById(commentSheetVideoId)
+      .then((detail) => {
+        if (!active) return;
+        setVideoState(commentSheetVideoId, (video) => ({
+          ...video,
+          commentThread: Array.isArray(detail?.commentThread) ? detail.commentThread : [],
+        }));
+      })
+      .catch((error) => {
+        if (active) setCommentLoadError(error?.response?.data?.message || 'Unable to load comments. Close and reopen to try again.');
+      })
+      .finally(() => {
+        if (active) setCommentThreadLoading(false);
+      });
+    return () => { active = false; };
+  }, [commentSheetVideoId, activeCommentVideoId, activeCommentIsRoomPost, hasActiveCommentThread]);
 
   useEffect(() => {
     if (!scrollToCommentId || !activeCommentVideo) return undefined;
@@ -1865,7 +1897,7 @@ function HomePage() {
                   <FeedVideoErrorBoundary key={video.id} poster={getPosterImage(video)}>
                     <FeedVideo
                       videoId={video.id}
-                      src={getCloudinaryVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
+                      src={video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl}
                       poster={getPosterImage(video)}
                       registerVideo={playback.registerVideo}
                       progressBarRefs={progressBarRefs}
@@ -2163,8 +2195,8 @@ function HomePage() {
                 </div>
               ) : isVideoType(activeCommentVideo) && activeCommentVideo.mediaUrl ? (
                 <video
-                  src={getCloudinaryVideoUrl(activeCommentVideo.mediaUrl)}
-                  poster={getCloudinaryPosterUrl(activeCommentVideo.thumbnailUrl || activeCommentVideo.mediaUrl) || undefined}
+                  src={activeCommentVideo.mediaUrl}
+                  poster={activeCommentVideo.thumbnailUrl || undefined}
                   controls
                   playsInline
                   preload="metadata"
@@ -2226,7 +2258,11 @@ function HomePage() {
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 lg:px-5 lg:py-4">
-              {activeCommentThread.length ? (
+              {commentThreadLoading ? (
+                <p role="status" className="py-8 text-center text-sm text-slate-400">Loading comments…</p>
+              ) : commentLoadError ? (
+                <p role="alert" className="py-8 text-center text-sm text-rose-300">{commentLoadError}</p>
+              ) : activeCommentThread.length ? (
                 <div className="mx-auto max-w-xl space-y-4">
                   {activeCommentThread.map((comment, index) => {
                     const author = comment.userName || 'Creator';

@@ -199,9 +199,9 @@ const r2Sign = async (payload) => {
   return upload;
 };
 
-const COMPRESS_OVER_BYTES = 15 * 1024 * 1024;
-const COMPRESS_MAX_DIM = 1280;
-const COMPRESS_VIDEO_BPS = 2_500_000;
+const COMPRESS_OVER_BYTES = 1.5 * 1024 * 1024;
+const COMPRESS_MAX_DIM = 720;
+const COMPRESS_VIDEO_BPS = 600_000;
 const COMPRESS_AUDIO_BPS = 96_000;
 
 const waitEvent = (target, eventName, timeoutMs = 20000) => new Promise((resolve, reject) => {
@@ -214,7 +214,7 @@ const waitEvent = (target, eventName, timeoutMs = 20000) => new Promise((resolve
 // MediaRecorder. Best-effort: returns the original file whenever the browser
 // lacks MP4 MediaRecorder support or any step fails, so uploads never break.
 const compressVideoFile = async (file) => {
-  if (!(file instanceof File) || file.size <= COMPRESS_OVER_BYTES) return file;
+  if (!(file instanceof File)) return file;
   const mimeType = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4']
     .find((candidate) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(candidate));
   if (!mimeType) return file;
@@ -229,6 +229,7 @@ const compressVideoFile = async (file) => {
     await waitEvent(video, 'loadedmetadata');
     const duration = video.duration;
     if (!Number.isFinite(duration) || duration <= 0 || duration > 600) return file;
+    if (file.size <= COMPRESS_OVER_BYTES && Math.max(video.videoWidth, video.videoHeight) <= COMPRESS_MAX_DIM) return file;
 
     const scale = Math.min(1, COMPRESS_MAX_DIM / Math.max(video.videoWidth || 1, video.videoHeight || 1));
     const canvas = document.createElement('canvas');
@@ -315,7 +316,7 @@ const probeVideoFile = (file) => new Promise((resolve) => {
   video.src = url;
 });
 
-const captureVideoThumbnail = (file, atSecond) => new Promise((resolve) => {
+const captureVideoThumbnail = (file) => new Promise((resolve) => {
   const url = URL.createObjectURL(file);
   const video = document.createElement('video');
   video.preload = 'auto';
@@ -323,25 +324,18 @@ const captureVideoThumbnail = (file, atSecond) => new Promise((resolve) => {
   video.playsInline = true;
   video.crossOrigin = 'anonymous';
   const done = (value) => { URL.revokeObjectURL(url); resolve(value); };
-  video.onloadeddata = () => {
+  const capture = () => {
     try {
-      video.currentTime = Math.min(Math.max(atSecond || 0.1, 0.05), Math.max(0.05, (video.duration || 1) - 0.05));
-    } catch { done(null); }
-  };
-  video.onseeked = () => {
-    try {
-      // Small poster (~640px WebP ≈ 40-80KB): it is only a loading backdrop —
-      // the video itself covers it as soon as playback starts.
-      const maxW = 640;
-      const scale = video.videoWidth > maxW ? maxW / video.videoWidth : 1;
+      const maxDim = 320;
+      const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
       canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
       canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-      const outType = supportsWebp() ? 'image/webp' : 'image/jpeg';
-      canvas.toBlob((blob) => done(blob && blob.size > 0 ? { blob, type: outType } : null), outType, 0.8);
+      canvas.toBlob((blob) => done(blob && blob.size > 0 ? { blob, type: 'image/jpeg' } : null), 'image/jpeg', 0.8);
     } catch { done(null); }
   };
+  video.onloadeddata = capture;
   video.onerror = () => done(null);
   setTimeout(() => done(null), 15000);
   video.src = url;
@@ -401,8 +395,8 @@ const downscaleImageFile = (file, meta) => new Promise((resolve) => {
   img.src = url;
 });
 
-// ===== Cloudinary direct uploads (primary provider when enabled) =====
-// Same flow the app used before R2: ask the backend for a signed upload,
+// ===== Cloudinary direct uploads (manual backup) =====
+// Set MEDIA_PROVIDER=cloudinary to use the retained Cloudinary upload flow.
 // POST the file straight to Cloudinary, then /uploads/finalize returns the
 // optimized delivery URLs (q_auto/f_auto transformations are applied by
 // cloudinaryService on the backend).
@@ -450,17 +444,21 @@ const directCloudinaryUpload = async (file, { resourceType, maxBytes = MAX_UPLOA
   return data;
 };
 
-// Provider switch: the backend's MEDIA_PROVIDER setting decides where
-// uploads go (GET /uploads/provider). Cloudinary is the default; the R2
-// direct-upload path stays in the bundle but is only used when the backend
-// reports provider=r2. If the lookup fails we fall back to Cloudinary so a
-// missing env var can never break uploads.
+// The backend selects R2 by default; failed provider checks must not silently
+// send new user media to Cloudinary.
 let uploadProviderPromise = null;
 const getUploadProvider = () => {
   if (!uploadProviderPromise) {
     uploadProviderPromise = api.get('/uploads/provider')
-      .then(({ data }) => (String(data?.provider || '').trim().toLowerCase() === 'r2' ? 'r2' : 'cloudinary'))
-      .catch(() => 'cloudinary');
+      .then(({ data }) => {
+        const provider = String(data?.provider || '').trim().toLowerCase();
+        if (provider !== 'r2' && provider !== 'cloudinary') throw new Error('Media upload provider is unavailable.');
+        return provider;
+      })
+      .catch((error) => {
+        uploadProviderPromise = null;
+        throw error;
+      });
   }
   return uploadProviderPromise;
 };
@@ -475,6 +473,7 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
   }
   const type = resourceType || detectUploadResourceType(file);
   let mime = resolveUploadMime(file, type);
+  const originalVideoFile = type === 'video' ? file : null;
 
   // Kick off the sign request immediately — it overlaps the (potentially
   // slow) in-browser compression instead of queueing behind it. If
@@ -484,9 +483,16 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
   const signPromise = r2Sign({ kind: 'media', resourceType: type, contentType: mime, fileName: file.name });
   signPromise.catch(() => { /* handled when awaited below */ });
 
-  // Large videos are recompressed in-browser first (best-effort).
+  // Recompress R2 videos before signing the upload.
   if (type === 'video') {
-    try { file = await compressVideoFile(file); } catch { /* keep original */ }
+    file = await compressVideoFile(file);
+    if (file === originalVideoFile) {
+      const sourceMeta = await probeVideoFile(file);
+      if (!sourceMeta.width || !sourceMeta.height) throw new Error('Unable to verify video dimensions for R2 upload.');
+      if (file.size > COMPRESS_OVER_BYTES || Math.max(sourceMeta.width, sourceMeta.height) > COMPRESS_MAX_DIM) {
+        throw new Error('This video could not be compressed to the required size for R2 upload. Try a shorter or smaller video.');
+      }
+    }
     mime = resolveUploadMime(file, type);
   }
 
@@ -499,9 +505,12 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
     probePromise = (async () => {
       try {
         const probed = await probeVideoFile(file);
-        const thumb = await captureVideoThumbnail(file, probed.duration ? Math.min(1, probed.duration * 0.1) : 0.5);
+        const thumb = await captureVideoThumbnail(file);
+        if (!thumb?.blob) throw new Error('No first-frame thumbnail was produced.');
         return { meta: probed, thumbBlob: thumb };
-      } catch { return { meta: {}, thumbBlob: null }; }
+      } catch (error) {
+        throw new Error('Unable to prepare the video thumbnail for R2 upload.', { cause: error });
+      }
     })();
   } else {
     try {
@@ -532,7 +541,9 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
       const thumbFile = new File([thumbBlob.blob], thumbName, { type: thumbType });
       await putToR2(thumbUpload, thumbFile);
       thumbKey = thumbUpload.key;
-    } catch { /* thumbnail is best-effort */ }
+    } catch (error) {
+      throw new Error('Unable to upload the video thumbnail to R2.', { cause: error });
+    }
   }
 
   const { data } = await api.post('/uploads/r2/finalize', {

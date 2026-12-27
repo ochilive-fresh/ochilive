@@ -366,8 +366,8 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
           <video
             ref={videoRef}
             key={current.id}
-            src={getCloudinaryVideoUrl(current.mediaUrl)}
-            poster={getCloudinaryPosterUrl(current.thumbnailUrl || current.mediaUrl) || undefined}
+            src={current.mediaUrl}
+            poster={current.thumbnailUrl || undefined}
             muted={muted}
             playsInline
             className="h-full w-full object-contain"

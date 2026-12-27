@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import UserLink from './UserLink';
-import { getCloudinaryPosterUrl } from '../utils/cloudinaryVideo';
 
 const PRIZE_COLOR = '#22c55e';
 
@@ -35,7 +34,7 @@ const PostPreview = ({ winner, roomKey, onOpen }) => {
       className="flex w-full items-center gap-3 rounded-xl border border-white/[0.07] bg-black/25 px-3 py-2.5 text-left transition hover:border-white/[0.16] hover:bg-black/40"
     >
       {post.mediaUrl ? (
-        <img src={getCloudinaryPosterUrl(post.thumbnailUrl || post.mediaUrl)} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+        <img src={post.thumbnailUrl || post.mediaUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
       ) : (
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] text-lg" aria-hidden="true">📝</span>
       )}

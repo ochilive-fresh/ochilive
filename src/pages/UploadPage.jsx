@@ -805,7 +805,7 @@ function UploadPage() {
 
     try {
         let mediaUrlToSend = previewUrl;
-        let thumbnailUrlToSend = previewUrl;
+        let thumbnailUrlToSend = previewType === 'video' ? '' : previewUrl;
         // Picked files upload directly so the original name and MIME type
         // (e.g. iPhone .mov, HEIC) reach the server. Camera recordings and
         // photos are blobs/data URLs, so they go through the blob path.
@@ -816,7 +816,7 @@ function UploadPage() {
             if (event.total) setProgress(Math.round((event.loaded / event.total) * 100));
           }, (stage) => setStatus(stage === 'upload' ? 'Uploading media...' : 'Preparing media...'));
           mediaUrlToSend = uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
-          thumbnailUrlToSend = uploadResp.thumbnailUrl || uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
+          thumbnailUrlToSend = uploadResp.thumbnailUrl || (previewType === 'video' ? '' : uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend);
         } else if (previewUrl.startsWith('blob:') || previewUrl.startsWith('data:')) {
           const blob = await (await fetch(previewUrl)).blob();
           const ext = (blob.type && blob.type.split('/')[1]) || 'webm';
@@ -827,7 +827,7 @@ function UploadPage() {
             if (event.total) setProgress(Math.round((event.loaded / event.total) * 100));
           }, (stage) => setStatus(stage === 'upload' ? 'Uploading media...' : 'Preparing media...'));
           mediaUrlToSend = uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
-          thumbnailUrlToSend = uploadResp.thumbnailUrl || uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend;
+          thumbnailUrlToSend = uploadResp.thumbnailUrl || (previewType === 'video' ? '' : uploadResp.mediaUrl || uploadResp.url || mediaUrlToSend);
         }
 
         setProgress(100);
