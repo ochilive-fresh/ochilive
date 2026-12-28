@@ -27,18 +27,9 @@ const signupErrorMessage = (error) => {
 };
 
 const getPasswordStrength = (password) => {
-  const checks = [
-    { label: '8+ characters', passed: password.length >= 8 },
-    { label: 'lowercase', passed: /[a-z]/.test(password) },
-    { label: 'uppercase', passed: /[A-Z]/.test(password) },
-    { label: 'number', passed: /\d/.test(password) },
-  ];
-  const passedCount = checks.filter((item) => item.passed).length;
-  const score = password ? Math.round((passedCount / checks.length) * 100) : 0;
-  if (!password) return { score, label: 'At least 8 characters', barClass: 'bg-slate-700', textClass: 'text-slate-500' };
-  if (score < 40) return { score, label: 'Add a few more character types', barClass: 'bg-[var(--ochi-accent)]', textClass: 'text-[var(--ochi-accent-light)]' };
-  if (score < 80) return { score, label: 'Good', barClass: 'bg-amber-500', textClass: 'text-amber-300' };
-  return { score, label: 'Strong', barClass: 'bg-emerald-500', textClass: 'text-emerald-300' };
+  const score = password ? Math.min(100, Math.round((password.length / 16) * 100)) : 0;
+  if (!password || password.length < 8) return { score, label: 'Use at least 8 characters', barClass: 'bg-slate-700', textClass: 'text-slate-500' };
+  return { score, label: 'Good', barClass: 'bg-emerald-500', textClass: 'text-emerald-300' };
 };
 
 const inputClass = 'h-[52px] w-full rounded-[14px] border border-white/10 bg-white/[0.04] px-4 text-[15px] text-white outline-none transition placeholder:text-slate-500 focus:border-[var(--ochi-accent)]/60 focus:bg-white/[0.06] focus:ring-2 focus:ring-[var(--ochi-accent)]/25';
