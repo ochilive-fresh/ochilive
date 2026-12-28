@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import InlineErrorBoundary from '../InlineErrorBoundary';
 
 const isVideoUrl = (url) => {
   const value = String(url || '').toLowerCase();
@@ -21,15 +23,28 @@ const tileText = (item) => {
   return words || 'Ochi post';
 };
 
+const PlayGlyph = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className="h-7 w-7 text-slate-400" aria-hidden="true">
+    <path d="M8 5.5v13l11-6.5-11-6.5z" />
+  </svg>
+);
+
+const PlaceholderTile = ({ item }) => (
+  <span className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[#141519] px-3 text-center">
+    <PlayGlyph />
+    <span className="line-clamp-2 text-[11px] font-semibold leading-4 text-slate-400">{tileText(item)}</span>
+  </span>
+);
+
 function ContentTile({ item }) {
   const navigate = useNavigate();
+  const [imgFailed, setImgFailed] = useState(false);
   const mediaUrl = item.mediaUrl || item.thumbnailUrl || '';
   const isVideo = item.type === 'video' || isVideoUrl(mediaUrl);
   let thumbnail = String(item.thumbnailUrl || '');
   if (isVideoUrl(thumbnail)) thumbnail = '';
   if (!thumbnail && !isVideo) thumbnail = mediaUrl;
-  const hasMedia = Boolean(thumbnail);
-  const showVideoFrame = isVideo && !hasMedia && Boolean(mediaUrl);
+  const hasMedia = Boolean(thumbnail) && !imgFailed;
   const views = compactCount(item.views);
   const openPost = () => {
     if (item.id) navigate(`/video/${encodeURIComponent(item.id)}`);
@@ -44,13 +59,16 @@ function ContentTile({ item }) {
       className="relative block aspect-[3/4] w-full overflow-hidden bg-[#141519] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--ochi-accent)]"
     >
       {hasMedia ? (
-        <img src={thumbnail} alt={item.title || 'post media'} loading="lazy" className="h-full w-full object-cover" />
-      ) : showVideoFrame ? (
-        <video src={mediaUrl} poster={thumbnail || mediaUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" aria-hidden="true" />
+        <img
+          src={thumbnail}
+          alt={item.title || 'post media'}
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-cover"
+        />
       ) : (
-        <span className="flex h-full w-full items-center justify-center px-3 text-center text-[13px] font-semibold leading-5 text-slate-300">
-          {tileText(item)}
-        </span>
+        <PlaceholderTile item={item} />
       )}
       {views ? (
         <span className="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-5 text-[13px] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
@@ -61,6 +79,12 @@ function ContentTile({ item }) {
     </button>
   );
 }
+
+const tileFallback = (item) => (
+  <div className="relative block aspect-[3/4] w-full overflow-hidden bg-[#141519]">
+    <PlaceholderTile item={item} />
+  </div>
+);
 
 function ContentGrid({ items = [] }) {
   const safeItems = Array.isArray(items) ? items : [];
@@ -75,7 +99,9 @@ function ContentGrid({ items = [] }) {
   return (
     <div className="-mx-4 mt-3 grid grid-cols-3 gap-[var(--grid-gap)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:-mx-8 lg:-mx-10" role="tabpanel">
       {safeItems.map((item) => (
-        <ContentTile key={item.id} item={item} />
+        <InlineErrorBoundary key={item.id} fallback={tileFallback(item)}>
+          <ContentTile item={item} />
+        </InlineErrorBoundary>
       ))}
     </div>
   );

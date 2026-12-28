@@ -429,7 +429,21 @@ const captureVideoThumbnail = (file) => new Promise((resolve) => {
   video.muted = true;
   video.playsInline = true;
   video.crossOrigin = 'anonymous';
-  const done = (value) => { URL.revokeObjectURL(url); resolve(value); };
+  let settled = false;
+  let retried = false;
+  const done = (value) => { if (settled) return; settled = true; URL.revokeObjectURL(url); resolve(value); };
+  const seekAndRetry = () => {
+    if (retried) return done(null);
+    retried = true;
+    try {
+      const target = Math.min(Math.max((video.duration || 1) * 0.25, 0.5), 30);
+      if (target > (video.currentTime || 0) + 0.05 && target < (video.duration || Infinity) - 0.05) {
+        video.currentTime = target;
+        return;
+      }
+    } catch { /* fall through */ }
+    done(null);
+  };
   const capture = () => {
     try {
       const maxDim = 320;
@@ -438,13 +452,46 @@ const captureVideoThumbnail = (file) => new Promise((resolve) => {
       canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
       canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
       canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => done(blob && blob.size > 0 ? { blob, type: 'image/jpeg' } : null), 'image/jpeg', 0.8);
-    } catch { done(null); }
+      canvas.toBlob((blob) => {
+        if (blob && blob.size > 0) return done({ blob, type: 'image/jpeg' });
+        seekAndRetry();
+      }, 'image/jpeg', 0.8);
+    } catch {
+      seekAndRetry();
+    }
   };
   video.onloadeddata = capture;
+  video.onseeked = () => { if (retried) capture(); };
   video.onerror = () => done(null);
   setTimeout(() => done(null), 15000);
   video.src = url;
+});
+
+// Last-resort thumbnail: a branded placeholder frame. Used only when the
+// real first frame cannot be produced, so every video post still gets a
+// static thumbnail instead of falling back to the video URL.
+const makePlaceholderThumb = () => new Promise((resolve) => {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 180;
+    const ctx = canvas.getContext('2d');
+    const gradient = ctx.createLinearGradient(0, 0, 320, 180);
+    gradient.addColorStop(0, '#1b1e24');
+    gradient.addColorStop(1, '#0b0d10');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 320, 180);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.moveTo(145, 62);
+    ctx.lineTo(145, 118);
+    ctx.lineTo(192, 90);
+    ctx.closePath();
+    ctx.fill();
+    canvas.toBlob((blob) => resolve(blob && blob.size > 0 ? { blob, type: 'image/jpeg' } : null), 'image/jpeg', 0.8);
+  } catch {
+    resolve(null);
+  }
 });
 
 const probeImageFile = (file) => new Promise((resolve) => {
@@ -654,12 +701,15 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
   }
 
   let thumbKey;
-  if (thumbBlob?.blob) {
+  // Every video gets a thumbnail: the real first frame when available,
+  // otherwise a generated placeholder — never the video URL itself.
+  const effectiveThumb = thumbBlob?.blob ? thumbBlob : (type === 'video' ? await makePlaceholderThumb() : null);
+  if (effectiveThumb?.blob) {
     try {
-      const thumbType = thumbBlob.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+      const thumbType = effectiveThumb.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
       const thumbName = thumbType === 'image/webp' ? 'thumb.webp' : 'thumb.jpg';
       const thumbUpload = await r2Sign({ kind: 'thumb', resourceType: 'image', contentType: thumbType, fileName: thumbName });
-      const thumbFile = new File([thumbBlob.blob], thumbName, { type: thumbType });
+      const thumbFile = new File([effectiveThumb.blob], thumbName, { type: thumbType });
       await putToR2(thumbUpload, thumbFile);
       thumbKey = thumbUpload.key;
     } catch (error) {

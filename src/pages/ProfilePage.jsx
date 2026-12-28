@@ -4,6 +4,7 @@ import DashboardShell from '../components/DashboardShell';
 import { getProfileSummary, getProfilePosts, getProfileRelationships, rateProfile } from '../api/dashboardApi';
 import ProfileHeader from '../components/profile/ProfileHeader';
 import ContentGrid from '../components/profile/ContentGrid';
+import InlineErrorBoundary from '../components/InlineErrorBoundary';
 import ComedianPerformanceCard from '../components/profile/ComedianPerformanceCard';
 import SignUpPrompt from '../components/SignUpPrompt';
 import UserLink from '../components/UserLink';
@@ -297,7 +298,7 @@ function ProfilePage() {
                 {ratingMessage ? <p className="text-right text-xs text-slate-500" role="status">{ratingMessage}</p> : null}
               </>
             ) : null}
-            {contentLoading ? <div className="rounded-2xl border border-white/[0.07] bg-[var(--ochi-surface)] py-12 text-center text-sm text-slate-500">Loading posts...</div> : contentError ? <div className="rounded-2xl border border-white/[0.07] bg-[var(--ochi-surface)] py-12 text-center"><p className="text-sm text-[var(--ochi-accent-light)]">{contentError}</p><button type="button" onClick={() => { setContentError(''); setContentRequestKey((key) => key + 1); }} className="mt-4 rounded-full border border-white/10 px-4 py-2 text-sm text-slate-300 transition hover:bg-white/[0.05] hover:text-white">Retry</button></div> : <ContentGrid items={posts} />}
+            {contentLoading ? <div className="rounded-2xl border border-white/[0.07] bg-[var(--ochi-surface)] py-12 text-center text-sm text-slate-500">Loading posts...</div> : contentError ? <div className="rounded-2xl border border-white/[0.07] bg-[var(--ochi-surface)] py-12 text-center"><p className="text-sm text-[var(--ochi-accent-light)]">{contentError}</p><button type="button" onClick={() => { setContentError(''); setContentRequestKey((key) => key + 1); }} className="mt-4 rounded-full border border-white/10 px-4 py-2 text-sm text-slate-300 transition hover:bg-white/[0.05] hover:text-white">Retry</button></div> : <InlineErrorBoundary fallback={<div className="py-14 text-center text-sm text-slate-400">Posts could not be displayed.</div>}><ContentGrid items={posts} /></InlineErrorBoundary>}
           </div>
         </div>
       )}
