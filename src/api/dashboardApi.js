@@ -353,6 +353,11 @@ const compressVideoFile = async (file) => {
 };
 
 const PLAYABLE_VIDEO_EXTENSIONS = new Set(['mp4', 'm4v', 'webm']);
+// Picked files up to this size enter the normal flow; anything bigger is
+// rejected before processing starts.
+const PICK_MAX_BYTES = 300 * 1024 * 1024;
+const MAX_VIDEO_SECONDS = 120;
+
 const isPlayableContainer = (file) => {
   const mime = String(file?.type || '').split(';')[0].trim().toLowerCase();
   if (mime === 'video/mp4' || mime === 'video/webm') return true;
@@ -360,21 +365,45 @@ const isPlayableContainer = (file) => {
   return PLAYABLE_VIDEO_EXTENSIONS.has(ext);
 };
 
+const probeVideoDuration = (file) => Promise.race([
+  probeVideoFile(file).catch(() => ({})),
+  new Promise((resolve) => setTimeout(() => resolve({}), 10000)),
+]);
+
 // Decides whether a picked video needs re-encoding. Ready-to-play files under
 // PASS_THROUGH_MAX_BYTES upload untouched — re-encoding them would only add
 // minutes of "Preparing" for no benefit. Everything else gets ONE bounded
-// re-encode attempt; any failure falls back to the original file, so an
-// upload is never rejected just because compression did not help.
+// re-encode attempt; the compressed result is used ONLY when it is a
+// genuinely different, smaller file — any failure falls back to the original,
+// so an upload is never rejected just because compression did not help.
 const prepareVideoForUpload = async (file, onStage) => {
   if (!(file instanceof File)) return file;
-  if (file.size <= PASS_THROUGH_MAX_BYTES && isPlayableContainer(file)) return file;
+  if (file.size > PICK_MAX_BYTES) {
+    throw uploadError('too_large', 'This video is too large — the limit is 300 MB. Try a shorter clip.');
+  }
+  // Duration gate before any processing: long videos are rejected up front.
+  const meta = await probeVideoDuration(file);
+  if (meta.duration && meta.duration > MAX_VIDEO_SECONDS) {
+    throw uploadError('too_long', 'Videos can be up to 2 minutes. Please trim it.');
+  }
+  const originalSize = file.size;
+  if (file.size <= PASS_THROUGH_MAX_BYTES && isPlayableContainer(file)) {
+    console.info('[upload] video pass-through', { name: file.name, size: file.size });
+    return file;
+  }
   onStage?.('compress');
+  let result = file;
   try {
     const compressed = await compressVideoFile(file);
-    // Only swap when the result is a genuinely different, smaller file.
-    if (compressed !== file && compressed.size < file.size) return compressed;
+    if (compressed !== file && compressed.size < file.size) result = compressed;
   } catch { /* fall through to the original */ }
-  return file;
+  console.info('[upload] video prepare', {
+    name: file.name,
+    originalSize,
+    finalSize: result.size,
+    compressed: result !== file,
+  });
+  return result;
 };
 
 const probeVideoFile = (file) => new Promise((resolve) => {
