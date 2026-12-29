@@ -486,7 +486,7 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
           <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-label="Loading video" />
         </div>
       ) : null}
-      {isActive && !isPlaying && loadState !== 'error' ? (
+      {isActive && !isPlaying && loadState === 'ready' ? (
         <button
           type="button"
           aria-label="Play video"

@@ -1,3 +1,4 @@
+/* global __APP_BUILD_ID__ */
 import { StrictMode, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -52,6 +53,29 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       // Periodically check for a new worker while the tab is open.
       window.setInterval(() => registration.update().catch(() => {}), 60 * 60 * 1000);
     }).catch(() => { /* SW unsupported or blocked — app still works */ });
+  });
+}
+
+// Deploys change hashed asset names but an already-open tab keeps running the
+// old bundle forever. Poll the tiny version.json emitted at build time and
+// reload once when it changes, so stale sessions pick up fixes.
+const checkForNewBuild = async () => {
+  try {
+    const response = await fetch('/version.json', { cache: 'no-store' });
+    if (!response.ok) return;
+    const { build } = await response.json();
+    if (!build || build === __APP_BUILD_ID__) return;
+    try {
+      if (sessionStorage.getItem('ochi-build-reloaded')) return;
+      sessionStorage.setItem('ochi-build-reloaded', '1');
+    } catch { /* storage unavailable */ }
+    window.location.reload();
+  } catch { /* offline or missing file — ignore */ }
+};
+if (import.meta.env.PROD) {
+  window.setInterval(checkForNewBuild, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkForNewBuild();
   });
 }
 
