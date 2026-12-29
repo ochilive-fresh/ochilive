@@ -270,9 +270,16 @@ const FeedVideoAd = ({ ad, label = 'Sponsored', adKey, registerVideo, registerPo
   );
 };
 
+const FeedPosterPlaceholder = () => (
+  <div className="absolute inset-0 flex items-center justify-center bg-[#141519]" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="currentColor" className="h-16 w-16 text-slate-600"><path d="M8 5.5v13l11-6.5-11-6.5z" /></svg>
+  </div>
+);
+
 const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry, onReadyPlayback, onPlayRequest, mountMedia = true, isActive = false, onRatio }) {
   const [loadState, setLoadState] = useState('idle');
   const [isPlaying, setIsPlaying] = useState(false);
+  const [showPlayOverlay, setShowPlayOverlay] = useState(false);
   const [mediaRatio, setMediaRatio] = useState(null);
   const [boxRatio, setBoxRatio] = useState(null);
   const boxRef = useRef(null);
@@ -322,6 +329,19 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
     clearLoadWatchdog();
     setLoadState((current) => (current === 'ready' ? current : 'idle'));
   }, [isActive]);
+
+  // The play overlay means "autoplay was refused" — but play() retries run for
+  // a few seconds first, so only reveal the button if the video is still not
+  // playing after the retry window. This keeps a still-loading or recovering
+  // video from flashing a big button.
+  useEffect(() => {
+    if (!(isActive && !isPlaying && loadState === 'ready')) {
+      setShowPlayOverlay(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setShowPlayOverlay(true), 5500);
+    return () => window.clearTimeout(timer);
+  }, [isActive, isPlaying, loadState]);
 
   useEffect(() => () => {
     clearSpinnerTimer();
@@ -433,31 +453,37 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
         decoding="async"
         className="absolute inset-0 h-full w-full bg-black object-cover"
       />
-    ) : null;
+    ) : (
+      <FeedPosterPlaceholder />
+    );
   }
 
   return (
     <div ref={boxRef} className="absolute inset-0">
-      {fit === 'contain' && poster ? (
-        <img
-          src={poster}
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-          decoding="async"
-          className="absolute inset-0 h-full w-full scale-125 object-cover"
-          style={{ filter: 'blur(30px) brightness(0.5)' }}
-        />
-      ) : null}
       {poster ? (
-        <img
-          src={poster}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="absolute inset-0 h-full w-full bg-black object-cover transition-opacity duration-300"
-        />
-      ) : null}
+        <>
+          {fit === 'contain' ? (
+            <img
+              src={poster}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-0 h-full w-full scale-125 object-cover"
+              style={{ filter: 'blur(30px) brightness(0.5)' }}
+            />
+          ) : null}
+          <img
+            src={poster}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 h-full w-full bg-black object-cover transition-opacity duration-300"
+          />
+        </>
+      ) : (
+        <FeedPosterPlaceholder />
+      )}
       <video
         ref={setVideoElement}
         src={isActive ? src : undefined}
@@ -486,7 +512,7 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
           <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-label="Loading video" />
         </div>
       ) : null}
-      {isActive && !isPlaying && loadState === 'ready' ? (
+      {showPlayOverlay ? (
         <button
           type="button"
           aria-label="Play video"
