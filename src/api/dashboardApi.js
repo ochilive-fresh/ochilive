@@ -428,7 +428,8 @@ const captureVideoThumbnail = (file) => new Promise((resolve) => {
   video.preload = 'auto';
   video.muted = true;
   video.playsInline = true;
-  video.crossOrigin = 'anonymous';
+  // No crossOrigin: the source is a same-origin blob: URL, and Safari rejects
+  // CORS-mode fetches for blob media, which made every capture fail there.
   let settled = false;
   let retried = false;
   const done = (value) => { if (settled) return; settled = true; URL.revokeObjectURL(url); resolve(value); };
@@ -446,6 +447,10 @@ const captureVideoThumbnail = (file) => new Promise((resolve) => {
   };
   const capture = () => {
     try {
+      if (!video.videoWidth || !video.videoHeight) {
+        seekAndRetry();
+        return;
+      }
       const maxDim = 320;
       const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
       const canvas = document.createElement('canvas');
@@ -462,9 +467,10 @@ const captureVideoThumbnail = (file) => new Promise((resolve) => {
   };
   video.onloadeddata = capture;
   video.onseeked = () => { if (retried) capture(); };
-  video.onerror = () => done(null);
-  setTimeout(() => done(null), 15000);
+  video.onerror = () => done({ error: `media error code=${video.error?.code ?? 'unknown'}` });
+  setTimeout(() => done({ error: 'timeout' }), 15000);
   video.src = url;
+  video.load();
 });
 
 // Last-resort thumbnail: a branded placeholder frame. Used only when the
@@ -481,13 +487,11 @@ const makePlaceholderThumb = () => new Promise((resolve) => {
     gradient.addColorStop(1, '#0b0d10');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 320, 180);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.beginPath();
-    ctx.moveTo(145, 62);
-    ctx.lineTo(145, 118);
-    ctx.lineTo(192, 90);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.font = '600 22px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ochi', 160, 92);
     canvas.toBlob((blob) => resolve(blob && blob.size > 0 ? { blob, type: 'image/jpeg' } : null), 'image/jpeg', 0.8);
   } catch {
     resolve(null);
@@ -662,7 +666,7 @@ const directR2Upload = async (file, { resourceType, maxBytes = MAX_UPLOAD_BYTES,
       try {
         const probed = await probeVideoFile(file);
         const thumb = await captureVideoThumbnail(file);
-        if (!thumb?.blob) throw new Error('No first-frame thumbnail was produced.');
+        if (!thumb?.blob) throw new Error(thumb?.error || 'No first-frame thumbnail was produced.');
         return { meta: probed, thumbBlob: thumb };
       } catch (error) {
         // A missing poster is not worth failing the whole upload — the post
