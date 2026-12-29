@@ -14,6 +14,7 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
   const activeIdRef = useRef(null);
   const observerRef = useRef(null);
   const playTimerRef = useRef(null);
+  const pendingActivateRef = useRef(null);
   const getMutedRef = useRef(getMuted);
   const onActiveChangeRef = useRef(onActiveChange);
   const onMutedChangeRef = useRef(onMutedChange);
@@ -215,6 +216,24 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
     // root === null means the viewport is the scroll container (window scroll).
     if (typeof IntersectionObserver === 'undefined') return undefined;
     const root = scrollRootRef?.current ?? null;
+    // A post must stay in the center strip for ACTIVATE_DELAY_MS before its
+    // video src is attached and playback starts. Fast scroll-pasts never
+    // trigger a download — this is the main defense against burning mobile
+    // data on videos the viewer never actually watches.
+    const ACTIVATE_DELAY_MS = 400;
+    const queueActivate = (id) => {
+      if (pendingActivateRef.current?.id === id) return;
+      if (pendingActivateRef.current?.timer) window.clearTimeout(pendingActivateRef.current.timer);
+      const timer = window.setTimeout(() => {
+        pendingActivateRef.current = null;
+        setActive(id);
+      }, ACTIVATE_DELAY_MS);
+      pendingActivateRef.current = { id, timer };
+    };
+    const cancelPendingActivate = () => {
+      if (pendingActivateRef.current?.timer) window.clearTimeout(pendingActivateRef.current.timer);
+      pendingActivateRef.current = null;
+    };
     const observer = new IntersectionObserver((entries) => {
       let best = null;
       entries.forEach((entry) => {
@@ -230,7 +249,11 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
           setActive(null);
         }
       });
-      if (best) setActive(best.id);
+      if (best) {
+        queueActivate(best.id);
+      } else {
+        cancelPendingActivate();
+      }
     }, { root, rootMargin: '-45% 0px -45% 0px', threshold: [0, 0.25, 0.5, 0.75, 1] });
     observerRef.current = observer;
     postsRef.current.forEach((el) => observer.observe(el));
@@ -327,6 +350,8 @@ export function useFeedPlayback({ scrollRootRef, getMuted, onActiveChange, onMut
       retryPendingRef.current.clear();
       playAttemptsRef.current.clear();
       activeIdRef.current = null;
+      if (pendingActivateRef.current?.timer) window.clearTimeout(pendingActivateRef.current.timer);
+      pendingActivateRef.current = null;
       if (playTimerRef.current) {
         window.clearTimeout(playTimerRef.current);
         playTimerRef.current = null;
