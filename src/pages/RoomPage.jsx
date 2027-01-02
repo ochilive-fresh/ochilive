@@ -9,7 +9,9 @@ import RoomPostMenu from '../components/RoomPostMenu';
 import RoomStoryViewer from '../components/RoomStoryViewer';
 import AdCard from '../components/AdCard';
 import NetworkAdSlot from '../components/NetworkAdSlot';
+import AdsterraSlot from '../components/AdsterraSlot';
 import { isNetworkAdEnabled } from '../config/adsense';
+import { isAdsterraEnabled } from '../config/adsterra';
 import { getCloudinaryVideoUrl } from '../utils/cloudinaryVideo';
 import RoomInfoButton from '../components/RoomInfoButton';
 import UserLink from '../components/UserLink';
@@ -569,10 +571,12 @@ export default function RoomPage() {
                   <button type="submit" className="rounded-full bg-[var(--ochi-accent-strong)] px-4 text-xs font-black text-[var(--ochi-on-accent-alt)]">Send</button>
                 </form>
               </article>
-              {(postIndex + 1) % ROOM_AD_INTERVAL === 0 && (ads.length || isNetworkAdEnabled('room'))
+              {(postIndex + 1) % ROOM_AD_INTERVAL === 0 && (ads.length || isNetworkAdEnabled('room') || isAdsterraEnabled('room'))
                 ? ads.length
                   ? <AdCard key={`${post.id}-ad-${Math.floor(postIndex / ROOM_AD_INTERVAL) % ads.length}`} variant="room" ad={ads[Math.floor(postIndex / ROOM_AD_INTERVAL) % ads.length]} />
-                  : <NetworkAdSlot key={`${post.id}-network-ad-${Math.floor(postIndex / ROOM_AD_INTERVAL)}`} placement="room" className="mx-4 my-3 rounded-2xl border border-white/[0.08] bg-black p-3" />
+                  : isNetworkAdEnabled('room')
+                    ? <NetworkAdSlot key={`${post.id}-network-ad-${Math.floor(postIndex / ROOM_AD_INTERVAL)}`} placement="room" className="mx-4 my-3 rounded-2xl border border-white/[0.08] bg-black p-3" />
+                    : <AdsterraSlot key={`${post.id}-adsterra-ad-${Math.floor(postIndex / ROOM_AD_INTERVAL)}`} placement="room" className="mx-4 my-3 rounded-2xl border border-white/[0.08] bg-black p-3" />
                 : null}
               </div>
             ))}

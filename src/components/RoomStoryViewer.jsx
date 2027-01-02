@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import UserLink from './UserLink';
 import AdCard from './AdCard';
 import NetworkAdSlot from './NetworkAdSlot';
+import AdsterraSlot from './AdsterraSlot';
 import { isNetworkAdEnabled } from '../config/adsense';
+import { isAdsterraEnabled } from '../config/adsterra';
 import { getServingAds } from '../api/adApi';
 import { STORY_AD_INTERVAL, STORY_AD_MAX_SECONDS } from '../config/ads';
 import { getCloudinaryPosterUrl, getCloudinaryVideoUrl } from '../utils/cloudinaryVideo';
@@ -71,7 +73,8 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
     const base = postSlides;
     const ads = storyAds || [];
     const networkFallback = !ads.length && isNetworkAdEnabled('story');
-    if ((!ads.length && !networkFallback) || base.length < STORY_AD_INTERVAL + 1) return base;
+    const adsterraFallback = !ads.length && !networkFallback && isAdsterraEnabled('story');
+    if ((!ads.length && !networkFallback && !adsterraFallback) || base.length < STORY_AD_INTERVAL + 1) return base;
     const items = [];
     let postCount = 0;
     let adSlot = 0;
@@ -94,9 +97,10 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
         } else {
           items.push({
             __ad: true,
-            __network: true,
-            id: `story-network-ad-${adSlot}`,
-            mediaType: 'network',
+            __network: !adsterraFallback,
+            __adsterra: adsterraFallback,
+            id: adsterraFallback ? `story-adsterra-ad-${adSlot}` : `story-network-ad-${adSlot}`,
+            mediaType: adsterraFallback ? 'adsterra' : 'network',
             mediaUrl: '',
             thumbnailUrl: '',
             text: '',
@@ -341,7 +345,11 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
         onPointerLeave={handlePointerUp}
       >
         {isAdSlide ? (
-          current.__network ? (
+          current.__adsterra ? (
+            <div className="flex h-full w-full items-center justify-center bg-black p-6">
+              <AdsterraSlot placement="story" className="w-full max-w-2xl" />
+            </div>
+          ) : current.__network ? (
             <div className="flex h-full w-full items-center justify-center bg-black p-6">
               <NetworkAdSlot placement="story" className="w-full max-w-2xl" />
             </div>

@@ -3,7 +3,6 @@ import AppRoutes from './routes/AppRoutes';
 import TermsGate from './components/TermsGate';
 import WinnerPopup from './components/WinnerPopup';
 import AnnouncementPopup from './components/AnnouncementPopup';
-import MonetagLoader from './components/MonetagLoader';
 import { ACCENT_THEME } from './config/features';
 
 function App() {
@@ -25,7 +24,6 @@ function App() {
       <TermsGate />
       <WinnerPopup />
       <AnnouncementPopup />
-      <MonetagLoader />
     </div>
   );
 }

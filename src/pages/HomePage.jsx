@@ -29,7 +29,9 @@ import { getRoomInfo } from '../config/rooms';
 import UserLink from '../components/UserLink';
 import AdCard from '../components/AdCard';
 import NetworkAdSlot from '../components/NetworkAdSlot';
+import AdsterraSlot from '../components/AdsterraSlot';
 import { isNetworkAdEnabled } from '../config/adsense';
+import { isAdsterraEnabled } from '../config/adsterra';
 import { getServingAds } from '../api/adApi';
 import { FEED_AD_INTERVAL } from '../config/ads';
 import { SHOW_LIVE_TAB } from '../config/features';
@@ -276,6 +278,8 @@ const FeedPosterPlaceholder = () => (
 
 const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry, onReadyPlayback, mountMedia = true, isActive = false, onRatio }) {
   const [loadState, setLoadState] = useState('idle');
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [showTapToPlay, setShowTapToPlay] = useState(false);
   const [mediaRatio, setMediaRatio] = useState(null);
   const [boxRatio, setBoxRatio] = useState(null);
   const boxRef = useRef(null);
@@ -323,8 +327,22 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
     if (isActive) return;
     clearSpinnerTimer();
     clearLoadWatchdog();
+    setIsPlaying(false);
+    setShowTapToPlay(false);
     setLoadState((current) => (current === 'ready' ? current : 'idle'));
   }, [isActive]);
+
+  // Tap-to-play only appears when the browser truly refuses playback: the
+  // video is active, can play, and still isn't playing well after the
+  // hook's autoplay retries have had time to run.
+  useEffect(() => {
+    if (!(isActive && loadState === 'ready' && !isPlaying)) {
+      setShowTapToPlay(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setShowTapToPlay(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, [isActive, loadState, isPlaying]);
 
   useEffect(() => () => {
     clearSpinnerTimer();
@@ -359,7 +377,10 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
         const attempt = retryCount.current + 1;
         retryCount.current = attempt;
         setLoadState('loading');
-        retryTimer.current = window.setTimeout(() => onRetry?.(videoIdRef.current), 500 * attempt);
+        // Re-attempt playback without touching the download: el.load() would
+        // restart a slow-but-progressing fetch from byte 0 and could keep a
+        // heavy video from ever finishing on a weak connection.
+        retryTimer.current = window.setTimeout(() => onReadyPlayback?.(), 500 * attempt);
         return;
       }
       setLoadState('error');
@@ -381,6 +402,11 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
     retryCount.current = 0;
     setLoadState('ready');
     if (isActiveRef.current) onReadyPlayback?.();
+  };
+
+  const handlePlaying = () => {
+    setIsPlaying(true);
+    handleCanPlay();
   };
 
   const handleError = (event) => {
@@ -469,20 +495,22 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
       )}
       <video
         ref={setVideoElement}
-        src={isActive ? src : undefined}
+        src={src || undefined}
         poster={poster || undefined}
         muted
         playsInline
         autoPlay={isActive}
-        preload="none"
+        preload="auto"
         className={`absolute inset-0 h-full w-full bg-black transition-opacity duration-300 ${fitClass} ${loadState === 'ready' ? 'opacity-100' : 'opacity-0'}`}
         onLoadStart={handleLoadStart}
         onWaiting={handleLoadStart}
         onLoadedMetadata={handleLoadedMetadata}
         onCanPlay={handleCanPlay}
-        onPlaying={handleCanPlay}
         onError={handleError}
         onTimeUpdate={handleTimeUpdate}
+        onPlay={() => setIsPlaying(true)}
+        onPlaying={handlePlaying}
+        onPause={() => setIsPlaying(false)}
         onEnded={() => onEnded?.(videoIdRef.current)}
         onPointerDown={onHoldStart}
         onPointerUp={(event) => { onHoldEnd?.(); onTap?.(event, videoIdRef.current); }}
@@ -502,6 +530,18 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
           className="absolute inset-0 z-10 flex items-center justify-center bg-black/40 transition hover:bg-black/50"
         >
           <span className="rounded-full border border-white/20 bg-black/60 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">Couldn't load — tap to retry</span>
+        </button>
+      ) : null}
+      {showTapToPlay ? (
+        <button
+          type="button"
+          onClick={(event) => { event.stopPropagation(); onTap?.(event, videoIdRef.current); }}
+          aria-label="Tap to play video"
+          className="absolute left-1/2 top-1/2 z-10 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/60 text-white backdrop-blur-md transition hover:bg-black/75"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" className="ml-0.5 h-5 w-5" aria-hidden="true">
+            <path d="M8 5.5v13l11-6.5-11-6.5z" />
+          </svg>
         </button>
       ) : null}
     </div>
@@ -1896,7 +1936,7 @@ function HomePage() {
                   <FeedVideoErrorBoundary key={video.id} poster={getPosterImage(video)}>
                     <FeedVideo
                       videoId={video.id}
-                      src={getCloudinaryVideoUrl(video.mediaUrl || video.optimizedMediaUrl || video.thumbnailUrl)}
+                      src={getCloudinaryVideoUrl(video.optimizedMediaUrl || video.mediaUrl || video.thumbnailUrl)}
                       poster={getPosterImage(video)}
                       registerVideo={playback.registerVideo}
                       progressBarRefs={progressBarRefs}
@@ -2068,6 +2108,10 @@ function HomePage() {
                 ) : isNetworkAdEnabled('feed') ? (
                   <div className="feed-post flex items-center justify-center bg-black p-4 sm:p-8" style={{ aspectRatio: '4 / 5' }}>
                     <NetworkAdSlot placement="feed" className="h-full w-full" />
+                  </div>
+                ) : isAdsterraEnabled('feed') ? (
+                  <div className="feed-post flex items-center justify-center bg-black p-4 sm:p-8" style={{ aspectRatio: '4 / 5' }}>
+                    <AdsterraSlot placement="feed" className="h-full w-full" />
                   </div>
                 ) : (
                   <div className="feed-post bg-black p-2 sm:p-4" style={{ aspectRatio: '4 / 5' }}>
