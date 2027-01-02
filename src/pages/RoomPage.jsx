@@ -53,6 +53,38 @@ export default function RoomPage() {
   const roomLabel = isJokes ? 'Jokes' : 'Dark Humor';
   const posts = roomData?.posts || [];
   const ads = roomData?.ads || [];
+  // Seed/house placeholder ads (Bazaart, Ochi Community) are not real direct
+  // ads — they must never occupy a slot that Adsterra should fill.
+  const directAds = ads.filter((ad) => !/^(seed|ochi-ad)-/.test(String(ad?.id || '')));
+  const [failedAdsterraSlots, setFailedAdsterraSlots] = useState(() => new Set());
+
+  // What fills each reserved ad slot: a real direct ad wins its slot, but
+  // when Adsterra is enabled the two kinds alternate; with no direct ads
+  // Adsterra fills every slot (AdSense keeps priority over it, as before).
+  // If an Adsterra unit reports no-fill it collapses — a real direct ad
+  // takes the slot instead when one exists.
+  const roomAdSlot = (postIndex) => {
+    const slotIndex = Math.floor(postIndex / ROOM_AD_INTERVAL);
+    const useAdsterra = isAdsterraEnabled('room') && (!directAds.length ? !isNetworkAdEnabled('room') : slotIndex % 2 === 1);
+    const adsterraFailed = useAdsterra && failedAdsterraSlots.has(slotIndex);
+    if (useAdsterra && !adsterraFailed) {
+      return (
+        <AdsterraSlot
+          key={`${postIndex}-adsterra-${slotIndex}`}
+          placement="room"
+          className="mx-4 my-3"
+          onEmpty={() => setFailedAdsterraSlots((current) => new Set(current).add(slotIndex))}
+        />
+      );
+    }
+    if (directAds.length && (!useAdsterra || adsterraFailed)) {
+      return <AdCard key={`${postIndex}-ad-${slotIndex % directAds.length}`} variant="room" ad={directAds[slotIndex % directAds.length]} />;
+    }
+    if (!useAdsterra) {
+      return <NetworkAdSlot key={`${postIndex}-network-ad-${slotIndex}`} placement="room" className="mx-4 my-3" />;
+    }
+    return null;
+  };
 
   const load = () => getRoomPosts(roomKey).then(setRoomData).catch((requestError) => setError(requestError?.response?.data?.message || 'Unable to load this room.'));
 
@@ -571,12 +603,8 @@ export default function RoomPage() {
                   <button type="submit" className="rounded-full bg-[var(--ochi-accent-strong)] px-4 text-xs font-black text-[var(--ochi-on-accent-alt)]">Send</button>
                 </form>
               </article>
-              {(postIndex + 1) % ROOM_AD_INTERVAL === 0 && (ads.length || isNetworkAdEnabled('room') || isAdsterraEnabled('room'))
-                ? ads.length
-                  ? <AdCard key={`${post.id}-ad-${Math.floor(postIndex / ROOM_AD_INTERVAL) % ads.length}`} variant="room" ad={ads[Math.floor(postIndex / ROOM_AD_INTERVAL) % ads.length]} />
-                  : isNetworkAdEnabled('room')
-                    ? <NetworkAdSlot key={`${post.id}-network-ad-${Math.floor(postIndex / ROOM_AD_INTERVAL)}`} placement="room" className="mx-4 my-3 rounded-2xl border border-white/[0.08] bg-black p-3" />
-                    : <AdsterraSlot key={`${post.id}-adsterra-ad-${Math.floor(postIndex / ROOM_AD_INTERVAL)}`} placement="room" className="mx-4 my-3 rounded-2xl border border-white/[0.08] bg-black p-3" />
+              {(postIndex + 1) % ROOM_AD_INTERVAL === 0 && (directAds.length || isNetworkAdEnabled('room') || isAdsterraEnabled('room'))
+                ? roomAdSlot(postIndex)
                 : null}
               </div>
             ))}

@@ -178,7 +178,7 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
 
   // Auto-advance for text/photo slides; video progress comes from timeupdate
   useEffect(() => {
-    if (!current || paused || current.mediaType === 'video' || (isAdSlide && !current.__network)) return undefined;
+    if (!current || paused || current.mediaType === 'video' || (isAdSlide && !current.__network && !current.__adsterra)) return undefined;
     const started = Date.now();
     const timer = setInterval(() => {
       const value = Math.min(1, (Date.now() - started) / TEXT_SLIDE_MS);
@@ -347,7 +347,7 @@ export default function RoomStoryViewer({ slides: rankedSlides, ranking, roomLab
         {isAdSlide ? (
           current.__adsterra ? (
             <div className="flex h-full w-full items-center justify-center bg-black p-6">
-              <AdsterraSlot placement="story" className="w-full max-w-2xl" />
+              <AdsterraSlot placement="story" className="w-full max-w-2xl" onEmpty={goNext} />
             </div>
           ) : current.__network ? (
             <div className="flex h-full w-full items-center justify-center bg-black p-6">

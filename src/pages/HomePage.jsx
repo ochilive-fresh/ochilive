@@ -276,7 +276,7 @@ const FeedPosterPlaceholder = () => (
   <div className="absolute inset-0 bg-[linear-gradient(165deg,#16181d_0%,#0c0d10_100%)]" aria-hidden="true" />
 );
 
-const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry, onReadyPlayback, mountMedia = true, isActive = false, onRatio }) {
+const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo, progressBarRefs, onEnded, onTap, onHoldStart, onHoldEnd, onRetry, onReadyPlayback, onSkip, mountMedia = true, isActive = false, onRatio }) {
   const [loadState, setLoadState] = useState('idle');
   const [isPlaying, setIsPlaying] = useState(false);
   const [showTapToPlay, setShowTapToPlay] = useState(false);
@@ -343,6 +343,31 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
     const timer = window.setTimeout(() => setShowTapToPlay(true), 2500);
     return () => window.clearTimeout(timer);
   }, [isActive, loadState, isPlaying]);
+
+  // Hard cap on total load time per activation. waiting/stalled events keep
+  // resetting the 15s watchdog, so a huge moov-at-end file on a slow link
+  // could sit in "loading" forever — the feed must move on instead. The
+  // deadline is fixed per activation so loadState transitions can't extend it.
+  const loadDeadlineRef = useRef(0);
+  useEffect(() => {
+    if (!isActive) { loadDeadlineRef.current = 0; return undefined; }
+    if (loadState === 'ready' || loadState === 'error') { loadDeadlineRef.current = 0; return undefined; }
+    if (!loadDeadlineRef.current) loadDeadlineRef.current = Date.now() + 25000;
+    const remaining = Math.max(0, loadDeadlineRef.current - Date.now());
+    const timer = window.setTimeout(() => {
+      if (isActiveRef.current) setLoadState('error');
+    }, remaining);
+    return () => window.clearTimeout(timer);
+  }, [isActive, loadState]);
+
+  // A video that errors out for good must never freeze the feed: keep its
+  // thumbnail up briefly, then ask the parent to advance to the next
+  // playable post automatically.
+  useEffect(() => {
+    if (loadState !== 'error' || !isActive) return undefined;
+    const timer = window.setTimeout(() => onSkip?.(videoIdRef.current), 1500);
+    return () => window.clearTimeout(timer);
+  }, [loadState, isActive, onSkip]);
 
   useEffect(() => () => {
     clearSpinnerTimer();
@@ -439,13 +464,6 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
     }
   };
 
-  const handleRetry = (event) => {
-    event.stopPropagation();
-    retryCount.current = 0;
-    setLoadState('loading');
-    onRetry?.(videoIdRef.current);
-  };
-
   const fit = (() => {
     if (!mediaRatio || !boxRatio) return 'contain';
     return Math.abs(Math.log(mediaRatio / boxRatio)) < 0.2 ? 'cover' : 'contain';
@@ -522,15 +540,10 @@ const FeedVideo = memo(function FeedVideo({ videoId, src, poster, registerVideo,
           <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/25 border-t-white" aria-label="Loading video" />
         </div>
       ) : null}
-      {loadState === 'error' ? (
-        <button
-          type="button"
-          onClick={handleRetry}
-          aria-label="Retry loading video"
-          className="absolute inset-0 z-10 flex items-center justify-center bg-black/40 transition hover:bg-black/50"
-        >
-          <span className="rounded-full border border-white/20 bg-black/60 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">Couldn't load — tap to retry</span>
-        </button>
+      {isActive && loadState === 'error' ? (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <span className="rounded-full border border-white/15 bg-black/60 px-4 py-1.5 text-xs font-semibold text-white/80 backdrop-blur-sm">Skipping…</span>
+        </div>
       ) : null}
       {showTapToPlay ? (
         <button
@@ -700,6 +713,7 @@ function HomePage() {
   const [welcomePending, setWelcomePending] = useState(false);
   const [feedAd, setFeedAd] = useState(null);
   const [feedAds, setFeedAds] = useState([]);
+  const [failedFeedAdsterra, setFailedFeedAdsterra] = useState(() => new Set());
   const feedAdUserId = getStoredSession().user?.id || getStoredSession().user?.username || 'guest';
 
   useEffect(() => {
@@ -1790,6 +1804,20 @@ function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feedOrderKeys, activeFeedKey, videos]);
 
+  // A dead video auto-skips to the next playable post so the feed never
+  // freezes on a broken file (bad codec, missing object, dead URL).
+  const { setActive: playbackSetActive } = playback;
+  const handleFeedVideoSkip = useCallback((videoId) => {
+    const byId = new Map(videos.map((item) => [String(item.id), item]));
+    const startAt = feedOrderKeys.indexOf(`post:${videoId}`);
+    const nextKey = feedOrderKeys.slice(startAt + 1).find((key) => {
+      if (!key.startsWith('post:')) return false;
+      const item = byId.get(key.slice(5));
+      return item && isVideoType(item);
+    });
+    if (nextKey) playbackSetActive(nextKey.slice(5));
+  }, [feedOrderKeys, videos, playbackSetActive]);
+
   const overlayFadeClass = clearView
     ? 'pointer-events-none opacity-0 transition-opacity duration-150'
     : 'transition-opacity duration-150';
@@ -1946,6 +1974,7 @@ function HomePage() {
                       onHoldEnd={feedVideoHoldEnd}
                       onRetry={playback.reload}
                       onReadyPlayback={resumeActive}
+                      onSkip={handleFeedVideoSkip}
                       mountMedia={allowedFeedKeys.has(`post:${video.id}`)}
                       isActive={activeFeedKey === `post:${video.id}`}
                       onRatio={updateMediaAspect}
@@ -2110,9 +2139,15 @@ function HomePage() {
                     <NetworkAdSlot placement="feed" className="h-full w-full" />
                   </div>
                 ) : isAdsterraEnabled('feed') ? (
-                  <div className="feed-post flex items-center justify-center bg-black p-4 sm:p-8" style={{ aspectRatio: '4 / 5' }}>
-                    <AdsterraSlot placement="feed" className="h-full w-full" />
-                  </div>
+                  failedFeedAdsterra.has(feedAdPlan[videoIndex]) ? null : (
+                    <div className="feed-post flex items-center justify-center bg-black p-4 sm:p-8" style={{ aspectRatio: '4 / 5' }}>
+                      <AdsterraSlot
+                        placement="feed"
+                        className="h-full w-full"
+                        onEmpty={() => setFailedFeedAdsterra((current) => new Set(current).add(feedAdPlan[videoIndex]))}
+                      />
+                    </div>
+                  )
                 ) : (
                   <div className="feed-post bg-black p-2 sm:p-4" style={{ aspectRatio: '4 / 5' }}>
                     <FeedVideoAd key={`feed-video-ad-${feedAdPlan[videoIndex]}`} ad={feedAd} label="OCHI" adKey={`ad-slot-${feedAdPlan[videoIndex]}`} registerVideo={playback.registerVideo} registerPost={playback.registerPost} mountMedia={allowedFeedKeys.has(`ad-slot:${feedAdPlan[videoIndex]}`)} isActive={activeFeedKey === `ad-slot:${feedAdPlan[videoIndex]}`} />
