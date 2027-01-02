@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import DashboardShell from '../components/DashboardShell';
 import { getProfileSummary, getProfilePosts, getProfileRelationships, rateProfile } from '../api/dashboardApi';
@@ -9,6 +9,8 @@ import ComedianPerformanceCard from '../components/profile/ComedianPerformanceCa
 import SignUpPrompt from '../components/SignUpPrompt';
 import UserLink from '../components/UserLink';
 import { getStoredSession } from '../utils/session';
+
+const POSTS_PAGE_SIZE = 15;
 
 const fallbackProfile = {
   user: {
@@ -52,6 +54,11 @@ function ProfilePage() {
   });
   const [loading, setLoading] = useState(true);
   const [posts, setPosts] = useState([]);
+  const [postsPage, setPostsPage] = useState(1);
+  const [postsHasMore, setPostsHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
+  const loadMoreRef = useRef(null);
   const [contentLoading, setContentLoading] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [profileRefreshKey, setProfileRefreshKey] = useState(0);
@@ -128,12 +135,17 @@ function ProfilePage() {
     let active = true;
     setContentLoading(true);
     setContentError('');
-    getProfilePosts(username)
-      .then((items) => {
+    setPosts([]);
+    setPostsPage(1);
+    setPostsHasMore(false);
+    getProfilePosts(username, { page: 1, limit: POSTS_PAGE_SIZE })
+      .then((result) => {
         if (!active) return;
-        const list = Array.isArray(items) ? items : [];
+        const list = result.posts;
         setPosts(list);
-        setProfile((current) => ({ ...current, stats: { ...current.stats, posts: list.length } }));
+        setPostsPage(2);
+        setPostsHasMore(result.hasMore);
+        setProfile((current) => ({ ...current, stats: { ...current.stats, posts: result.total || list.length } }));
       })
       .catch((error) => {
         if (!active) return;
@@ -143,6 +155,32 @@ function ProfilePage() {
       .finally(() => { if (active) setContentLoading(false); });
     return () => { active = false; };
   }, [contentRequestKey, loading, profileError, profile.user?.username]);
+
+  const loadMorePosts = useCallback(() => {
+    const username = profile.user?.username;
+    if (!username || contentLoading || loadingMoreRef.current || !postsHasMore) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    getProfilePosts(username, { page: postsPage, limit: POSTS_PAGE_SIZE })
+      .then((result) => {
+        setPosts((current) => [...current, ...result.posts]);
+        setPostsPage((current) => current + 1);
+        setPostsHasMore(result.hasMore);
+      })
+      .catch(() => setContentError('We could not load more posts. Please try again.'))
+      .finally(() => { loadingMoreRef.current = false; setLoadingMore(false); });
+  }, [profile.user?.username, contentLoading, postsHasMore, postsPage]);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || !postsHasMore) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries.some((entry) => entry.isIntersecting)) loadMorePosts(); },
+      { rootMargin: '600px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [postsHasMore, loadMorePosts]);
 
   useEffect(() => {
     if (!relationshipDialog || !profile.user?.username) return undefined;
@@ -298,7 +336,25 @@ function ProfilePage() {
                 {ratingMessage ? <p className="text-right text-xs text-slate-500" role="status">{ratingMessage}</p> : null}
               </>
             ) : null}
-            {contentLoading ? <div className="rounded-2xl border border-white/[0.07] bg-[var(--ochi-surface)] py-12 text-center text-sm text-slate-500">Loading posts...</div> : contentError ? <div className="rounded-2xl border border-white/[0.07] bg-[var(--ochi-surface)] py-12 text-center"><p className="text-sm text-[var(--ochi-accent-light)]">{contentError}</p><button type="button" onClick={() => { setContentError(''); setContentRequestKey((key) => key + 1); }} className="mt-4 rounded-full border border-white/10 px-4 py-2 text-sm text-slate-300 transition hover:bg-white/[0.05] hover:text-white">Retry</button></div> : <InlineErrorBoundary fallback={<div className="py-14 text-center text-sm text-slate-400">Posts could not be displayed.</div>}><ContentGrid items={posts} /></InlineErrorBoundary>}
+            {contentLoading ? <div className="rounded-2xl border border-white/[0.07] bg-[var(--ochi-surface)] py-12 text-center text-sm text-slate-500">Loading posts...</div> : contentError ? <div className="rounded-2xl border border-white/[0.07] bg-[var(--ochi-surface)] py-12 text-center"><p className="text-sm text-[var(--ochi-accent-light)]">{contentError}</p><button type="button" onClick={() => { setContentError(''); setContentRequestKey((key) => key + 1); }} className="mt-4 rounded-full border border-white/10 px-4 py-2 text-sm text-slate-300 transition hover:bg-white/[0.05] hover:text-white">Retry</button></div> : (
+              <>
+                <InlineErrorBoundary fallback={<div className="py-14 text-center text-sm text-slate-400">Posts could not be displayed.</div>}>
+                  <ContentGrid items={posts} />
+                </InlineErrorBoundary>
+                {postsHasMore ? (
+                  <div ref={loadMoreRef} className="flex justify-center py-5">
+                    <button
+                      type="button"
+                      onClick={loadMorePosts}
+                      disabled={loadingMore}
+                      className="rounded-full border border-white/10 bg-white/[0.04] px-6 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-60"
+                    >
+                      {loadingMore ? 'Loading…' : 'Load more posts'}
+                    </button>
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@ import messageApi from '../api/messageApi';
 import { getNotifications } from '../api/dashboardApi';
 import { hasAdminSession, isAuthenticated } from '../utils/session';
 import OchiLogo from './OchiLogo';
+import InlineErrorBoundary from './InlineErrorBoundary';
 import { TOPBAR_THEME } from '../config/features';
 
 const navItems = [
@@ -231,6 +232,7 @@ export default function DashboardShell({
                 {subtitle ? <p className="hidden truncate text-xs text-slate-400 sm:block">{subtitle}</p> : null}
               </div>
               {headerAction || (isProfileToolbarRoute ? (
+                <InlineErrorBoundary fallback={null}>
                 <div className="flex shrink-0 items-center justify-end">
                   <Link
                     to="/settings"
@@ -240,6 +242,7 @@ export default function DashboardShell({
                     <Icon name="settings" className="h-5 w-5 transition-transform group-hover:rotate-12" />
                   </Link>
                 </div>
+                </InlineErrorBoundary>
               ) : showSearch ? (
                 <div className="flex min-w-0 flex-1 items-center justify-end">
                   <div className="flex w-full max-w-xl min-w-0 items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.035] px-3 py-2.5 transition focus-within:border-[var(--ochi-accent-40)] sm:gap-3 sm:px-4">

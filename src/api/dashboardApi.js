@@ -777,9 +777,18 @@ export const searchProfiles = async (query) => {
   return data;
 };
 
-export const getProfilePosts = async (username) => {
-  const { data } = await api.get(`/profiles/${encodeURIComponent(username)}/posts`);
-  return data;
+export const getProfilePosts = async (username, { page = 1, limit = 15 } = {}) => {
+  const { data } = await api.get(`/profiles/${encodeURIComponent(username)}/posts`, {
+    params: { page, limit },
+  });
+  if (Array.isArray(data)) return { posts: data, page: 1, limit: data.length, total: data.length, hasMore: false };
+  return {
+    posts: Array.isArray(data?.posts) ? data.posts : [],
+    page: Number(data?.page) || page,
+    limit: Number(data?.limit) || limit,
+    total: Number(data?.total) || 0,
+    hasMore: Boolean(data?.hasMore),
+  };
 };
 
 export const getProfileReshares = async (username) => {

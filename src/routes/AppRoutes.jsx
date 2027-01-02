@@ -1,5 +1,6 @@
-import { Suspense, lazy } from 'react';
+import { Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import AuthScreen from '../components/AuthScreen';
 import HomePage from '../pages/HomePage';
 import ProtectedRoute from './ProtectedRoute';
@@ -7,38 +8,38 @@ import AdminRoute from './AdminRoute';
 
 // First-screen routes stay eager; everything else loads on demand so the
 // initial bundle stays small on slow connections.
-const GoogleAuthCallbackPage = lazy(() => import('../pages/GoogleAuthCallbackPage'));
-const ForgotPasswordPage = lazy(() => import('../pages/ForgotPasswordPage'));
-const ResetPasswordPage = lazy(() => import('../pages/ResetPasswordPage'));
-const DiscoverPage = lazy(() => import('../pages/DiscoverPage'));
-const MoreUpcomingShowsPage = lazy(() => import('../pages/MoreUpcomingShowsPage'));
-const MorePopularClipsPage = lazy(() => import('../pages/MorePopularClipsPage'));
-const ActivityPage = lazy(() => import('../pages/ActivityPage'));
-const WalletShell = lazy(() => import('../pages/wallet/WalletShell'));
-const WalletOverview = lazy(() => import('../pages/wallet/WalletOverview'));
-const WalletRevenue = lazy(() => import('../pages/wallet/WalletRevenue'));
-const WalletTransactions = lazy(() => import('../pages/wallet/WalletTransactions'));
-const WalletWithdrawals = lazy(() => import('../pages/wallet/WalletWithdrawals'));
-const ProfilePage = lazy(() => import('../pages/ProfilePage'));
-const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
-const MessagesPage = lazy(() => import('../pages/MessagesPage'));
-const SettingsPage = lazy(() => import('../pages/SettingsPage'));
-const LegalPage = lazy(() => import('../pages/LegalPage'));
-const AboutPage = lazy(() => import('../pages/AboutPage'));
-const ContactPage = lazy(() => import('../pages/ContactPage'));
-const RoomsPage = lazy(() => import('../pages/RoomsPage'));
-const RoomPage = lazy(() => import('../pages/RoomPage'));
-const UploadPage = lazy(() => import('../pages/UploadPage'));
-const LiveViewerPage = lazy(() => import('../pages/LiveViewerPage'));
-const AdminOverviewPage = lazy(() => import('../pages/admin/AdminOverviewPage'));
-const AdminUsersPage = lazy(() => import('../pages/admin/AdminUsersPage'));
-const AdminFollowerPage = lazy(() => import('../pages/admin/AdminFollowerPage'));
-const AdminPrizeClaimsPage = lazy(() => import('../pages/admin/AdminPrizeClaimsPage'));
-const AdminContentPage = lazy(() => import('../pages/admin/AdminContentPage'));
-const AdminRoomsPage = lazy(() => import('../pages/admin/AdminRoomsPage'));
-const AdminActivityPage = lazy(() => import('../pages/admin/AdminActivityPage'));
-const AdminAdsPage = lazy(() => import('../pages/admin/AdminAdsPage'));
-const AdminRoomManagementPage = lazy(() => import('../pages/admin/AdminRoomManagementPage'));
+const GoogleAuthCallbackPage = lazyWithRetry(() => import('../pages/GoogleAuthCallbackPage'));
+const ForgotPasswordPage = lazyWithRetry(() => import('../pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazyWithRetry(() => import('../pages/ResetPasswordPage'));
+const DiscoverPage = lazyWithRetry(() => import('../pages/DiscoverPage'));
+const MoreUpcomingShowsPage = lazyWithRetry(() => import('../pages/MoreUpcomingShowsPage'));
+const MorePopularClipsPage = lazyWithRetry(() => import('../pages/MorePopularClipsPage'));
+const ActivityPage = lazyWithRetry(() => import('../pages/ActivityPage'));
+const WalletShell = lazyWithRetry(() => import('../pages/wallet/WalletShell'));
+const WalletOverview = lazyWithRetry(() => import('../pages/wallet/WalletOverview'));
+const WalletRevenue = lazyWithRetry(() => import('../pages/wallet/WalletRevenue'));
+const WalletTransactions = lazyWithRetry(() => import('../pages/wallet/WalletTransactions'));
+const WalletWithdrawals = lazyWithRetry(() => import('../pages/wallet/WalletWithdrawals'));
+const ProfilePage = lazyWithRetry(() => import('../pages/ProfilePage'));
+const NotificationsPage = lazyWithRetry(() => import('../pages/NotificationsPage'));
+const MessagesPage = lazyWithRetry(() => import('../pages/MessagesPage'));
+const SettingsPage = lazyWithRetry(() => import('../pages/SettingsPage'));
+const LegalPage = lazyWithRetry(() => import('../pages/LegalPage'));
+const AboutPage = lazyWithRetry(() => import('../pages/AboutPage'));
+const ContactPage = lazyWithRetry(() => import('../pages/ContactPage'));
+const RoomsPage = lazyWithRetry(() => import('../pages/RoomsPage'));
+const RoomPage = lazyWithRetry(() => import('../pages/RoomPage'));
+const UploadPage = lazyWithRetry(() => import('../pages/UploadPage'));
+const LiveViewerPage = lazyWithRetry(() => import('../pages/LiveViewerPage'));
+const AdminOverviewPage = lazyWithRetry(() => import('../pages/admin/AdminOverviewPage'));
+const AdminUsersPage = lazyWithRetry(() => import('../pages/admin/AdminUsersPage'));
+const AdminFollowerPage = lazyWithRetry(() => import('../pages/admin/AdminFollowerPage'));
+const AdminPrizeClaimsPage = lazyWithRetry(() => import('../pages/admin/AdminPrizeClaimsPage'));
+const AdminContentPage = lazyWithRetry(() => import('../pages/admin/AdminContentPage'));
+const AdminRoomsPage = lazyWithRetry(() => import('../pages/admin/AdminRoomsPage'));
+const AdminActivityPage = lazyWithRetry(() => import('../pages/admin/AdminActivityPage'));
+const AdminAdsPage = lazyWithRetry(() => import('../pages/admin/AdminAdsPage'));
+const AdminRoomManagementPage = lazyWithRetry(() => import('../pages/admin/AdminRoomManagementPage'));
 
 const RouteFallback = () => (
   <div className="flex min-h-[40dvh] items-center justify-center">

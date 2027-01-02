@@ -11,6 +11,8 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(URL, { waitUntil: 'networkidle' });
 await page.waitForSelector('#grid button', { timeout: 10000 });
+// Let broken-image tiles fire onError and swap to placeholders.
+await page.waitForTimeout(600);
 
 // 1. The grid must never mount a <video> element.
 const videoCount = await page.locator('#grid video').count();
@@ -20,9 +22,9 @@ assert.equal(videoCount, 0, `grid mounted ${videoCount} <video> elements`);
 //    not a blank tile.
 const tiles = page.locator('#grid button');
 const tileCount = await tiles.count();
-assert.equal(tileCount, 5);
+assert.equal(tileCount, 8);
 const placeholders = await page.locator('#grid button svg').count();
-assert.ok(placeholders >= 3, `expected >=3 placeholder play icons, got ${placeholders}`);
+assert.ok(placeholders >= 6, `expected >=6 placeholder play icons, got ${placeholders}`);
 
 // 3. The real-thumbnail video post renders an <img>, lazily.
 const imgs = page.locator('#grid img');
